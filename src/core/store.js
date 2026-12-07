@@ -1,5 +1,6 @@
 // Centrale ontwerpstatus: objecten, selectie, instellingen, ongedaan maken.
 import { BUILTIN_TYPES, OBJECT_CATALOG } from './library.js';
+import { loadLibrary } from './userLibrary.js';
 
 const listeners = new Map();
 export function on(evt, fn) {
@@ -48,10 +49,33 @@ export function emptyDoc() {
   return { app: 'RigView', version: 1, name: 'Nieuw ontwerp', settings: { ...DEFAULT_SETTINGS }, objects: [], customTypes: [] };
 }
 
+// Volgorde: generiek → Mijn bibliotheek (deze Mac) → eigen types in dit ontwerp (gaan voor)
 export function rebuildTypes() {
   state.types.clear();
+  const lib = loadLibrary();
+  const libIds = new Set(lib.map((t) => t.id));
   BUILTIN_TYPES.forEach((t) => state.types.set(t.id, { ...t, builtin: true }));
-  (state.doc.customTypes || []).forEach((t) => state.types.set(t.id, { ...t, builtin: false }));
+  lib.forEach((t) => state.types.set(t.id, { ...t, builtin: false, library: true }));
+  (state.doc.customTypes || []).forEach((t) => {
+    if (t.embedded && libIds.has(t.id)) return; // meegeleverde kopie; jouw bibliotheek is leidend
+    state.types.set(t.id, { ...t, builtin: false, library: false });
+  });
+}
+
+// Zorgt dat elk gebruikt bibliotheektype als kopie in het ontwerpbestand staat (embedded),
+// zodat het bestand ook op een andere Mac (zonder jouw bibliotheek) werkt.
+export function embedUsedTypes() {
+  const own = (state.doc.customTypes || []).filter((t) => !t.embedded);
+  const ownIds = new Set(own.map((t) => t.id));
+  const used = new Set(fixtures().map((f) => f.typeId));
+  const embedded = [];
+  for (const id of used) {
+    const t = state.types.get(id);
+    if (!t || t.builtin || ownIds.has(id)) continue;
+    const { builtin, library, ...clean } = t;
+    embedded.push({ ...clean, embedded: true });
+  }
+  state.doc.customTypes = [...own, ...embedded];
 }
 
 export function getType(id) {

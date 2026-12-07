@@ -27,9 +27,9 @@ export function initLeft(el, actions) {
 
   const body = h('div');
 
-  function libItem(item, title, sub, iconName) {
+  function libItem(item, title, sub, iconName, thumb) {
     const it = h('div', { class: 'lib-item', draggable: 'true', title: 'Sleep naar de 3D-weergave of klik op +' },
-      h('div', { class: 'ic' }, icon(iconName)),
+      h('div', { class: 'ic' }, thumb ? h('img', { src: thumb, alt: '', style: { width: '26px', height: '26px', objectFit: 'contain' } }) : icon(iconName)),
       h('div', { class: 'meta' }, h('b', {}, title), h('span', {}, sub)),
       h('button', { class: 'icon-btn add', title: 'Toevoegen', onclick: (e) => { e.stopPropagation(); actions.addItem(item); } }, icon('plus')));
     it.addEventListener('dragstart', (e) => {
@@ -43,21 +43,29 @@ export function initLeft(el, actions) {
   function renderLib() {
     const q = query;
     const types = [...state.types.values()].filter((t) => !q || `${t.name} ${t.manufacturer} ${KINDS[t.kind]}`.toLowerCase().includes(q));
-    const own = types.filter((t) => !t.builtin);
+    const lib = types.filter((t) => t.library);
+    const own = types.filter((t) => !t.builtin && !t.library);
     const builtin = types.filter((t) => t.builtin);
     body.append(h('div', { class: 'group-h' }, 'Fixtures',
-      h('button', { class: 'btn sm', onclick: () => actions.fixtureEditor() }, icon('edit'), 'Fixture-editor')));
-    if (own.length) {
-      body.append(h('div', { class: 'group-h', style: { paddingTop: '4px' } }, 'Eigen fixtures'));
-      own.forEach((t) => body.append(libItem({ kind: 'fixture', typeId: t.id }, t.name, `${t.manufacturer || 'Eigen'} · ${t.channels.length} kan.`, t.kind)));
-      body.append(h('div', { class: 'group-h', style: { paddingTop: '4px' } }, 'Generiek'));
+      h('div', { class: 'btns' },
+        h('button', { class: 'btn sm', title: 'Officiële .gdtf-bestanden van fabrikanten importeren (gdtf-share.com)', onclick: () => actions.importGdtf() }, icon('plus'), 'GDTF'),
+        h('button', { class: 'btn sm', onclick: () => actions.fixtureEditor() }, icon('edit'), 'Editor'))));
+    const item = (t, sub) => libItem({ kind: 'fixture', typeId: t.id }, t.name, sub, t.kind, t.thumb);
+    if (lib.length) {
+      body.append(h('div', { class: 'group-h', style: { paddingTop: '4px' } }, `Mijn bibliotheek (${lib.length})`));
+      lib.forEach((t) => body.append(item(t, `${t.manufacturer || 'Eigen'} · ${t.channels.length} kan.${t.source === 'gdtf' ? ' · GDTF' : ''}`)));
     }
-    builtin.forEach((t) => body.append(libItem({ kind: 'fixture', typeId: t.id }, t.name, `${KINDS[t.kind]} · ${t.channels.length} kan.`, t.kind)));
+    if (own.length) {
+      body.append(h('div', { class: 'group-h', style: { paddingTop: '4px' } }, 'In dit ontwerp'));
+      own.forEach((t) => body.append(item(t, `${t.manufacturer || 'Eigen'} · ${t.channels.length} kan.`)));
+    }
+    if (lib.length || own.length) body.append(h('div', { class: 'group-h', style: { paddingTop: '4px' } }, 'Generiek'));
+    builtin.forEach((t) => body.append(item(t, `${KINDS[t.kind]} · ${t.channels.length} kan.`)));
     const objs = OBJECT_CATALOG.filter((o) => !q || o.name.toLowerCase().includes(q));
     if (objs.length) body.append(h('div', { class: 'group-h' }, 'Constructie & decor'));
     objs.forEach((o) => body.append(libItem({ kind: 'object', type: o.type, style: o.defaults.style }, o.name, objHint(o), o.icon)));
     body.append(h('div', { class: 'hint', style: { padding: '12px 14px 16px' } },
-      'Tip: sleep een fixture op een truss of trekstang en hij hangt er direct aan. Selecteer een truss en gebruik “Vul met fixtures” om een hele rij in één keer te maken.'));
+      'Tip: sleep een fixture op een truss of trekstang en hij hangt er direct aan. Officiële fixtures haal je als .gdtf op gdtf-share.com en sleep je zo op dit venster.'));
   }
 
   function objHint(o) {
@@ -128,7 +136,7 @@ export function initLeft(el, actions) {
 
   let pend = false;
   const soon = () => { if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; renderTabs(); renderBody(); }); };
-  ['doc', 'selection', 'object', 'changed'].forEach((e) => on(e, soon));
+  ['doc', 'selection', 'object', 'changed', 'library'].forEach((e) => on(e, soon));
   on('show-scene', () => { tab = 'scene'; render(); });
   render();
 }

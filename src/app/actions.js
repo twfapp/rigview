@@ -11,6 +11,7 @@ import { aimSelected } from './actions/aim.js';
 import { distribute, alignAxis } from './actions/align.js';
 import { newDoc, confirmDiscard } from './document.js';
 import { showContext } from './contextmenu.js';
+import { pickGdtf } from './actions/importGdtf.js';
 
 export const actions = {
   setTool(t) { ctx.viewport.setTool(t); emit('tool', t); },
@@ -21,7 +22,8 @@ export const actions = {
   showBottom: (t) => emit('show-bottom', t),
   frame: (ids) => ctx.viewport.frameObjects(ids),
   worldPosition: (id) => ctx.viewport.worldPosition(id),
-  fixtureEditor: () => openFixtureEditor(),
+  fixtureEditor: (id) => openFixtureEditor(id),
+  importGdtf: () => pickGdtf(),
   addItem, reparent, fillTruss, renumber, aimSelected, distribute, alignAxis,
   duplicate: () => { if (state.selection.length) duplicateObjects(state.selection, state.selection.some((id) => getObj(id)?.parent) ? [0.5, 0, 0] : [0.5, 0, 0.5]); },
   remove: () => { if (state.selection.length) removeObjects(state.selection); },

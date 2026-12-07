@@ -17,6 +17,7 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 | DMX → lichtstand (dimmer, kleur, pan/tilt, zoom, strobe) | `dmx.js` |
 | Testpatroon zonder console | `testpattern.js` |
 | Netwerkinstellingen naar de Mac-app sturen | `network.js` |
+| Mijn bibliotheek (fixtures voor alle ontwerpen op deze Mac) | `userLibrary.js` |
 | Startontwerpen (leeg, theaterdemo) | `templates.js` |
 
 ## 3D-weergave (`src/three`)
@@ -53,6 +54,7 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 | Nummeren, patchen, CSV-export | `actions/patch.js` |
 | Richten op klik | `actions/aim.js` |
 | Verdelen en uitlijnen | `actions/align.js` |
+| GDTF importeren (knop + slepen op het venster) | `actions/importGdtf.js` |
 | Nieuw, niet-opgeslagen wijzigingen, autosave | `document.js` |
 | Sneltoetsen | `keyboard.js` |
 | Rechtsklikmenu | `contextmenu.js` |
@@ -65,6 +67,7 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 | Onderdeel | Bestand |
 |---|---|
 | Openen, opslaan, exporteren (CSV/PNG) | `files.js` |
+| GDTF-bestanden lezen (fixture + modes + kanalen + kleurwiel) | `gdtf.js` |
 
 ## Testen
 - `npm run web` – draait de app in de browser (zonder netwerk-DMX)

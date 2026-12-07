@@ -1,11 +1,10 @@
 // Fixture-editor: eigen fixturetypes maken en aanpassen (bijv. voor uKing of andere merken).
 import { h, clear, modal, numInput, toast, icon } from './dom.js';
-import { state, rebuildTypes, commit, emit, newId, fixtures } from '../core/store.js';
+import { state, rebuildTypes, commit, emit, newId, fixtures, embedUsedTypes } from '../core/store.js';
 import { ATTRS, KINDS, BUILTIN_TYPES } from '../core/library.js';
+import { loadLibrary, saveLibrary } from '../core/userLibrary.js';
+import { pickGdtf } from '../app/actions/importGdtf.js';
 
-const GUESS = [
-  [/fine|fijn|16.?bit|lsb/i, (a) => a && ({ pan: 'panFine', tilt: 'tiltFine', intensity: 'intensityFine' }[a])],
-];
 function guessAttr(name, prev) {
   const n = name.toLowerCase();
   if (/fine|fijn|lsb/.test(n)) {
@@ -27,7 +26,12 @@ function guessAttr(name, prev) {
 }
 
 export function openFixtureEditor(startId) {
-  let types = (state.doc.customTypes || []).map((t) => JSON.parse(JSON.stringify(t)));
+  // where: 'doc' = alleen in dit ontwerp, 'lib' = Mijn bibliotheek (alle ontwerpen op deze Mac)
+  let types = [
+    ...(state.doc.customTypes || []).filter((t) => !t.embedded).map((t) => ({ ...JSON.parse(JSON.stringify(t)), where: 'doc' })),
+    ...loadLibrary().filter((t) => !(state.doc.customTypes || []).some((d) => d.id === t.id && !d.embedded)).map((t) => ({ ...JSON.parse(JSON.stringify(t)), where: 'lib' })),
+  ];
+  const deleted = new Set();
   let currentId = startId && types.find((t) => t.id === startId) ? startId : types[0]?.id || null;
   let viewBuiltin = startId && !types.find((t) => t.id === startId) ? startId : null;
 
@@ -38,22 +42,27 @@ export function openFixtureEditor(startId) {
   const fromBuiltin = (id) => {
     const b = BUILTIN_TYPES.find((t) => t.id === id) || BUILTIN_TYPES[0];
     const t = JSON.parse(JSON.stringify(b));
-    t.id = newId('t'); t.name = `${b.name} (kopie)`; t.manufacturer = 'Eigen';
+    t.id = newId('t'); t.name = `${b.name} (kopie)`; t.manufacturer = 'Eigen'; t.where = 'lib';
     types.push(t); currentId = t.id; viewBuiltin = null; render();
   };
   const blank = () => {
-    const t = { id: newId('t'), name: 'Nieuwe fixture', manufacturer: '', kind: 'moving-spot', beam: { min: 10, max: 30 }, lumens: 8000, pan: 540, tilt: 270, edge: 0.2,
+    const t = { where: 'lib', id: newId('t'), name: 'Nieuwe fixture', manufacturer: '', kind: 'moving-spot', beam: { min: 10, max: 30 }, lumens: 8000, pan: 540, tilt: 270, edge: 0.2,
       shutterMap: [[0, 9, 'open'], [10, 255, 'strobe']], channels: [{ attr: 'pan' }, { attr: 'panFine' }, { attr: 'tilt' }, { attr: 'tiltFine' }, { attr: 'intensity' }, { attr: 'shutter' }, { attr: 'red' }, { attr: 'green' }, { attr: 'blue' }, { attr: 'white' }] };
     types.push(t); currentId = t.id; viewBuiltin = null; render();
   };
 
   function renderList() {
+    const row = (t) => h('div', { class: `tree-item ${t.id === currentId && !viewBuiltin ? 'sel' : ''}`, onclick: () => { currentId = t.id; viewBuiltin = null; render(); } },
+      h('span', { class: 'nm' }, t.name), h('span', { class: 'badge' }, `${t.channels.length}k`));
+    const lib = types.filter((t) => t.where === 'lib'), doc = types.filter((t) => t.where === 'doc');
     clear(listEl).append(
       h('div', { class: 'btns', style: { padding: '0 10px 10px 0' } },
-        h('button', { class: 'btn sm primary', onclick: blank }, icon('plus'), 'Nieuw')),
-      h('div', { class: 'group-h', style: { paddingLeft: '4px' } }, 'Eigen fixtures'),
-      ...(types.length ? types.map((t) => h('div', { class: `tree-item ${t.id === currentId && !viewBuiltin ? 'sel' : ''}`, onclick: () => { currentId = t.id; viewBuiltin = null; render(); } },
-        h('span', { class: 'nm' }, t.name), h('span', { class: 'badge' }, `${t.channels.length}k`))) : [h('div', { class: 'hint', style: { padding: '4px 8px' } }, 'Nog geen eigen fixtures.')]),
+        h('button', { class: 'btn sm primary', onclick: blank }, icon('plus'), 'Nieuw'),
+        h('button', { class: 'btn sm', onclick: async () => { await pickGdtf(); types = types.filter((t) => t.where !== 'lib').concat(loadLibrary().filter((t) => !types.some((x) => x.id === t.id && x.where === 'doc')).map((t) => ({ ...t, where: 'lib' }))); render(); } }, 'GDTF importeren')),
+      h('div', { class: 'group-h', style: { paddingLeft: '4px' } }, 'Mijn bibliotheek (deze Mac)'),
+      ...(lib.length ? lib.map(row) : [h('div', { class: 'hint', style: { padding: '4px 8px' } }, 'Nog leeg.')]),
+      h('div', { class: 'group-h', style: { paddingLeft: '4px' } }, 'Alleen in dit ontwerp'),
+      ...(doc.length ? doc.map(row) : [h('div', { class: 'hint', style: { padding: '4px 8px' } }, 'Geen.')]),
       h('div', { class: 'group-h', style: { paddingLeft: '4px' } }, 'Generiek (alleen lezen)'),
       ...BUILTIN_TYPES.map((t) => h('div', { class: `tree-item ${viewBuiltin === t.id ? 'sel' : ''}`, onclick: () => { viewBuiltin = t.id; render(); } },
         h('span', { class: 'nm' }, t.name), h('span', { class: 'badge' }, `${t.channels.length}k`))));
@@ -82,7 +91,9 @@ export function openFixtureEditor(startId) {
     const renderCh = () => {
       clear(chList).append(...t.channels.map((c, i) => h('div', { class: 'ch-row' },
         h('span', { class: 'n' }, i + 1),
-        h('select', { class: 'inp', onchange: (e) => { c.attr = e.target.value; } }, ...Object.entries(ATTRS).map(([k, v]) => h('option', { value: k, selected: k === c.attr }, v))),
+        h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', alignItems: 'center' } },
+          h('select', { class: 'inp', onchange: (e) => { c.attr = e.target.value; } }, ...Object.entries(ATTRS).map(([k, v]) => h('option', { value: k, selected: k === c.attr }, v))),
+          h('span', { class: 'hint', style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: c.label || '' }, c.label || '')),
         h('div', { style: { display: 'flex' } },
           h('button', { class: 'icon-btn', title: 'Verwijderen', onclick: () => { t.channels.splice(i, 1); renderCh(); } }, '×')))),
       h('div', { class: 'btns', style: { marginTop: '6px' } },
@@ -129,7 +140,11 @@ export function openFixtureEditor(startId) {
 
     editEl.append(
       h('div', { class: 'sec', style: { paddingTop: 0 } }, h('h4', {}, 'Algemeen'),
-        r('Naam', txt('name', 'bv. uKing ZQ02341')), r('Fabrikant', txt('manufacturer', 'bv. uKing')), r('Soort', kindSel)),
+        r('Naam', txt('name', 'bv. uKing ZQ02341')), r('Fabrikant', txt('manufacturer', 'bv. uKing')), r('Soort', kindSel),
+        r('Bewaren in', h('div', { class: 'seg' },
+          h('button', { class: `tb ${t.where === 'lib' ? 'on' : ''}`, onclick: () => { t.where = 'lib'; render(); } }, 'Mijn bibliotheek'),
+          h('button', { class: `tb ${t.where === 'doc' ? 'on' : ''}`, onclick: () => { t.where = 'doc'; render(); } }, 'Alleen dit ontwerp'))),
+        t.source === 'gdtf' ? h('div', { class: 'hint', style: { marginTop: '6px' } }, `Geïmporteerd uit GDTF: ${t.gdtf?.file || ''} · mode “${t.gdtf?.mode || ''}”`) : null),
       h('div', { class: 'sec' }, h('h4', {}, 'Licht'),
         r('Bundel min', num(() => t.beam.min, (v) => (t.beam.min = v), { unit: '°', min: 0.5, max: 120, step: 0.5, decimals: 1 })),
         r('Bundel max', num(() => t.beam.max, (v) => (t.beam.max = v), { unit: '°', min: 0.5, max: 120, step: 0.5, decimals: 1 })),
@@ -146,7 +161,7 @@ export function openFixtureEditor(startId) {
         h('button', { class: 'btn sm danger', onclick: () => {
           const used = fixtures().filter((f) => f.typeId === t.id).length;
           if (used) return toast(`Wordt nog gebruikt door ${used} fixture(s)`);
-          types = types.filter((x) => x.id !== t.id); currentId = types[0]?.id || null; render();
+          deleted.add(t.id); types = types.filter((x) => x.id !== t.id); currentId = types[0]?.id || null; render();
         } }, icon('trash'), 'Verwijderen')));
   }
 
@@ -157,9 +172,15 @@ export function openFixtureEditor(startId) {
     title: 'Fixture-editor', wide: true, body,
     actions: [
       { label: 'Annuleren' },
-      { label: 'Opslaan in ontwerp', primary: true, onClick: () => {
-        state.doc.customTypes = types;
+      { label: 'Opslaan', primary: true, onClick: () => {
+        const strip = ({ where, embedded, ...rest }) => rest;
+        state.doc.customTypes = types.filter((t) => t.where === 'doc').map(strip);
+        const libIds = new Set(types.filter((t) => t.where === 'lib').map((t) => t.id));
+        // bibliotheek: wat in de editor als 'lib' staat; types die naar 'doc' verhuisd zijn eruit
+        saveLibrary(types.filter((t) => t.where === 'lib').map(strip).concat(loadLibrary().filter((t) => !libIds.has(t.id) && !deleted.has(t.id) && !types.some((x) => x.id === t.id))));
         rebuildTypes();
+        embedUsedTypes();
+        emit('library');
         emit('doc', { reason: 'types' });
         commit('Fixturetypes');
         toast('Fixturetypes opgeslagen');

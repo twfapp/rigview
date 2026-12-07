@@ -1,11 +1,12 @@
 // Bestanden openen/opslaan – via Electron, met browser-terugval (handig om te testen).
-import { state, loadDoc, setDirty, emit, fixtures, getType, getObj } from '../core/store.js';
+import { state, loadDoc, setDirty, emit, fixtures, getType, getObj, embedUsedTypes } from '../core/store.js';
 import { toast } from '../ui/dom.js';
 
 const api = window.rigview;
 export const isElectron = !!api?.isElectron;
 
 export function serialize() {
+  embedUsedTypes();
   const d = state.doc;
   return JSON.stringify({ ...d, app: 'RigView', version: 1, savedAt: new Date().toISOString() }, null, 1);
 }

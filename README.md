@@ -60,20 +60,26 @@ Je eigen 3D-lichtontwerp- en visualisatie-app voor de Mac. Je bouwt een toneel m
 | Meerdere selecteren | ⇧-klik, of **⌘ + slepen** voor een rechthoek |
 | Aanzichten | **1** 3D · **2** boven (plot) · **3** voor · **4** zij |
 | Zonder console testen | **Programmer** → stel intensiteit/kleur/pan/tilt in, of start het **Testpatroon** |
+| Stage / Bouwen | Bovenaan wisselen (of Tab). **Bouwen** = droog beeld met lengtes, hoogtes en richtlijnen; **Stage** = licht, haze en bundels |
+| Meten | **M** (of "Meten" linksboven), klik twee punten. Esc wist |
+| Instellingen | Knop rechtsboven (⌘,): haze, werklicht, kwaliteit, raster, labels, maten, netwerk |
+| Officiële fixtures (GDTF) | Download het .gdtf-bestand op gdtf-share.com (gratis account) en sleep het op RigView, of klik **GDTF** in de bibliotheek. Elke DMX-mode wordt een eigen type in **Mijn bibliotheek** |
 | Eigen fixture (bv. uKing) | **Fixture-editor** → Nieuw, of kopieer een generieke fixture. Met "Plak kanaallijst" plak je de DMX-tabel uit de handleiding |
 | Patchlijst | Tab **Patch** → typ `2.101` in de kolom Universe = universe 2 adres 101. Conflicten worden rood |
 | Opslaan | ⌘S → `.rigview`-bestand. Je laatste sessie wordt ook automatisch bewaard |
 | Screenshot | Camera-knopje linksboven in de 3D-weergave |
 
-**Ontwerplicht** (bovenaan): als dit aan staat, branden fixtures zonder live DMX op hun previewstand. Zo zie je je ontwerp ook zonder console.
+**Mijn bibliotheek** staat op je Mac en is in elk ontwerp beschikbaar. Gebruikte fixtures worden ook in het ontwerpbestand zelf bewaard, zodat het bestand op een andere Mac gewoon opent.
 
-**Kwaliteit**: "Mooi" geeft schaduwen en de meeste lichtval. Wordt het traag, kies dan "Gemiddeld" of "Snel".
+**Ontwerplicht** (in Instellingen): als dit aan staat, branden fixtures zonder live DMX op hun previewstand. Zo zie je je ontwerp ook zonder console.
+
+**Kwaliteit** (in Instellingen): "Mooi" geeft schaduwen en de meeste lichtval. Wordt het traag, kies dan "Gemiddeld" of "Snel".
 
 ---
 
 ## Wat komt hierna (volgende fases)
 
-- **Fase 2 – Patch++**: GDTF-fixtures importeren (officiële fixturebestanden van fabrikanten), patch uitwisselen met de Hog.
+- **Fase 2 – GDTF** ✔ officiële fixturebestanden importeren (gedaan).
 - **Fase 3 – Zalen**: theaterplots inladen (MVR, glTF/OBJ, DWG-export), gobo's, betere haze.
 - **Fase 4 – Tourmodus**: één masterrig met per theater een eigen versie, verschillen-overzicht en plot/patch-PDF.
 

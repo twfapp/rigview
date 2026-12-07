@@ -26,6 +26,9 @@ function createWindow() {
   if (process.env.RIGVIEW_DEV) win.loadURL('http://localhost:5199');
   else win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
 
+  // nooit wegnavigeren (bijv. als er een bestand op het venster valt)
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+
   win.on('close', (e) => {
     if (win.__forceClose) return;
     e.preventDefault();
@@ -133,12 +136,11 @@ ipcMain.handle('file:import', async (_e, opts) => {
   const r = await dialog.showOpenDialog(win, {
     title: opts?.title || 'Importeren',
     filters: opts?.filters || [{ name: 'Alle bestanden', extensions: ['*'] }],
-    properties: ['openFile'],
+    properties: opts?.multi ? ['openFile', 'multiSelections'] : ['openFile'],
   });
-  if (r.canceled || !r.filePaths[0]) return null;
-  const p = r.filePaths[0];
-  const buf = fs.readFileSync(p);
-  return { path: p, name: path.basename(p), data: buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) };
+  if (r.canceled || !r.filePaths.length) return null;
+  const read = (p) => { const buf = fs.readFileSync(p); return { path: p, name: path.basename(p), data: buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) }; };
+  return opts?.multi ? r.filePaths.map(read) : read(r.filePaths[0]);
 });
 
 ipcMain.handle('file:save', async (_e, { path: p, text, saveAs, defaultName }) => {
