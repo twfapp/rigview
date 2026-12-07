@@ -36,7 +36,13 @@ export function defaultFocus(worldPos, hang = true) {
   return [+worldPos.x.toFixed(2), 1.0, +(worldPos.z > -2 ? worldPos.z - 4 : worldPos.z).toFixed(2)];
 }
 
-export function addItem(item, placement) {
+export async function addItem(item, placement) {
+  // fixture uit de Open Fixture Library: eerst in Mijn bibliotheek zetten, dan plaatsen (eerste mode)
+  if (item.kind === 'ofl') {
+    const { importOfl } = await import('./importOfl.js');
+    const types = await importOfl(item.path, { quiet: true });
+    item = { kind: 'fixture', typeId: types[0].id };
+  }
   if (item.kind === 'fixture') {
     const type = getType(item.typeId);
     let parent = null, position = [0, 0, 0], hang = false;

@@ -1,6 +1,8 @@
 import { h, icon, clear, contextMenu } from './dom.js';
 import { state, on, select, getObj, updateObject, getType } from '../core/store.js';
 import { OBJECT_CATALOG, KINDS } from '../core/library.js';
+import { loadCatalog, catalogNow } from '../io/sources.js';
+import { importOfl } from '../app/actions/importOfl.js';
 
 export function initLeft(el, actions) {
   let tab = 'lib';
@@ -62,11 +64,34 @@ export function initLeft(el, actions) {
     }
     if (lib.length || own.length) body.append(h('div', { class: 'group-h', style: { paddingTop: '4px' } }, 'Generiek'));
     builtin.forEach((t) => body.append(item(t, `${KINDS[t.kind]} · ${t.channels.length} kan.`)));
+    renderCatalog();
     const objs = OBJECT_CATALOG.filter((o) => !q || o.name.toLowerCase().includes(q));
     if (objs.length) body.append(h('div', { class: 'group-h' }, 'Constructie & decor'));
     objs.forEach((o) => body.append(libItem({ kind: 'object', type: o.type, style: o.defaults.style }, o.name, objHint(o), o.icon)));
     body.append(h('div', { class: 'hint', style: { padding: '12px 14px 16px' } },
       'Tip: sleep een fixture op een truss of trekstang en hij hangt er direct aan. Met “Zoeken” haal je fixtures uit Open Fixture Library of GDTF Share, direct in de app.'));
+  }
+
+  // Alle fixtures uit de Open Fixture Library (zit in de app): zichtbaar zodra je zoekt
+  function renderCatalog() {
+    const cat = catalogNow();
+    const words = query.split(/\s+/).filter(Boolean);
+    const norm = (t) => String(t).toLowerCase().replace(/[-_]/g, ' ').replace(/[^a-z0-9 ]/g, '');
+    if (!cat) {
+      loadCatalog().then(() => renderBody()).catch(() => {});
+      body.append(h('div', { class: 'group-h' }, 'Open Fixture Library'), h('div', { class: 'hint', style: { padding: '0 14px 8px' } }, 'Laden…'));
+      return;
+    }
+    body.append(h('div', { class: 'group-h' }, `Open Fixture Library (${cat.count})`));
+    if (!words.length) {
+      body.append(h('div', { class: 'hint', style: { padding: '0 14px 8px' } }, 'Typ bovenin een merk of naam (bv. “ayra”, “shehds”, “robin”) om ze hier te zien, of open ',
+        h('a', { href: '#', onclick: (e) => { e.preventDefault(); actions.fixtureBrowser(); } }, 'Zoeken'), '.'));
+      return;
+    }
+    const res = cat.fixtures.filter((f) => words.every((w) => norm(`${f.manufacturer} ${f.man} ${f.name} ${f.key} ${f.categories.join(' ')}`).includes(norm(w))));
+    if (!res.length) { body.append(h('div', { class: 'hint', style: { padding: '0 14px 8px' } }, 'Niets gevonden.')); return; }
+    res.slice(0, 40).forEach((f) => body.append(libItem({ kind: 'ofl', path: f.path }, f.name, `${f.manufacturer} · ${f.modes} mode${f.modes === 1 ? '' : 's'}`, /Moving Head|Scanner/.test(f.categories.join()) ? 'moving-spot' : /Pixel Bar|Linear/.test(f.categories.join()) ? 'led-bar' : 'led-par')));
+    if (res.length > 40) body.append(h('div', { class: 'hint', style: { padding: '4px 14px' } }, `+${res.length - 40} meer — verfijn je zoekopdracht`));
   }
 
   function objHint(o) {

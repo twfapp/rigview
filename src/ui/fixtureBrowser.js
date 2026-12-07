@@ -70,9 +70,9 @@ export function openFixtureBrowser(startTab) {
 
   function renderOflList() {
     const words = q.split(/\s+/).filter(Boolean);
-    const res = oflList.filter((f) => (!man || f.manufacturer === man) && words.every((w) => norm(`${f.manufacturer} ${f.man} ${f.key}`).includes(norm(w))));
+    const res = oflList.filter((f) => (!man || f.manufacturer === man) && words.every((w) => norm(`${f.manufacturer} ${f.man} ${f.key} ${f.name || ''} ${(f.categories || []).join(' ')}`).includes(norm(w))));
     clear(listEl).append(h('div', { class: 'fb-count' }, `${res.length} fixtures`),
-      ...res.slice(0, 300).map((f) => row(pretty(f.key), f.manufacturer, () => pickOfl(f), selected?.item === f, inLib.has(f.path))));
+      ...res.slice(0, 300).map((f) => row(f.name || pretty(f.key), `${f.manufacturer}${f.categories?.length ? ' · ' + f.categories.join(', ') : ''}`, () => pickOfl(f), selected?.item === f, inLib.has(f.path))));
     if (res.length > 300) listEl.append(h('div', { class: 'hint', style: { padding: '8px' } }, 'Verfijn je zoekopdracht om meer te zien.'));
   }
 

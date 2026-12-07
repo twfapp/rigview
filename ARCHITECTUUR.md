@@ -78,6 +78,7 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 | Openen, opslaan, exporteren (CSV/PNG) | `files.js` |
 | GDTF-bestanden lezen (fixture + modes + kanalen + kleurwiel) | `gdtf.js` |
 | Open Fixture Library-bestanden omzetten | `ofl.js` |
+| Ingebouwde fixturelijst (± 666 fixtures, bijwerken met `scripts/build-ofl-catalog.mjs`) | `../data/ofl-catalog.json` |
 | Toegang tot de online bronnen vanuit het venster | `sources.js` |
 
 ## Testen
