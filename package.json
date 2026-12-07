@@ -10,9 +10,9 @@
     "web": "vite --port 5199",
     "build": "vite build",
     "start": "vite build && electron .",
-    "pack:mac": "vite build && electron-packager . RigView --platform=darwin --arch=arm64 --out=release --overwrite --app-bundle-id=nl.floris.rigview --icon=build/icon.icns --extend-info=build/extend-info.plist --ignore=\"^/(src|release|test|build|node_modules|index.html|vite.config.js|README.md)$\"",
+    "pack:mac": "vite build && electron-packager . RigView --platform=darwin --arch=arm64 --out=release --overwrite --app-bundle-id=nl.floris.rigview --icon=build/icon.icns --extend-info=build/extend-info.plist --ignore=\"^/(src|release|out|test|build|node_modules|ARCHITECTUUR.md|index.html|vite.config.js|README.md)$\"",
     "test:artnet": "node test/send-artnet.cjs",
-    "pack:mac-intel": "vite build && electron-packager . RigView --platform=darwin --arch=x64 --out=release --overwrite --app-bundle-id=nl.floris.rigview --icon=build/icon.icns --extend-info=build/extend-info.plist --ignore=\"^/(src|release|test|build|node_modules|index.html|vite.config.js|README.md)$\""
+    "pack:mac-intel": "vite build && electron-packager . RigView --platform=darwin --arch=x64 --out=release --overwrite --app-bundle-id=nl.floris.rigview --icon=build/icon.icns --extend-info=build/extend-info.plist --ignore=\"^/(src|release|out|test|build|node_modules|ARCHITECTUUR.md|index.html|vite.config.js|README.md)$\""
   },
   "author": "Floris Hulsebos",
   "license": "UNLICENSED",
