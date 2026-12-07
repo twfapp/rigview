@@ -70,6 +70,7 @@ export const selectionMethods = {
       if (hit) this.frameObjects([hit]);
     });
     el.addEventListener('pointermove', (e) => {
+      this._measureMove(e);
       if (this.aimMode) {
         const p = this._surfacePoint(e);
         this.focusMarker.visible = !!p;
@@ -134,6 +135,7 @@ export const selectionMethods = {
   },
 
   _click(e) {
+    if (this.measure) { this._measureClick(e); return; }
     if (this.aimMode) {
       const p = this._surfacePoint(e);
       if (p) this.aimMode(p);

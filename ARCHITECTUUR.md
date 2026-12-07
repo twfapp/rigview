@@ -16,6 +16,7 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 | Generieke fixtures, kanaalfuncties, objectenlijst | `library.js` |
 | DMX → lichtstand (dimmer, kleur, pan/tilt, zoom, strobe) | `dmx.js` |
 | Testpatroon zonder console | `testpattern.js` |
+| Netwerkinstellingen naar de Mac-app sturen | `network.js` |
 | Startontwerpen (leeg, theaterdemo) | `templates.js` |
 
 ## 3D-weergave (`src/three`)
@@ -28,6 +29,7 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 | Licht per frame: bundels, lens, lichtpool, schaduwen | `fixtureRender.js` |
 | Bundel-shader en lensgloed | `beam.js` |
 | 3D-modellen van truss, toneel, fixtures, enz. | `builders.js` |
+| Stage/Bouwen-weergave, maatlabels, richtlijnen, meetlat | `buildMode.js` |
 | Gedeelde constanten (kwaliteitsstanden) | `constants.js` |
 
 ## Panelen (`src/ui`)
@@ -38,6 +40,7 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 | Eigenschappen (rechts) | `right.js` |
 | Patch, Programmer, DMX-monitor, Netwerk (onder) | `bottom.js` |
 | Fixture-editor | `fixtureEditor.js` |
+| Instellingenvenster | `settings.js` |
 | Knoppen, invoervelden, pop-ups, iconen | `dom.js` |
 | Kleuren en opmaak | `../style.css` |
 

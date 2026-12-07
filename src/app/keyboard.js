@@ -12,6 +12,7 @@ import { actions } from './actions.js';
 import { saveDoc } from '../io/files.js';
 import { newDoc } from './document.js';
 import { aimSelected } from './actions/aim.js';
+import { openSettings } from '../ui/settings.js';
 
 export function initKeyboard() {
 window.addEventListener('keydown', (e) => {
@@ -25,11 +26,14 @@ window.addEventListener('keydown', (e) => {
   if (mod && k === 's') { e.preventDefault(); saveDoc({ saveAs: e.shiftKey }); return; }
   if (mod && k === 'o') { e.preventDefault(); actions.open(); return; }
   if (mod && k === 'n') { e.preventDefault(); newDoc(); return; }
+  if (mod && k === ',') { e.preventDefault(); openSettings(); return; }
   if (mod && k === 'd') { e.preventDefault(); actions.duplicate(); return; }
   if (mod && k === 'a') { e.preventDefault(); select(fixtures().filter((f) => !f.locked).map((f) => f.id)); return; }
   if (mod) return;
   if (k === 'delete' || k === 'backspace') { e.preventDefault(); actions.remove(); return; }
-  if (k === 'escape') { if (ctx.viewport.aimMode) ctx.viewport.endAim(); else select([]); return; }
+  if (k === 'tab') { e.preventDefault(); setSetting('viewMode', state.doc.settings.viewMode === 'build' ? 'stage' : 'build'); return; }
+  if (k === 'm') { ctx.viewport.measure ? ctx.viewport.endMeasure({ keep: false }) : ctx.viewport.startMeasure(); return; }
+  if (k === 'escape') { if (ctx.viewport.measure || ctx.viewport.measureLine.visible) { ctx.viewport.endMeasure({ keep: false }); return; } if (ctx.viewport.aimMode) ctx.viewport.endAim(); else select([]); return; }
   if (k === 'w') actions.setTool('move');
   if (k === 'e') actions.setTool('rotate');
   if (k === 'q') actions.setTool('select');

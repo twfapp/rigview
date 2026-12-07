@@ -30,6 +30,9 @@ export const DEFAULT_SETTINGS = {
   snapMove: 0.05,
   snapRotate: 15,
   floorGrid: true,
+  viewMode: 'stage',     // stage | build
+  dimensions: true,      // maten tonen in bouwstand
+  focusLines: true,      // richtlijnen in bouwstand
 };
 
 export const state = {

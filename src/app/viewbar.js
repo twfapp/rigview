@@ -16,7 +16,9 @@ export function initViewbar() {
   const seg = h('div', { class: 'seg' }, mk('persp', '3D', '1'), mk('top', 'Boven', '2'), mk('front', 'Voor', '3'), mk('side', 'Zij', '4'));
   const shot = h('button', { class: 'tb', title: 'Screenshot opslaan', onclick: screenshot }, icon('camera'));
   const frame = h('button', { class: 'tb', title: 'Alles in beeld (F)', onclick: () => ctx.viewport.frameObjects(state.selection.length ? state.selection : null) }, icon('focus'));
-  bar.append(seg, h('div', { class: 'seg' }, frame, shot));
+  const meas = h('button', { class: 'tb', title: 'Meten: klik twee punten (M) · Esc wist', onclick: () => (ctx.viewport.measure ? ctx.viewport.endMeasure({ keep: false }) : ctx.viewport.startMeasure()) }, icon('ruler'), 'Meten');
+  on('measure', (v) => meas.classList.toggle('on', v));
+  bar.append(seg, h('div', { class: 'seg' }, frame, meas, shot));
   const upd = (m) => seg.querySelectorAll('.tb').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
   on('view', upd); upd('persp');
   const hud = document.getElementById('hud');

@@ -15,6 +15,7 @@ import { newDoc, confirmDiscard } from './document.js';
 import { exportPatch } from './actions/patch.js';
 import { screenshot } from './viewbar.js';
 import { showHelp } from './help.js';
+import { openSettings } from '../ui/settings.js';
 
 export function initElectron() {
 if (isElectron) {
@@ -28,7 +29,7 @@ if (isElectron) {
       new: newDoc, open: actions.open, save: () => saveDoc(), saveAs: () => saveDoc({ saveAs: true }), exportPatch, screenshot,
       undo, redo, duplicate: actions.duplicate, selectAll: () => select(fixtures().map((f) => f.id)),
       'view:persp': () => ctx.viewport.setView('persp'), 'view:top': () => ctx.viewport.setView('top'), 'view:front': () => ctx.viewport.setView('front'), 'view:side': () => ctx.viewport.setView('side'),
-      help: showHelp,
+      help: showHelp, settings: () => openSettings(), toggleMode: () => setSetting('viewMode', state.doc.settings.viewMode === 'build' ? 'stage' : 'build'),
     }[c];
     m && m();
   });

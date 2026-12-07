@@ -34,7 +34,8 @@ export const fixtureRenderMethods = {
 
   // ---------- render ----------
   _updateFixtures(t) {
-    const haze = state.doc.settings.haze;
+    const build = state.doc.settings.viewMode === 'build';
+    const haze = build ? 0 : state.doc.settings.haze;
     const tmpDir = this._tmpV;
     const candidates = [];
     for (const v of this.views.values()) {
@@ -58,9 +59,9 @@ export const fixtureRenderMethods = {
       v.out.beam = out.beam;
 
       // lens
-      v.lensMat.color.copy(v.out.color).multiplyScalar(0.04 + I * 6);
+      v.lensMat.color.copy(v.out.color).multiplyScalar(build ? 0.12 + I * 0.9 : 0.04 + I * 6);
       v.glow.material.color.copy(v.out.color).multiplyScalar(I * 1.1);
-      v.glow.visible = I > 0.01;
+      v.glow.visible = !build && I > 0.01;
 
       // bundel
       v.emitter.updateWorldMatrix(true, false);
@@ -87,6 +88,8 @@ export const fixtureRenderMethods = {
       u.uEdge.value = v.type.edge ?? 0.3;
       v.beam.visible = I > 0.003 && haze > 0.001;
 
+      if (build) { this._updateFocusLine(v, pos, tmpDir); continue; }
+      if (v.focusLine) v.focusLine.visible = false;
       if (I > 0.003) candidates.push({ v, score: I * (v.type.lumens || 5000), pos: pos.clone(), dir: tmpDir.clone(), half });
     }
 
@@ -95,8 +98,8 @@ export const fixtureRenderMethods = {
     for (let i = 0; i < this.lightPool.length; i++) {
       const l = this.lightPool[i];
       const c = candidates[i];
-      if (!c) { l.intensity = 0; l.visible = false; continue; }
-      l.visible = true;
+      // let op: lampen nooit onzichtbaar maken (dan moet three.js alle shaders opnieuw bouwen)
+      if (!c) { l.intensity = 0; continue; }
       l.position.copy(c.pos);
       l.target.position.copy(c.pos).addScaledVector(c.dir, 5);
       l.target.updateMatrixWorld();

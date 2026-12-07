@@ -42,8 +42,13 @@ function buildMenu() {
   const isMac = process.platform === 'darwin';
   const cmd = (c) => () => send('menu', c);
   const template = [
-    ...(isMac ? [{ role: 'appMenu' }] : []),
+    ...(isMac ? [{ label: 'RigView', submenu: [
+      { role: 'about', label: 'Over RigView' }, { type: 'separator' },
+      { label: 'Instellingen…', accelerator: 'Cmd+,', click: cmd('settings') }, { type: 'separator' },
+      { role: 'hide', label: 'Verberg RigView' }, { role: 'hideOthers', label: 'Verberg andere' }, { type: 'separator' },
+      { role: 'quit', label: 'Stop RigView' }] }] : []),
     { label: 'Bestand', submenu: [
+      ...(isMac ? [] : [{ label: 'Instellingen…', accelerator: 'Ctrl+,', click: cmd('settings') }, { type: 'separator' }]),
       { label: 'Nieuw', accelerator: 'CmdOrCtrl+N', click: cmd('new') },
       { label: 'Openen…', accelerator: 'CmdOrCtrl+O', click: cmd('open') },
       { type: 'separator' },
@@ -68,6 +73,8 @@ function buildMenu() {
       { label: 'Bovenaanzicht (plot)', accelerator: '2', click: cmd('view:top') },
       { label: 'Vooraanzicht', accelerator: '3', click: cmd('view:front') },
       { label: 'Zijaanzicht', accelerator: '4', click: cmd('view:side') },
+      { type: 'separator' },
+      { label: 'Stage / Bouwen wisselen', click: cmd('toggleMode') },
       { type: 'separator' },
       { role: 'togglefullscreen', label: 'Volledig scherm' },
       { role: 'toggleDevTools', label: 'Ontwikkelaarstools' },

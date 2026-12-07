@@ -145,18 +145,18 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
 #viewport { position: absolute; inset: 0; }
 #viewport canvas.gl { display: block; outline: none; }
 #viewport canvas.gl.aiming { cursor: crosshair; }
-.labels { position: absolute; inset: 0; pointer-events: none; }
+.labels { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .fx-label { display: flex; flex-direction: column; align-items: center; transform: translateY(0); font: 10px var(--mono); color: #cfd5df; text-shadow: 0 1px 2px #000; pointer-events: none; }
 .fx-label b { font: 700 11px var(--mono); color: #fff; background: rgba(10,12,16,.72); border: 1px solid rgba(255,255,255,.14); padding: 0 5px; border-radius: 4px; }
 .fx-label span { opacity: .75; margin-top: 1px; }
 .fx-label.sel b { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .fx-label.unpatched span { color: var(--warn); }
 .fx-label.conflict b { background: var(--bad); color: #fff; border-color: var(--bad); }
-#viewbar { position: absolute; top: 10px; left: 10px; display: flex; gap: 8px; align-items: center; }
+#viewbar { position: absolute; z-index: 3; top: 10px; left: 10px; display: flex; gap: 8px; align-items: center; }
 #viewbar .seg { background: rgba(13,16,21,.82); backdrop-filter: blur(8px); }
-#hud { position: absolute; right: 10px; bottom: 8px; font: 10.5px var(--mono); color: var(--text-3); text-align: right; pointer-events: none; }
+#hud { position: absolute; z-index: 2; right: 10px; bottom: 8px; font: 10.5px var(--mono); color: var(--text-3); text-align: right; pointer-events: none; }
 #center.drop-hover::after { content: ""; position: absolute; inset: 0; border: 2px dashed var(--accent); pointer-events: none; }
-.aim-banner { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); background: var(--accent); color: var(--accent-ink); padding: 6px 12px; border-radius: 6px; font-weight: 650; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+.aim-banner { position: absolute; z-index: 3; top: 10px; left: 50%; transform: translateX(-50%); background: var(--accent); color: var(--accent-ink); padding: 6px 12px; border-radius: 6px; font-weight: 650; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
 
 /* ---------- bottom ---------- */
 #bottom .pane { padding: 0; }
@@ -210,3 +210,23 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px;
 .sel-rect { position: absolute; border: 1px solid var(--accent); background: rgba(255,176,32,.08); pointer-events: none; z-index: 5; }
 .btn, .tb, .check { white-space: nowrap; }
 .toolbar .hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; text-align: right; }
+
+/* ---------- bouwstand ---------- */
+.dim-label { pointer-events: none; }
+.dim-label span { display: inline-block; font: 600 10.5px var(--mono); color: #e9eef7; background: rgba(20,24,31,.82); border: 1px solid rgba(90,162,255,.5); padding: 1px 6px; border-radius: 4px; white-space: nowrap; }
+.dim-label.right span { transform: translateX(50%); }
+.axis-label { font: 10px var(--mono); color: #8d98ad; pointer-events: none; }
+.measure-label { display: flex; flex-direction: column; align-items: center; pointer-events: none; font: 10.5px var(--mono); color: #cfe3ff; text-shadow: 0 1px 2px #000; }
+.measure-label b { font: 700 12px var(--mono); color: #fff; background: #2e6fd8; padding: 1px 7px; border-radius: 4px; }
+.fx-label.build b { background: rgba(255,176,32,.92); color: #1a1203; border-color: rgba(255,176,32,1); }
+.mode-switch .tb { padding: 0 12px; font-weight: 600; }
+.mode-switch .tb.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+/* ---------- instellingen ---------- */
+.set-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+.set-sec h5 { margin: 4px 0 10px; font-size: 10.5px; color: var(--text-3); text-transform: uppercase; letter-spacing: .6px; }
+.set-sec { margin-bottom: 16px; }
+.set-row { display: grid; grid-template-columns: 130px 1fr 44px; gap: 10px; align-items: center; min-height: 32px; }
+.set-row > label { color: var(--text-2); }
+.set-row output { font: 11px var(--mono); color: var(--text-2); text-align: right; }
+.set-row .wide { grid-column: 2 / 4; }

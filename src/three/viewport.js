@@ -16,6 +16,7 @@ import { cameraMethods } from './camera.js';
 import { viewsMethods } from './views.js';
 import { selectionMethods } from './selection.js';
 import { fixtureRenderMethods } from './fixtureRender.js';
+import { buildModeMethods } from './buildMode.js';
 
 // Opbouw (elk onderdeel in een eigen bestand):
 //   viewport.js      – renderer, scène, controls, nabewerking, renderlus
@@ -23,6 +24,7 @@ import { fixtureRenderMethods } from './fixtureRender.js';
 //   views.js         – ontwerpobjecten omzetten naar 3D en labels
 //   selection.js     – klikken, selecteren, richten, verplaatsen/draaien
 //   fixtureRender.js – DMX → licht (bundels, lens, lichtpool)
+//   buildMode.js     – Stage/Bouwen-weergave, maatlabels, richtlijnen, meetlat
 export class Viewport {
   constructor(container) {
     this.container = container;
@@ -43,6 +45,7 @@ export class Viewport {
     this._initControls();
     this._initPost();
     this._initEvents();
+    this._initBuildMode();
     this._applyQuality();
 
     on('doc', (p) => this.syncAll(p));
@@ -186,7 +189,9 @@ export class Viewport {
     if (this._lastQuality !== s.quality || this._lastShadows !== s.shadows) {
       this._lastQuality = s.quality; this._lastShadows = s.shadows;
       this._applyQuality();
+      this._modeApplied = false;
     }
+    this.applyViewMode();
     this.grid.visible = s.floorGrid !== false;
     this.hemi.intensity = 0.05 + s.ambient * 3.5;
     this.scene.environmentIntensity = 0.02 + s.ambient * 1.2;
@@ -214,4 +219,4 @@ export class Viewport {
   }
 }
 
-Object.assign(Viewport.prototype, cameraMethods, viewsMethods, selectionMethods, fixtureRenderMethods);
+Object.assign(Viewport.prototype, cameraMethods, viewsMethods, selectionMethods, fixtureRenderMethods, buildModeMethods);

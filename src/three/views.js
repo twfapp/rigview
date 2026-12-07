@@ -74,6 +74,7 @@ export const viewsMethods = {
     if (v.beam) v.beam.material.dispose();
     if (v.glow) v.glow.material.dispose();
     if (v.lensMat) v.lensMat.dispose();
+    if (v.focusLine) { this.scene.remove(v.focusLine); v.focusLine.geometry.dispose(); }
     this.views.delete(id);
   },
 
@@ -101,6 +102,7 @@ export const viewsMethods = {
     view.dirtyBeam = true;
     view.parentId = o.parent || null;
     this.views.set(o.id, view);
+    this._addDimLabel(view);
   },
 
   _buildFixtureView(o) {
@@ -160,5 +162,6 @@ export const viewsMethods = {
       // label onder de fixture (hangend) of erboven (staand)
       v.label.position.set(0, o.hang !== false ? -0.75 : 0.85, 0);
     }
+    this._updateDims();
   },
 };
