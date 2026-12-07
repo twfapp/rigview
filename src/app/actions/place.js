@@ -43,6 +43,14 @@ export async function addItem(item, placement) {
     const types = await importOfl(item.path, { quiet: true });
     item = { kind: 'fixture', typeId: types[0].id };
   }
+  // fixture uit GDTF Share: downloaden (paar seconden), in Mijn bibliotheek zetten, dan plaatsen
+  if (item.kind === 'gdtfshare') {
+    const { importGdtfShare } = await import('./importGdtfShare.js');
+    try {
+      const types = await importGdtfShare(item);
+      item = { kind: 'fixture', typeId: types[0].id };
+    } catch (e) { toast(`Downloaden mislukt: ${e.message}`, 5000); return null; }
+  }
   if (item.kind === 'fixture') {
     const type = getType(item.typeId);
     let parent = null, position = [0, 0, 0], hang = false;

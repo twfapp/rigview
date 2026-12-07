@@ -111,7 +111,7 @@ export function openFixtureBrowser(startTab) {
     const msg = h('div', { class: 'hint' });
     const go = async () => {
       msg.textContent = 'Inloggen…';
-      try { await src.gsLogin(u.value.trim(), p.value, true); gsUser = u.value.trim(); toast('Ingelogd bij GDTF Share'); loadGdtf(); } catch (e) { msg.textContent = e.message; msg.style.color = 'var(--bad)'; }
+      try { await src.gsLogin(u.value.trim(), p.value, true); gsUser = u.value.trim(); toast('Ingelogd bij GDTF Share'); loadGdtf(); import('../core/gdtfShareIndex.js').then((m) => m.loadGsIndex(true)); } catch (e) { msg.textContent = e.message; msg.style.color = 'var(--bad)'; }
     };
     clear(listEl).append(h('div', { style: { padding: '18px', display: 'grid', gap: '10px', maxWidth: '360px' } },
       h('b', {}, 'Inloggen bij GDTF Share'),

@@ -81,11 +81,18 @@ function loadCreds() {
 async function gsLogin(user, password, remember = true) {
   const creds = user ? { user, password } : loadCreds();
   if (!creds) throw new Error('nog niet ingelogd');
-  const r = await fetch(GS + 'login.php', { method: 'POST', headers: { ...UA, 'Content-Type': 'application/json' }, body: JSON.stringify({ user: creds.user, password: creds.password }) });
-  const setCookie = r.headers.get('set-cookie') || '';
-  const body = await r.json().catch(() => ({}));
-  if (!r.ok || body.result === false) throw new Error(body.error || 'inloggen mislukt (controleer gebruikersnaam/wachtwoord)');
-  gsCookie = setCookie.split(',').map((c) => c.split(';')[0].trim()).filter(Boolean).join('; ');
+  // formulier-post, net als de officiële voorbeeldclients
+  const r = await fetch(GS + 'login.php', {
+    method: 'POST',
+    headers: { ...UA, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ user: creds.user, password: creds.password }).toString(),
+  });
+  const cookies = typeof r.headers.getSetCookie === 'function' ? r.headers.getSetCookie() : (r.headers.get('set-cookie') || '').split(/,(?=\s*\w+=)/);
+  const text = await r.text();
+  let body = {}; try { body = JSON.parse(text); } catch (e) { /* geen JSON */ }
+  if (!r.ok || body.result === false || /invalid|wrong|fail/i.test(body.error || '')) throw new Error(body.error || 'inloggen mislukt (controleer gebruikersnaam/wachtwoord)');
+  gsCookie = cookies.map((c) => c.split(';')[0].trim()).filter(Boolean).join('; ');
+  if (!gsCookie) throw new Error('inloggen mislukt (geen sessie ontvangen)');
   if (user && remember) saveCreds(user, password);
   return { ok: true, user: creds.user };
 }
@@ -95,8 +102,10 @@ async function gsList(force = false) {
   const c = readJson(f);
   if (c && !force && Date.now() - c.at < 24 * 3600e3) return c.data;
   if (!gsCookie) await gsLogin();
-  const body = await getJson(GS + 'getList.php', { Cookie: gsCookie });
-  if (body.result === false) throw new Error(body.error || 'lijst ophalen mislukt');
+  let body = await getJson(GS + 'getList.php', { Cookie: gsCookie });
+  // sessie verlopen? één keer opnieuw inloggen
+  if (!body.list || !body.list.length) { await gsLogin(); body = await getJson(GS + 'getList.php', { Cookie: gsCookie }); }
+  if (!body.list || !body.list.length) throw new Error(body.error || 'lijst ophalen mislukt (opnieuw inloggen?)');
   const data = (body.list || []).map((x) => ({
     rid: x.rid, manufacturer: x.manufacturer, fixture: x.fixture, revision: x.revision,
     modes: (x.modes || []).map((m) => `${m.name} (${m.dmxfootprint})`), rating: x.rating, date: x.lastModified || x.creationDate,

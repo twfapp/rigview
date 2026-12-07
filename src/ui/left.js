@@ -3,6 +3,7 @@ import { state, on, select, getObj, updateObject, getType } from '../core/store.
 import { OBJECT_CATALOG, KINDS } from '../core/library.js';
 import { loadCatalog, catalogNow } from '../io/sources.js';
 import { importOfl } from '../app/actions/importOfl.js';
+import { gsIndex, gsIndexState, loadGsIndex } from '../core/gdtfShareIndex.js';
 
 export function initLeft(el, actions) {
   let tab = 'lib';
@@ -73,6 +74,30 @@ export function initLeft(el, actions) {
   }
 
   // Alle fixtures uit de Open Fixture Library (zit in de app): zichtbaar zodra je zoekt
+  // Hele GDTF Share-bibliotheek (officieel, duizenden fixtures) – na één keer inloggen
+  function renderGdtfShare(words, norm) {
+    const st = gsIndexState();
+    if (st.state === 'unavailable') return;
+    if (st.state === 'idle') { loadGsIndex(); return; }
+    const items = gsIndex();
+    body.append(h('div', { class: 'group-h' }, `GDTF Share${items ? ` (${items.length})` : ''}`));
+    if (st.state === 'login') {
+      body.append(h('div', { class: 'hint', style: { padding: '0 14px 8px' } }, 'Log één keer in om de complete officiële bibliotheek hier te zien. ',
+        h('a', { href: '#', onclick: (e) => { e.preventDefault(); actions.fixtureBrowser('gdtf'); } }, 'Inloggen')));
+      return;
+    }
+    if (st.state === 'loading') { body.append(h('div', { class: 'hint', style: { padding: '0 14px 8px' } }, 'Lijst laden… (eerste keer kan even duren)')); return; }
+    if (st.state === 'error') {
+      body.append(h('div', { class: 'hint', style: { padding: '0 14px 8px', color: 'var(--bad)' } }, `Niet gelukt: ${st.error} `, h('a', { href: '#', onclick: (e) => { e.preventDefault(); loadGsIndex(true); } }, 'Opnieuw')));
+      return;
+    }
+    if (!words.length) { body.append(h('div', { class: 'hint', style: { padding: '0 14px 8px' } }, 'Typ bovenin een merk of naam om te zoeken.')); return; }
+    const res = items.filter((f) => words.every((w) => norm(`${f.manufacturer} ${f.fixture}`).includes(norm(w))));
+    if (!res.length) { body.append(h('div', { class: 'hint', style: { padding: '0 14px 8px' } }, 'Niets gevonden.')); return; }
+    res.slice(0, 40).forEach((f) => body.append(libItem({ kind: 'gdtfshare', rid: f.rid, fixture: f.fixture, manufacturer: f.manufacturer }, f.fixture, `${f.manufacturer} · ${(f.modes || []).length} modes · GDTF`, 'moving-spot')));
+    if (res.length > 40) body.append(h('div', { class: 'hint', style: { padding: '4px 14px' } }, `+${res.length - 40} meer — verfijn je zoekopdracht`));
+  }
+
   function renderCatalog() {
     const cat = catalogNow();
     const words = query.split(/\s+/).filter(Boolean);
@@ -82,6 +107,7 @@ export function initLeft(el, actions) {
       body.append(h('div', { class: 'group-h' }, 'Open Fixture Library'), h('div', { class: 'hint', style: { padding: '0 14px 8px' } }, 'Laden…'));
       return;
     }
+    renderGdtfShare(words, norm);
     body.append(h('div', { class: 'group-h' }, `Open Fixture Library (${cat.count})`));
     if (!words.length) {
       body.append(h('div', { class: 'hint', style: { padding: '0 14px 8px' } }, 'Typ bovenin een merk of naam (bv. “ayra”, “shehds”, “robin”) om ze hier te zien, of open ',
