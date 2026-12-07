@@ -53,14 +53,24 @@ export class Viewport {
     on('selection', () => this.onSelection());
     on('settings', (s) => this.onSettings(s));
 
-    const loop = () => { this._raf = requestAnimationFrame(loop); this.render(); };
+    // Renderlus met fps-limiet; op de achtergrond (venster niet actief/verborgen) bijna stil
+    this._last = 0;
+    const loop = (now) => {
+      this._raf = requestAnimationFrame(loop);
+      const q = QUALITY[state.doc?.settings?.quality] || QUALITY.medium;
+      const idle = document.hidden || !document.hasFocus();
+      const fps = idle ? 4 : q.fps;
+      if (now - this._last < 1000 / fps - 2) return;
+      this._last = now;
+      this.render();
+    };
     loop();
   }
 
 
   // ---------- init ----------
   _initRenderer() {
-    const r = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+    const r = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'default', preserveDrawingBuffer: false });
     r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.ACESFilmicToneMapping;
@@ -169,7 +179,7 @@ export class Viewport {
     this.renderer.domElement.style.height = h + 'px';
     this.labelRenderer.setSize(w, h);
     this.composer.setSize(w, h);
-    const q = QUALITY[state.doc?.settings?.quality || 'high'];
+    const q = (QUALITY[state.doc?.settings?.quality] || QUALITY.medium);
     this.bloom.resolution.set(w * q.bloomRes, h * q.bloomRes);
     this.persp.aspect = w / h;
     this.persp.updateProjectionMatrix();
@@ -177,7 +187,7 @@ export class Viewport {
   }
 
   _applyQuality() {
-    const q = QUALITY[state.doc?.settings?.quality || 'high'];
+    const q = QUALITY[state.doc?.settings?.quality] || QUALITY.medium;
     this.renderer.setPixelRatio(Math.min(q.pixelRatio, window.devicePixelRatio || 1));
     this.composer.setPixelRatio?.(Math.min(q.pixelRatio, window.devicePixelRatio || 1));
     this._buildLightPool();

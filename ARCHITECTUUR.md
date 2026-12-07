@@ -8,6 +8,7 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 | Venster, menubalk, opslaan/openen-dialogen | `electron/main.cjs` |
 | Art-Net- en sACN-ontvanger (netwerk) | `electron/dmx.cjs` |
 | Brug tussen app en venster | `electron/preload.cjs` |
+| Zelf-updater (~/RigView-updates) | `electron/updater.cjs` |
 
 ## Ontwerpdata en logica (`src/core`)
 | Onderdeel | Bestand |
@@ -62,6 +63,7 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 | Knoppen in de 3D-weergave, screenshot | `viewbar.js` |
 | Koppeling met de Mac-app (DMX, menu, sluiten) | `electron.js` |
 | Hulpvenster | `help.js` |
+| Kwaliteit per Mac, GPU-herkenning, veilige modus na crash | `performance.js` |
 
 ## Bestanden (`src/io`)
 | Onderdeel | Bestand |

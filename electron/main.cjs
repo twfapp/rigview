@@ -20,7 +20,7 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
-      backgroundThrottling: false,
+      backgroundThrottling: true,
     },
   });
 
@@ -117,7 +117,7 @@ app.whenReady().then(() => {
     const frames = [...pending.values()];
     pending.clear();
     send('dmx:frames', frames);
-  }, 16);
+  }, 33); // max ~30 Hz naar het venster
 
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });

@@ -16,6 +16,7 @@ import { exportPatch } from './actions/patch.js';
 import { screenshot } from './viewbar.js';
 import { showHelp } from './help.js';
 import { openSettings } from '../ui/settings.js';
+import { markCleanExit } from './performance.js';
 
 export function initElectron() {
   if (!isElectron) return;
@@ -34,7 +35,7 @@ export function initElectron() {
     }[c];
     m && m();
   });
-  api.onRequestClose(async () => { if (await confirmDiscard()) api.confirmClose(); });
+  api.onRequestClose(async () => { if (await confirmDiscard()) { markCleanExit(); api.confirmClose(); } });
   const title = () => api.setTitle(`${state.doc.name}${state.dirty ? ' •' : ''} — RigView`);
   on('dirty', title); on('file', (p) => { title(); if (p) localStorage.setItem('rigview:autosave-path', p); }); title();
 }
@@ -46,7 +47,7 @@ export function initElectron() {
     shown = true;
     const bar = h('div', { class: 'update-bar' },
       h('span', {}, `RigView ${info.version} staat klaar.`),
-      h('button', { class: 'btn sm primary', onclick: async () => { if (state.dirty) await saveDoc(); const ok = await api.installUpdate(); if (!ok) shown = false; } }, 'Nu bijwerken'),
+      h('button', { class: 'btn sm primary', onclick: async () => { if (state.dirty) await saveDoc(); markCleanExit(); const ok = await api.installUpdate(); if (!ok) shown = false; } }, 'Nu bijwerken'),
       h('button', { class: 'btn sm', onclick: () => bar.remove() }, 'Later'));
     document.body.append(bar);
   });

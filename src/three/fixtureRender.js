@@ -11,7 +11,7 @@ import { DEG, QUALITY } from './constants.js';
 
 export const fixtureRenderMethods = {
   _buildLightPool() {
-    const q = QUALITY[state.doc?.settings?.quality || 'high'];
+    const q = (QUALITY[state.doc?.settings?.quality] || QUALITY.medium);
     const shadowsOn = state.doc?.settings?.shadows !== false;
     this.lightPool.forEach((l) => { this.lightRoot.remove(l); this.lightRoot.remove(l.target); l.dispose?.(); });
     this.lightPool = [];

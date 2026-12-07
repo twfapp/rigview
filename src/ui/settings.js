@@ -3,6 +3,14 @@ import { h, modal } from './dom.js';
 import { state, setSetting } from '../core/store.js';
 import { applyNetwork } from '../core/network.js';
 
+function gpuLabel() {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl');
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    return String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+  } catch (e) { return 'onbekend'; }
+}
+
 export async function openSettings() {
   const s = state.doc.settings;
 
@@ -34,7 +42,8 @@ export async function openSettings() {
         slider('Haze', 'haze', 0, 1, 0.01, pct),
         slider('Werklicht', 'ambient', 0, 0.5, 0.005, (v) => pct(v * 2)),
         slider('Gloed (bloom)', 'bloom', 0, 2, 0.01, pct),
-        select('Kwaliteit', 'quality', [['low', 'Snel'], ['medium', 'Gemiddeld'], ['high', 'Mooi']]),
+        select('Kwaliteit', 'quality', [['low', 'Snel (aanrader voor Intel-Mac)'], ['medium', 'Gemiddeld'], ['high', 'Mooi (zware grafische kaart)']]),
+        h('div', { class: 'hint', style: { margin: '-2px 0 8px 140px' } }, `Grafische kaart: ${gpuLabel()}`),
         toggle('Schaduwen', 'shadows', 'Schaduwen in Stage-stand'),
         toggle('Vloerraster', 'floorGrid', 'Raster van 1 m tonen'),
         toggle('Fixture-labels', 'labels', 'Nummers bij de lampen (L)')),

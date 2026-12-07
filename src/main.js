@@ -22,6 +22,7 @@ import { initViewbar } from './app/viewbar.js';
 import { initKeyboard } from './app/keyboard.js';
 import { initElectron } from './app/electron.js';
 import { initAutosave } from './app/document.js';
+import { initPerformance } from './app/performance.js';
 
 if (isElectron && navigator.platform.toLowerCase().includes('mac')) document.body.classList.add('mac');
 
@@ -32,6 +33,16 @@ try {
   if (auto) { loadDoc(JSON.parse(auto), localStorage.getItem('rigview:autosave-path') || null); restored = true; }
 } catch (e) { /* negeren */ }
 if (!restored) loadDoc(theaterDoc());
+
+// Kwaliteit voor deze Mac + veilige modus na crash (vóór de 3D-weergave, zodat er nooit te zwaar gestart wordt)
+initPerformance(() => {
+  // GPU-naam opvragen met een los mini-canvas
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl');
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    return String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+  } catch (e) { return ''; }
+});
 
 // 3D-weergave
 ctx.viewport = new Viewport(document.getElementById('viewport'));
