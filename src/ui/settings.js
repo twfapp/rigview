@@ -184,6 +184,8 @@ const pages = {
     (window.rigview?.version?.() || Promise.resolve('browser')).then((v) => (ver.textContent = v));
     return [
       sec('RigView', row('Versie', ver), row('Code', h('span', { class: 'hint' }, 'github.com/twfapp/rigview (privé)'))),
+      sec('Bronnen fixturebibliotheek',
+        h('p', { class: 'hint' }, 'QLC+ fixture definitions en gobo-afbeeldingen (© Massimo Callegari e.a., Apache License 2.0) en Open Fixture Library (MIT). Omgezet naar het RigView-formaat. GDTF Share-bestanden worden met je eigen account gedownload.')),
       sec('Updates',
         h('p', { class: 'hint' }, 'Claude zet nieuwe versies in de map RigView-updates in je thuismap. RigView installeert ze zelf: bij opstarten, of via de melding bovenin.'),
         window.rigview ? h('button', { class: 'btn sm', onclick: async () => { const ok = await window.rigview.installUpdate(); if (!ok) toast('Je hebt de nieuwste versie'); } }, 'Nu op updates controleren') : null),

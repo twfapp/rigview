@@ -136,9 +136,37 @@ export function initRight(el, actions) {
       out.push(d);
     }
 
+    // Specificaties van de fixture (uit de bibliotheek)
+    if (o.type === 'fixture') {
+      const ph = t.physical || {};
+      const sp = (l, v) => (v ? h('div', { class: 'fb-spec' }, h('span', {}, l), h('b', {}, v)) : null);
+      out.push(h('div', { class: 'sec' }, h('h4', {}, 'Specificaties'),
+        h('div', { class: 'fb-specs', style: { gridTemplateColumns: '1fr' } },
+          sp('Fabrikant', t.manufacturer),
+          sp('Afmetingen', ph.width ? `${ph.width} × ${ph.height} × ${ph.depth} mm` : null),
+          sp('Gewicht', ph.weight ? `${ph.weight} kg` : null),
+          sp('Vermogen', ph.power ? `${ph.power} W` : null),
+          sp('Lichtbron', ph.lamp || null),
+          sp('Lichtstroom', `${ph.lumens ? '' : '± '}${(t.lumens || 0).toLocaleString('nl-NL')} lm`),
+          sp('Bundel', `${t.beam.min}${t.beam.max !== t.beam.min ? '–' + t.beam.max : ''}°`),
+          sp('Pan / tilt', isMoving(t) ? `${t.pan}° / ${t.tilt}°` : null),
+          sp("Gobo's", t.gobo ? String(t.gobo.filter((g) => g.img).length) : null),
+          sp('Kleuren', t.wheel ? `${t.wheel.length} op het wiel` : (t.channels.some((c) => c.attr === 'red') ? 'RGB-menging' : t.channels.some((c) => c.attr === 'cyan') ? 'CMY-menging' : null)))));
+    }
+
     // Truss-acties
     if (o.type === 'truss' || o.type === 'pipe') {
       const kids = children(o.id).filter((c) => c.type === 'fixture');
+      // belasting: gewicht en vermogen van alles wat eraan hangt
+      let kg = 0, watt = 0, unknown = 0;
+      kids.forEach((c) => { const ph = getType(c.typeId).physical || {}; if (ph.weight) kg += ph.weight; else unknown++; if (ph.power) watt += ph.power; });
+      const selfKg = o.type === 'truss' ? (o.length || 0) * (o.style === 'tri' ? 4.5 : 6) : (o.length || 0) * 2.5;
+      out.push(h('div', { class: 'sec' }, h('h4', {}, 'Belasting'),
+        h('div', { class: 'fb-specs', style: { gridTemplateColumns: '1fr' } },
+          h('div', { class: 'fb-spec' }, h('span', {}, 'Fixtures'), h('b', {}, `${kg.toFixed(1)} kg${unknown ? ` (+${unknown} onbekend)` : ''}`)),
+          h('div', { class: 'fb-spec' }, h('span', {}, `${o.type === 'truss' ? 'Truss' : 'Stang'} zelf (schatting)`), h('b', {}, `${selfKg.toFixed(0)} kg`)),
+          h('div', { class: 'fb-spec' }, h('span', {}, 'Totaal'), h('b', {}, `${(kg + selfKg).toFixed(0)} kg`)),
+          h('div', { class: 'fb-spec' }, h('span', {}, 'Vermogen'), h('b', {}, `${(watt / 1000).toFixed(2)} kW · ${(watt / 230).toFixed(1)} A bij 230 V`)))));
       out.push(h('div', { class: 'sec' }, h('h4', {}, `Fixtures (${kids.length})`),
         h('div', { class: 'btns' },
           h('button', { class: 'btn primary sm', onclick: () => actions.fillTruss(o.id) }, icon('plus'), 'Vul met fixtures'),

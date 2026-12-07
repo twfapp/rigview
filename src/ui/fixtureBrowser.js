@@ -1,5 +1,5 @@
 // RigView – fixtures zoeken en toevoegen, direct in de app.
-//  • Open Fixture Library: gratis, zonder account (± 700 fixtures, ook uKing, Stairville, Eurolite…)
+//  • Ingebouwde bibliotheek: ± 2200 fixtures uit QLC+ en Open Fixture Library, met afmetingen, gobo's en kleuren
 //  • GDTF Share: officiële bestanden van fabrikanten (gratis account op gdtf-share.com)
 import { h, clear, modal, toast, icon } from './dom.js';
 import { rebuildTypes, emit } from '../core/store.js';
@@ -7,7 +7,7 @@ import { addToLibrary, loadLibrary } from '../core/userLibrary.js';
 import { KINDS } from '../core/library.js';
 import { getPrefs } from '../core/prefs.js';
 import * as src from '../io/sources.js';
-import { convertOfl } from '../io/ofl.js';
+import { loadFixtureCatalog, catalogTypes } from '../io/catalog.js';
 import { parseGdtf } from '../io/gdtf.js';
 
 // zoektekst normaliseren: U`King → uking, Robin-600 → robin 600
@@ -23,7 +23,7 @@ function addTypes(types) {
 
 export function openFixtureBrowser(startTab) {
   const prefs = getPrefs().sources;
-  let tab = startTab || (prefs.ofl !== false ? 'ofl' : 'gdtf');
+  let tab = startTab || 'ofl';
   let q = '', man = '';
   let oflList = null, gsItems = null, gsUser = null;
   let selected = null; // { kind:'ofl'|'gdtf', item, types? }
@@ -34,11 +34,11 @@ export function openFixtureBrowser(startTab) {
   const detail = h('div', { class: 'fb-detail' });
   const body = h('div', { class: 'fb' }, tabs, bar, h('div', { class: 'fb-main' }, listEl, detail));
 
-  const inLib = new Set(loadLibrary().map((t) => t.ofl?.key || t.gdtf?.rid).filter(Boolean));
+  const inLib = new Set(loadLibrary().map((t) => t.catalog?.id || t.gdtf?.rid).filter(Boolean));
 
   function renderTabs() {
     clear(tabs).append(
-      h('button', { class: `tab ${tab === 'ofl' ? 'on' : ''}`, onclick: () => { tab = 'ofl'; selected = null; render(); } }, 'Open Fixture Library · gratis'),
+      h('button', { class: `tab ${tab === 'ofl' ? 'on' : ''}`, onclick: () => { tab = 'ofl'; selected = null; render(); } }, 'Bibliotheek · ingebouwd'),
       h('button', { class: `tab ${tab === 'gdtf' ? 'on' : ''}`, onclick: () => { tab = 'gdtf'; selected = null; render(); } }, 'GDTF Share · officieel'));
   }
 
@@ -57,11 +57,11 @@ export function openFixtureBrowser(startTab) {
     return r;
   }
 
-  // ---------- Open Fixture Library ----------
+  // ---------- Ingebouwde bibliotheek ----------
   async function loadOfl() {
-    clear(listEl).append(h('div', { class: 'empty' }, 'Fixturelijst laden…'));
-    try { oflList = (await src.oflIndex()).fixtures; } catch (e) {
-      clear(listEl).append(h('div', { class: 'empty' }, h('b', {}, 'Kan de lijst niet ophalen'), `Is er internet? (${e.message})`));
+    clear(listEl).append(h('div', { class: 'empty' }, 'Bibliotheek laden…'));
+    try { oflList = (await loadFixtureCatalog()).fixtures; } catch (e) {
+      clear(listEl).append(h('div', { class: 'empty' }, h('b', {}, 'Kan de bibliotheek niet laden'), e.message));
       return;
     }
     renderBar([...new Set(oflList.map((f) => f.manufacturer))].sort((a, b) => a.localeCompare(b)));
@@ -70,22 +70,16 @@ export function openFixtureBrowser(startTab) {
 
   function renderOflList() {
     const words = q.split(/\s+/).filter(Boolean);
-    const res = oflList.filter((f) => (!man || f.manufacturer === man) && words.every((w) => norm(`${f.manufacturer} ${f.man} ${f.key} ${f.name || ''} ${(f.categories || []).join(' ')}`).includes(norm(w))));
+    const res = oflList.filter((f) => (!man || f.manufacturer === man) && words.every((w) => norm(`${f.manufacturer} ${f.name} ${f.category}`).includes(norm(w))));
     clear(listEl).append(h('div', { class: 'fb-count' }, `${res.length} fixtures`),
-      ...res.slice(0, 300).map((f) => row(f.name || pretty(f.key), `${f.manufacturer}${f.categories?.length ? ' · ' + f.categories.join(', ') : ''}`, () => pickOfl(f), selected?.item === f, inLib.has(f.path))));
-    if (res.length > 300) listEl.append(h('div', { class: 'hint', style: { padding: '8px' } }, 'Verfijn je zoekopdracht om meer te zien.'));
+      ...res.slice(0, 400).map((f) => row(f.name, `${f.manufacturer} · ${f.category}`, () => pickOfl(f), selected?.item === f, inLib.has(f.id))));
+    if (res.length > 400) listEl.append(h('div', { class: 'hint', style: { padding: '8px' } }, 'Verfijn je zoekopdracht om meer te zien.'));
   }
 
-  async function pickOfl(f) {
-    selected = { kind: 'ofl', item: f };
+  function pickOfl(f) {
+    selected = { kind: 'ofl', item: f, types: catalogTypes(f) };
     renderList();
-    clear(detail).append(h('div', { class: 'empty' }, 'Laden…'));
-    try {
-      const r = await src.oflFixture(f.path);
-      selected.types = convertOfl(r.fixture, r.manufacturer, f.path);
-      selected.info = r.fixture;
-      renderDetail();
-    } catch (e) { clear(detail).append(h('div', { class: 'empty' }, h('b', {}, 'Niet gelukt'), e.message)); }
+    renderDetail();
   }
 
   // ---------- GDTF Share ----------
@@ -134,14 +128,32 @@ export function openFixtureBrowser(startTab) {
     if (!selected) return detail.append(h('div', { class: 'empty' }, h('b', {}, 'Kies een fixture'), 'Je ziet hier de modes en kanalen.'));
     if (selected.kind === 'ofl') {
       const t = selected.types;
-      const fx = selected.info;
+      const f = selected.item;
+      const p = f.physical || {};
+      const spec = (label, v) => (v ? h('div', { class: 'fb-spec' }, h('span', {}, label), h('b', {}, v)) : null);
+      const goboCount = Math.max(0, ...t.map((m) => (m.gobo || []).filter((g) => g.img).length));
+      const colors = (t.find((m) => m.wheel)?.wheel || []).map((w) => w.color).filter((c, i, a) => a.indexOf(c) === i).slice(0, 14);
       detail.append(
-        h('div', { class: 'ph', style: { padding: '0 0 10px' } }, h('div', { class: 'kind' }, t[0].manufacturer), h('div', { class: 'title' }, fx.name)),
-        h('div', { class: 'hint', style: { marginBottom: '8px' } }, `${KINDS[t[0].kind]} · bundel ${t[0].beam.min}${t[0].beam.max !== t[0].beam.min ? '–' + t[0].beam.max : ''}° · ${t.length} mode(s)`),
+        h('div', { class: 'ph', style: { padding: '0 0 10px' } }, h('div', { class: 'kind' }, f.manufacturer), h('div', { class: 'title' }, f.name)),
+        h('div', { class: 'fb-specs' },
+          spec('Soort', KINDS[f.kind]),
+          spec('Afmetingen', p.width ? `${p.width} × ${p.height} × ${p.depth} mm` : null),
+          spec('Gewicht', p.weight ? `${p.weight} kg` : null),
+          spec('Vermogen', p.power ? `${p.power} W` : null),
+          spec('Lichtbron', p.lamp || null),
+          spec('Lichtstroom', p.lumens ? `${p.lumens.toLocaleString('nl-NL')} lm` : `± ${t[0].lumens.toLocaleString('nl-NL')} lm (geschat)`),
+          spec('Bundel', `${t[0].beam.min}${t[0].beam.max !== t[0].beam.min ? '–' + t[0].beam.max : ''}°`),
+          spec('Pan / tilt', /moving/.test(f.kind) ? `${t[0].pan}° / ${t[0].tilt}°` : null),
+          spec('Gobo\'s', goboCount ? `${goboCount}` : null)),
+        colors.length ? h('div', { class: 'swatches', style: { margin: '6px 0 10px' } }, ...colors.map((c) => h('div', { class: 'sw', style: { background: c } }))) : null,
+        h('div', { class: 'group-h', style: { padding: '6px 0' } }, `${t.length} mode(s)`),
         ...t.map((m) => h('div', { class: 'fb-mode' }, h('b', {}, m.name.split(' · ').pop()), h('span', {}, `${m.channels.length} kanalen`))),
         h('div', { class: 'btns', style: { marginTop: '12px' } },
-          h('button', { class: 'btn primary', onclick: () => { addTypes(t); inLib.add(selected.item.path); renderList(); toast(`${fx.name} toegevoegd aan Mijn bibliotheek`); } }, icon('plus'), 'Toevoegen aan Mijn bibliotheek')),
-        h('p', { class: 'hint' }, 'Bron: Open Fixture Library. Controleer bij twijfel de kanalen in de Fixture-editor.'));
+          h('button', { class: 'btn primary', onclick: async () => {
+            const { importCatalog } = await import('../app/actions/importCatalog.js');
+            await importCatalog(f.id); inLib.add(f.id); renderList();
+          } }, icon('plus'), 'Toevoegen aan Mijn bibliotheek')),
+        h('p', { class: 'hint' }, `Bron: ${f.source === 'qlc' ? 'QLC+ fixture library' : 'Open Fixture Library'}. Controleer bij twijfel de kanalen in de Fixture-editor.`));
     } else {
       const f = selected.item;
       const btn = h('button', { class: 'btn primary', onclick: async () => {

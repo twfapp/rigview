@@ -21,6 +21,7 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 | Netwerkinstellingen naar de Mac-app sturen | `network.js` |
 | Mijn bibliotheek (fixtures voor alle ontwerpen op deze Mac) | `userLibrary.js` |
 | App-voorkeuren per Mac (thema, vensters, aanzichten, bronnen) | `prefs.js` |
+| Doorzoekbare GDTF Share-lijst | `gdtfShareIndex.js` |
 | Startontwerpen (leeg, theaterdemo) | `templates.js` |
 
 ## 3D-weergave (`src/three`)
@@ -31,7 +32,8 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 | Ontwerp → 3D-objecten, fixture-labels | `views.js` |
 | Klikken, selecteren, rechthoek, richten, verplaatsen | `selection.js` |
 | Licht per frame: bundels, lens, lichtpool, schaduwen | `fixtureRender.js` |
-| Bundel-shader en lensgloed | `beam.js` |
+| Bundel-shader (3 lagen + gobo), lichtvlek met geprojecteerde gobo, lensgloed | `beam.js` |
+| Gobo-afbeeldingen laden als textuur | `gobos.js` |
 | 3D-modellen van truss, toneel, fixtures, enz. | `builders.js` |
 | Stage/Bouwen-weergave, maatlabels, richtlijnen, meetlat | `buildMode.js` |
 | Extra aanzicht-vak (zuinig, eigen camera) | `viewCell.js` |
@@ -63,6 +65,8 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 | Richten op klik | `actions/aim.js` |
 | Verdelen en uitlijnen | `actions/align.js` |
 | GDTF importeren (knop + slepen op het venster) | `actions/importGdtf.js` |
+| Fixture uit de ingebouwde bibliotheek toevoegen | `actions/importCatalog.js` |
+| Fixture van GDTF Share downloaden | `actions/importGdtfShare.js` |
 | Nieuw, niet-opgeslagen wijzigingen, autosave | `document.js` |
 | Sneltoetsen | `keyboard.js` |
 | Rechtsklikmenu | `contextmenu.js` |
@@ -78,7 +82,8 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 | Openen, opslaan, exporteren (CSV/PNG) | `files.js` |
 | GDTF-bestanden lezen (fixture + modes + kanalen + kleurwiel) | `gdtf.js` |
 | Open Fixture Library-bestanden omzetten | `ofl.js` |
-| Ingebouwde fixturelijst (± 666 fixtures, bijwerken met `scripts/build-ofl-catalog.mjs`) | `../data/ofl-catalog.json` |
+| Ingebouwde fixturebibliotheek (± 2200 fixtures, QLC+ + OFL; opnieuw maken met `scripts/build-catalog.mjs`) | `../data/fixture-catalog.json` + `public/gobos/` |
+| Bibliotheek-items omzetten naar fixturetypes | `catalog.js` |
 | Toegang tot de online bronnen vanuit het venster | `sources.js` |
 
 ## Testen

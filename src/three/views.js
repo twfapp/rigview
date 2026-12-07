@@ -6,7 +6,7 @@ import { state, on, emit, getObj, getType, select, commit, patchConflicts } from
 import { fixtureOutput } from '../core/dmx.js';
 import { isMoving } from '../core/library.js';
 import { builders, buildFixture } from './builders.js';
-import { createBeam, glowTexture } from './beam.js';
+import { createBeam, createPool, glowTexture } from './beam.js';
 import { DEG, QUALITY } from './constants.js';
 
 export const viewsMethods = {
@@ -72,6 +72,7 @@ export const viewsMethods = {
     v.root.parent && v.root.parent.remove(v.root);
     v.root.traverse((m) => { if (m.isMesh && m.geometry && !m.userData.isBeam && m.geometry !== v.sharedGeo) m.geometry.dispose?.(); });
     if (v.beam) v.beam.material.dispose();
+    if (v.pool) { this.scene.remove(v.pool); v.pool.geometry.dispose(); v.pool.material.dispose(); }
     if (v.glow) v.glow.material.dispose();
     if (v.lensMat) v.lensMat.dispose();
     if (v.focusLine) { this.scene.remove(v.focusLine); v.focusLine.geometry.dispose(); }
@@ -110,8 +111,16 @@ export const viewsMethods = {
     const f = buildFixture(o, type);
     const beam = createBeam();
     beam.userData.objId = o.id;
+    // bundel niet mee laten schalen met het model (lengtes zijn in meters)
+    beam.scale.setScalar(1 / (f.modelScale || 1));
     f.emitter.add(beam);
     beam.raycast = () => {};
+
+    // lichtvlek op het oppervlak (met gobo), los in de wereld
+    const pool = createPool();
+    pool.userData.objId = o.id;
+    pool.visible = false;
+    this.scene.add(pool);
 
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }));
     glow.scale.setScalar(f.lensR * 6);
@@ -127,7 +136,7 @@ export const viewsMethods = {
     f.root.add(label);
 
     return {
-      ...f, obj: o, type, beam, glow, label, labelEl: div,
+      ...f, obj: o, type, beam, pool, goboAngle: 0, glow, label, labelEl: div,
       moving: isMoving(type), dirtyBeam: true,
       lastDir: new THREE.Vector3(), beamLen: 10, out: { intensity: 0, color: new THREE.Color(), beam: 20 },
     };

@@ -217,6 +217,7 @@ export class Viewport {
 
   render() {
     const dt = this.clock.getDelta();
+    this._frameDt = Math.min(0.1, dt);
     this._fpsAcc = (this._fpsAcc || 0) + dt; this._fpsN = (this._fpsN || 0) + 1;
     if (this._fpsAcc > 0.5) { this.fps = Math.round(this._fpsN / this._fpsAcc); this._fpsAcc = 0; this._fpsN = 0; emit('fps', this.fps); }
     if (!state.doc) return;

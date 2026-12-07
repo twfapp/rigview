@@ -179,6 +179,13 @@ ipcMain.handle('file:export', async (_e, { defaultName, data, filters, encoding 
 });
 
 ipcMain.handle('app:version', () => app.getVersion());
+// Mijn bibliotheek als bestand (kan groot worden door gobo-afbeeldingen; localStorage is te klein)
+const libFile = () => path.join(app.getPath('userData'), 'mijn-bibliotheek.json');
+const autoFile = () => path.join(app.getPath('userData'), 'laatste-sessie.rigview');
+ipcMain.on('auto:load', (e) => { try { e.returnValue = fs.readFileSync(autoFile(), 'utf8'); } catch (err) { e.returnValue = null; } });
+ipcMain.on('auto:save', (_e, text) => { try { fs.writeFileSync(autoFile() + '.tmp', text); fs.renameSync(autoFile() + '.tmp', autoFile()); } catch (err) { console.error(err); } });
+ipcMain.on('lib:load', (e) => { try { e.returnValue = fs.readFileSync(libFile(), 'utf8'); } catch (err) { e.returnValue = null; } });
+ipcMain.on('lib:save', (_e, text) => { try { fs.writeFileSync(libFile() + '.tmp', text); fs.renameSync(libFile() + '.tmp', libFile()); } catch (err) { console.error(err); } });
 // online fixturebronnen; fouten als tekst teruggeven zodat het venster ze kan tonen
 const wrap = (fn) => async (_e, ...a) => { try { return { ok: true, data: await fn(...a) }; } catch (e) { return { ok: false, error: e.message }; } };
 ipcMain.handle('src:oflIndex', wrap((force) => sources.oflIndex(force)));

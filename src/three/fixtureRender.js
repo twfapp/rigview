@@ -8,6 +8,7 @@ import { isMoving } from '../core/library.js';
 import { builders, buildFixture } from './builders.js';
 import { createBeam, glowTexture } from './beam.js';
 import { DEG, QUALITY } from './constants.js';
+import { goboTexture } from './gobos.js';
 
 export const fixtureRenderMethods = {
   _buildLightPool() {
@@ -85,12 +86,16 @@ export const fixtureRenderMethods = {
         if (hit && hit.face) {
           const nrm = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
           if (nrm.dot(tmpDir) > 0) nrm.negate();
+          v.hitPoint = (v.hitPoint || new THREE.Vector3()).copy(hit.point);
+          v.hitNormal = (v.hitNormal || new THREE.Vector3()).copy(nrm);
+          v.hitDist = hit.distance;
           u0.uPlane.value.set(nrm.x, nrm.y, nrm.z, -nrm.dot(hit.point));
           u0.uHasPlane.value = 1;
           v.beamLen = Math.min(80, hit.distance * 2.5 + 2);
         } else {
           u0.uHasPlane.value = 0;
           v.beamLen = 40;
+          v.hitPoint = null;
         }
         v.lastDir.copy(tmpDir);
         v.lastPos = (v.lastPos || new THREE.Vector3()).copy(pos);
@@ -100,13 +105,24 @@ export const fixtureRenderMethods = {
       const half = Math.min(80, out.beam) / 2 * DEG;
       u.uLen.value = v.beamLen;
       u.uTan.value = Math.tan(half);
-      u.uLens.value = v.lensR * 0.9;
+      u.uLens.value = v.lensR * 0.9 * (v.modelScale || 1);
       u.uColor.value.copy(v.out.color);
       const narrowBoost = Math.min(3, Math.sqrt(20 / Math.max(2, out.beam)));
       u.uIntensity.value = I * narrowBoost * Math.min(2, (v.type.lumens || 5000) / 8000 + 0.4);
       u.uHaze.value = haze;
       u.uEdge.value = v.type.edge ?? 0.3;
       v.beam.visible = I > 0.003 && haze > 0.001;
+
+      // gobo (textuur laden zodra nodig) + rotatie
+      const gEntry = out.gobo ? goboTexture(out.gobo) : null;
+      const gTex = gEntry && gEntry.ready ? gEntry.tex : null;
+      v.goboAngle += (out.goboSpin || 0) * (this._frameDt || 0.016) * 2;
+      u.uHasGobo.value = gTex ? 1 : 0;
+      if (gTex) u.uGobo.value = gTex;
+      u.uGoboRot.value = v.goboAngle;
+
+      // lichtvlek op het oppervlak
+      this._updatePool(v, I, out, half, pos, tmpDir, gTex, build);
 
       if (build) { this._updateFocusLine(v, pos, tmpDir); continue; }
       if (v.focusLine) v.focusLine.visible = false;
@@ -128,8 +144,40 @@ export const fixtureRenderMethods = {
       l.penumbra = Math.min(0.95, 0.12 + (c.v.type.edge ?? 0.3) * 0.8);
       const lumens = c.v.type.lumens || 5000;
       const solid = 2 * Math.PI * (1 - Math.cos(Math.max(0.02, c.half)));
-      const cd = (lumens / solid) * 0.0024;
+      const cd = (lumens / solid) * 0.0016; // de lichtvlek (pool) doet de rest
       l.intensity = Math.min(6000, cd) * c.v.out.intensity;
     }
+  },
+
+  _updatePool(v, I, out, half, pos, dir, gTex, build) {
+    const pool = v.pool;
+    if (!pool) return;
+    if (build || I < 0.003 || !v.hitPoint || v.obj.hidden) { pool.visible = false; return; }
+    const n = v.hitNormal;
+    const d = v.hitDist || pos.distanceTo(v.hitPoint);
+    const R = d * Math.tan(half);
+    const cosI = Math.max(0.15, Math.abs(n.dot(dir)));
+    const size = Math.min(R * 2 / cosI + 0.2, 60);
+    pool.position.copy(v.hitPoint).addScaledVector(n, 0.004);
+    pool.quaternion.setFromUnitVectors(this._zAxis || (this._zAxis = new THREE.Vector3(0, 0, 1)), n);
+    pool.scale.set(size, size, 1);
+    const u = pool.material.uniforms;
+    u.uEmit.value.copy(pos);
+    u.uDir.value.copy(dir);
+    const e = v.emitter.matrixWorld.elements;
+    u.uRight.value.set(e[0], e[1], e[2]).normalize();
+    u.uUp.value.set(e[8], e[9], e[10]).normalize();
+    u.uTan.value = Math.tan(half);
+    u.uColor.value.copy(v.out.color);
+    // helderheid: lichtstroom verdeeld over de bundel, begrensd zodat het niet uitbrandt
+    const lumens = v.type.lumens || 5000;
+    const solid = 2 * Math.PI * (1 - Math.cos(Math.max(0.02, half)));
+    const k = Math.min(1.1, Math.sqrt((lumens / 8000) * (0.2 / solid)) * 0.22);
+    u.uIntensity.value = I * k;
+    u.uEdge.value = v.type.edge ?? 0.3;
+    u.uHasGobo.value = gTex ? 1 : 0;
+    if (gTex) u.uGobo.value = gTex;
+    u.uGoboRot.value = v.goboAngle;
+    pool.visible = true;
   },
 };

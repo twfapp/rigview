@@ -154,6 +154,15 @@ export function openFixtureEditor(startId) {
         r('Pan-bereik', num(() => t.pan ?? 540, (v) => (t.pan = v), { unit: '°', min: 0, max: 720, step: 1, decimals: 0 })),
         r('Tilt-bereik', num(() => t.tilt ?? 270, (v) => (t.tilt = v), { unit: '°', min: 0, max: 360, step: 1, decimals: 0 })),
         h('label', { class: 'check', style: { marginTop: '6px' } }, h('input', { type: 'checkbox', checked: !!t.zoomInvert, onchange: (e) => (t.zoomInvert = e.target.checked) }), 'Zoom omgekeerd (0 = breed)')),
+      (() => {
+        t.physical = t.physical || {};
+        const P = t.physical;
+        const pn = (label, key, unit, step, dec) => r(label, num(() => P[key] || 0, (v) => (P[key] = v || undefined), { unit, min: 0, max: 100000, step, decimals: dec }));
+        return h('div', { class: 'sec' }, h('h4', {}, 'Afmetingen & vermogen'),
+          pn('Breedte', 'width', 'mm', 1, 0), pn('Hoogte', 'height', 'mm', 1, 0), pn('Diepte', 'depth', 'mm', 1, 0),
+          pn('Gewicht', 'weight', 'kg', 0.1, 1), pn('Vermogen', 'power', 'W', 1, 0),
+          h('div', { class: 'hint' }, 'Met de afmetingen wordt de lamp op ware grootte getekend; gewicht en vermogen tellen mee in de belasting per truss.'));
+      })(),
       h('div', { class: 'sec' }, h('h4', {}, `DMX-kanalen (${t.channels.length})`), chList),
       h('div', { class: 'sec' }, h('h4', {}, 'Shutter / strobe-kanaal'), h('div', { class: 'hint', style: { marginBottom: '6px' } }, 'Van – tot – functie'), shut),
       h('div', { class: 'sec' }, h('h4', {}, 'Kleurenwiel'), h('div', { class: 'hint', style: { marginBottom: '6px' } }, 'Alleen nodig als de fixture een kleurenwiel heeft.'), wheel),

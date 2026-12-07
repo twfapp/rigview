@@ -39,7 +39,7 @@ export function theaterDoc() {
   [-4.5, -2.7, -0.9, 0.9, 2.7, 4.5].forEach((x, i) => fx(foh, x, 'gen-profile-1530', { focus: [x * 0.7, 1.0, -3.5 - (i % 2)], preview: { intensity: 0.85 } }));
   // Trek 1: wash + spots
   [-5, -3, -1, 1, 3, 5].forEach((x, i) => fx(t1, x, i % 2 ? 'gen-spot-18' : 'gen-wash-14', {
-    preview: i % 2 ? { intensity: 1, color: '#ffffff', tilt: -(14 + i * 2), pan: x > 0 ? 14 : -14, zoom: 0.15 } : { intensity: 0.75, color: '#2a5bff', tilt: -10, pan: x > 0 ? 8 : -8, zoom: 0.6 },
+    preview: i % 2 ? { intensity: 1, color: '#ffffff', tilt: -(14 + i * 2), pan: x > 0 ? 14 : -14, zoom: 0.35, gobo: i % 3 } : { intensity: 0.75, color: '#2a5bff', tilt: -10, pan: x > 0 ? 8 : -8, zoom: 0.6 },
   }));
   // Trek 2: wash
   [-5.5, -3.3, -1.1, 1.1, 3.3, 5.5].forEach((x, i) => fx(t2, x, i % 3 === 1 ? 'gen-beam-16' : 'gen-wash-14', {

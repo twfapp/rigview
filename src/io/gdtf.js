@@ -74,8 +74,18 @@ export function parseGdtf(arrayBuffer, fileName = '') {
   // Kleurwielen
   const wheels = {};
   xml.querySelectorAll('Wheels > Wheel').forEach((w) => {
-    wheels[w.getAttribute('Name')] = kids(w, 'Slot').map((s) => ({ name: s.getAttribute('Name') || '', color: xyYToHex(s.getAttribute('Color')), gobo: !!s.getAttribute('MediaFileName') }));
+    wheels[w.getAttribute('Name')] = kids(w, 'Slot').map((s) => ({ name: s.getAttribute('Name') || '', color: xyYToHex(s.getAttribute('Color')), media: s.getAttribute('MediaFileName') || '' }));
   });
+
+  // gobo-afbeelding uit het GDTF-bestand halen (als data-URL, alleen kleine bestanden)
+  const mediaUrl = (name) => {
+    if (!name) return null;
+    const key = Object.keys(files).find((k) => /wheels\//i.test(k) && k.split('/').pop().replace(/\.(png|svg|jpg)$/i, '').toLowerCase() === name.toLowerCase());
+    if (!key || files[key].length > 90000) return null;
+    const ext = key.split('.').pop().toLowerCase();
+    let bin = ''; files[key].forEach((b) => (bin += String.fromCharCode(b)));
+    return `data:image/${ext === 'svg' ? 'svg+xml' : ext === 'jpg' ? 'jpeg' : 'png'};base64,${btoa(bin)}`;
+  };
 
   // Beam (eerste)
   const beamEl = xml.querySelector('Beam');
@@ -85,6 +95,20 @@ export function parseGdtf(arrayBuffer, fileName = '') {
   const cct = num(beamEl, 'ColorTemperature', 6000);
   const beamType = beamEl?.getAttribute('BeamType') || 'Wash';
   const rectRatio = num(beamEl, 'RectangleRatio', 1);
+
+  // Fysieke gegevens: afmetingen uit de 3D-modellen, gewicht en vermogen
+  const models = [...xml.querySelectorAll('Models > Model')];
+  const mx = (a) => Math.max(0, ...models.map((m) => num(m, a, 0)));
+  const sumH = models.reduce((t, m) => t + num(m, 'Height', 0), 0);
+  const physical = {
+    width: Math.round(mx('Width') * 1000) || undefined,
+    height: Math.round(Math.min(sumH || mx('Height'), mx('Height') * 3) * 1000) || undefined,
+    depth: Math.round(mx('Length') * 1000) || undefined,
+    weight: num(xml.querySelector('Properties > Weight'), 'Value', 0) || undefined,
+    power: num(xml.querySelector('Properties > PowerConsumption'), 'Value', 0) || num(beamEl, 'PowerConsumption', 0) || undefined,
+    lumens: lumens || undefined,
+    lamp: beamEl?.getAttribute('LampType') || undefined,
+  };
 
   // Thumbnail (klein, voor de bibliotheek)
   let thumb = null;
@@ -100,7 +124,7 @@ export function parseGdtf(arrayBuffer, fileName = '') {
     const modeName = mode.getAttribute('Name') || 'Mode';
     const slots = [];
     let panRange = 540, tiltRange = 270, zoomMin = null, zoomMax = null, zoomInvert = false;
-    let shutterMap = null, wheel = null;
+    let shutterMap = null, wheel = null, gobo = null;
     const labels = [];
 
     for (const ch of mode.querySelectorAll('DMXChannels > DMXChannel')) {
@@ -140,6 +164,19 @@ export function parseGdtf(arrayBuffer, fileName = '') {
         // dubbele startwaarden opruimen
         const uniq = []; items.sort((a, b) => a.from - b.from).forEach((it) => { if (!uniq.length || uniq[uniq.length - 1].from !== it.from) uniq.push(it); else uniq[uniq.length - 1] = it; });
         if (uniq.length) shutterMap = ranges(uniq).map((r) => [r.from, r.to, r.kind]);
+      }
+      if (attr === 'gobo' && !gobo) {
+        const items = [];
+        for (const f of funcs) {
+          const wSlots = wheels[f.getAttribute('Wheel')];
+          for (const s of kids(f, 'ChannelSet')) {
+            const idx = parseInt(s.getAttribute('WheelSlotIndex') || '0', 10);
+            const slot = wSlots && idx ? wSlots[idx - 1] : null;
+            if (!slot) continue;
+            items.push({ from: dmx8(s.getAttribute('DMXFrom')), img: mediaUrl(slot.media), name: s.getAttribute('Name') || slot.name });
+          }
+        }
+        if (items.length) gobo = ranges(items).map((r) => ({ from: r.from, to: r.to, img: r.img, name: r.name }));
       }
       if (attr === 'colorWheel' && !wheel) {
         const items = [];
@@ -190,6 +227,8 @@ export function parseGdtf(arrayBuffer, fileName = '') {
       edge: beamType === 'Spot' ? 0.08 : beamType === 'Beam' ? 0.03 : 0.6,
       shutterMap: shutterMap || undefined,
       wheel: wheel || undefined,
+      gobo: gobo || undefined,
+      physical,
       channels,
       source: 'gdtf',
       gdtf: { file: fileName, fixtureTypeId: ftId, mode: modeName, longName: name },

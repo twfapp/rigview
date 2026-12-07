@@ -1,6 +1,7 @@
 // Bouwt 3D-modellen voor scène-objecten en fixtures.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { isMoving } from '../core/library.js';
 
 const matCache = new Map();
@@ -13,8 +14,8 @@ export function stdMat(color, { rough = 0.7, metal = 0.0, emissive = null } = {}
   return m;
 }
 
-const BODY = () => stdMat('#1c1d21', { rough: 0.45, metal: 0.35 });
-const BODY_DARK = () => stdMat('#121316', { rough: 0.55, metal: 0.25 });
+const BODY = () => stdMat('#2b2d33', { rough: 0.42, metal: 0.25 });
+const BODY_DARK = () => stdMat('#191a1e', { rough: 0.55, metal: 0.2 });
 
 function cyl(r, h, axis = 'y', seg = 16) {
   const g = new THREE.CylinderGeometry(r, r, h, seg);
@@ -167,6 +168,53 @@ export function buildFloor(o) {
 
 // ---------- Fixtures ----------
 // Structuur: root (positie/rotatie) → mount (omgekeerd bij hangen) → base + yoke(pan) → head(tilt) → emitter
+// De modellen zijn per soort uitgewerkt (voet met display en handgrepen, beugel, kop met koelribben,
+// lensring, LED-punten) en worden daarna geschaald naar de echte afmetingen uit de bibliotheek.
+const rbox = (w, h, d, r = 0.02) => new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.2, h / 2.2, d / 2.2));
+const METAL = () => stdMat('#2e3036', { rough: 0.35, metal: 0.8 });
+const GLASS = () => stdMat('#0a0c10', { rough: 0.08, metal: 0.2 });
+const DISPLAY = () => stdMat('#0d1a24', { rough: 0.2, metal: 0.1, emissive: '#0a2a3a' });
+
+function ledDots(parent, lensMat, radius, y, rings = 2, add) {
+  // LED-punten op het front (één InstancedMesh, zelfde kleur als de lens)
+  const pts = [[0, 0]];
+  for (let r = 1; r <= rings; r++) { const n = r * 6; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; pts.push([Math.cos(a) * radius * (r / (rings + 0.4)), Math.sin(a) * radius * (r / (rings + 0.4))]); } }
+  const dot = new THREE.CylinderGeometry(radius / (rings * 3.2), radius / (rings * 3.2), 0.006, 12);
+  const inst = new THREE.InstancedMesh(dot, lensMat, pts.length);
+  const m = new THREE.Matrix4();
+  pts.forEach(([x, z], i) => { m.makeTranslation(x, y + 0.004, z); inst.setMatrixAt(i, m); });
+  parent.add(inst);
+  return inst;
+}
+
+function fins(add, parent, r, y0, y1, n, mat) {
+  for (let i = 0; i < n; i++) add(parent, new THREE.TorusGeometry(r, 0.006, 6, 28).rotateX(Math.PI / 2), mat, [0, y0 + ((y1 - y0) * i) / Math.max(1, n - 1), 0]);
+}
+
+function mergeByMaterial(node, keepMat) {
+  const groups = new Map();
+  for (const c of [...node.children]) {
+    if (!c.isMesh || c.isInstancedMesh || c.material === keepMat) continue;
+    c.updateMatrix();
+    const g = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone();
+    g.applyMatrix4(c.matrix);
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+    if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+    if (!groups.has(c.material)) groups.set(c.material, []);
+    groups.get(c.material).push(g);
+    node.remove(c);
+    c.geometry.dispose();
+  }
+  for (const [mat, list] of groups) {
+    const merged = mergeGeometries(list, false);
+    list.forEach((g) => g.dispose());
+    if (!merged) continue;
+    const m = new THREE.Mesh(merged, mat);
+    m.castShadow = true; m.receiveShadow = false;
+    node.add(m);
+  }
+}
+
 export function buildFixture(o, type) {
   const root = new THREE.Group();
   const mount = new THREE.Group();
@@ -178,10 +226,12 @@ export function buildFixture(o, type) {
   const emitter = new THREE.Object3D();
   const lensMat = new THREE.MeshBasicMaterial({ color: 0x111111, toneMapped: false });
   const body = BODY();
+  const dark = BODY_DARK();
   const meshes = [];
-  const add = (parent, geo, mat, pos = [0, 0, 0]) => {
+  const add = (parent, geo, mat, pos = [0, 0, 0], rot = null) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(...pos);
+    if (rot) m.rotation.set(...rot);
     m.castShadow = mat !== lensMat;
     parent.add(m);
     meshes.push(m);
@@ -193,81 +243,134 @@ export function buildFixture(o, type) {
 
   if (isMoving(type)) {
     const big = k === 'moving-spot' ? 1 : k === 'moving-wash' ? 1.05 : 0.85;
-    const bw = 0.42 * big, bh = 0.13 * big, bd = 0.32 * big;
-    add(mount, new THREE.BoxGeometry(bw, bh, bd), body, [0, bh / 2, 0]);
-    add(mount, new THREE.BoxGeometry(bw * 0.7, 0.012, bd * 0.4), BODY_DARK(), [0, bh + 0.006, bd * 0.3]);
-    pivotY = bh + 0.27 * big;
+    const bw = 0.42 * big, bh = 0.14 * big, bd = 0.32 * big;
+    // voet: afgeronde behuizing, display aan de voorkant, handgrepen opzij, ventilatieroosters
+    add(mount, rbox(bw, bh, bd, 0.025), body, [0, bh / 2, 0]);
+    add(mount, rbox(bw * 0.42, bh * 0.42, 0.01, 0.004), DISPLAY(), [0, bh * 0.55, bd / 2 + 0.002]);
+    for (const sx of [-1, 1]) {
+      add(mount, new THREE.TorusGeometry(0.045 * big, 0.009, 8, 18, Math.PI), METAL(), [sx * (bw / 2 + 0.004), bh * 0.55, 0], [0, sx * Math.PI / 2, Math.PI / 2]);
+      for (let i = 0; i < 4; i++) add(mount, new THREE.BoxGeometry(0.004, bh * 0.5, 0.012), dark, [sx * (bw / 2 + 0.001), bh * 0.5, -bd * 0.3 + i * 0.03]);
+    }
+    add(mount, new THREE.CylinderGeometry(bw * 0.3, bw * 0.34, 0.03, 32), dark, [0, bh + 0.015, 0]);
+    pivotY = bh + 0.29 * big;
     yoke.position.y = pivotY;
     mount.add(yoke);
-    // yoke-armen
-    const armW = 0.05 * big, armH = 0.3 * big, span = 0.36 * big;
-    add(yoke, new THREE.BoxGeometry(span + armW, 0.05, 0.14 * big), body, [0, -pivotY + bh + 0.04, 0]);
-    add(yoke, new THREE.BoxGeometry(armW, armH, 0.14 * big), body, [-span / 2, -armH / 2 + 0.06, 0]);
-    add(yoke, new THREE.BoxGeometry(armW, armH, 0.14 * big), body, [span / 2, -armH / 2 + 0.06, 0]);
+    // beugel: afgeronde armen die naar boven iets smaller worden
+    const armW = 0.055 * big, armH = 0.32 * big, span = 0.38 * big;
+    add(yoke, rbox(span + armW, 0.05, 0.16 * big, 0.015), body, [0, -pivotY + bh + 0.06, 0]);
+    for (const sx of [-1, 1]) {
+      add(yoke, rbox(armW, armH, 0.15 * big, 0.018), body, [sx * span / 2, -armH / 2 + 0.07, 0]);
+      add(yoke, new THREE.CylinderGeometry(0.035 * big, 0.035 * big, 0.012, 24), METAL(), [sx * (span / 2 + armW / 2 + 0.002), 0, 0], [0, 0, Math.PI / 2]);
+    }
     yoke.add(head);
     if (k === 'moving-wash') {
-      const hl = 0.3 * big;
-      add(head, new THREE.CylinderGeometry(0.17 * big, 0.14 * big, hl, 24), body, [0, 0.02, 0]);
-      lensR = 0.15 * big; lensY = hl / 2 + 0.025;
-      add(head, new THREE.CylinderGeometry(lensR, lensR, 0.01, 32), lensMat, [0, lensY, 0]);
+      const hl = 0.3 * big, hr = 0.17 * big;
+      add(head, new THREE.CylinderGeometry(hr, hr * 0.82, hl, 40), body, [0, 0.02, 0]);
+      add(head, new THREE.SphereGeometry(hr * 0.82, 32, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), body, [0, 0.02 - hl / 2, 0]);
+      fins(add, head, hr * 0.84, -hl * 0.35, -hl * 0.1, 3, dark);
+      lensR = hr * 0.9; lensY = hl / 2 + 0.03;
+      add(head, new THREE.TorusGeometry(hr * 0.96, 0.012, 10, 48).rotateX(Math.PI / 2), METAL(), [0, lensY - 0.004, 0]);
+      add(head, new THREE.CylinderGeometry(lensR, lensR, 0.01, 40), GLASS(), [0, lensY - 0.004, 0]);
+      ledDots(head, lensMat, lensR * 0.92, lensY - 0.002, 3, add);
     } else if (k === 'moving-beam') {
-      const hl = 0.34 * big;
-      add(head, new THREE.CylinderGeometry(0.11 * big, 0.13 * big, hl, 20), body, [0, 0.02, 0]);
-      lensR = 0.06 * big; lensY = hl / 2 + 0.025;
-      add(head, new THREE.CylinderGeometry(lensR, lensR, 0.01, 24), lensMat, [0, lensY, 0]);
+      const hl = 0.36 * big, hr = 0.12 * big;
+      add(head, new THREE.CylinderGeometry(hr * 0.9, hr, hl, 32), body, [0, 0.02, 0]);
+      fins(add, head, hr * 1.02, -hl * 0.35, hl * 0.1, 5, dark);
+      add(head, new THREE.CylinderGeometry(hr * 0.75, hr * 0.85, 0.06, 32), dark, [0, hl / 2 + 0.05, 0]);
+      lensR = 0.065 * big; lensY = hl / 2 + 0.085;
+      add(head, new THREE.TorusGeometry(lensR * 1.25, 0.01, 8, 32).rotateX(Math.PI / 2), METAL(), [0, lensY - 0.004, 0]);
+      add(head, new THREE.CylinderGeometry(lensR, lensR, 0.01, 32), lensMat, [0, lensY, 0]);
     } else {
-      const hl = 0.42 * big;
-      add(head, new THREE.CylinderGeometry(0.135 * big, 0.12 * big, hl, 24), body, [0, 0.03, 0]);
-      add(head, new THREE.CylinderGeometry(0.1 * big, 0.12 * big, 0.06, 24), BODY_DARK(), [0, hl / 2 + 0.05, 0]);
-      lensR = 0.09 * big; lensY = hl / 2 + 0.085;
-      add(head, new THREE.CylinderGeometry(lensR, lensR, 0.01, 24), lensMat, [0, lensY, 0]);
+      const hl = 0.44 * big, hr = 0.14 * big;
+      add(head, new THREE.CylinderGeometry(hr, hr * 0.88, hl, 40), body, [0, 0.03, 0]);
+      add(head, new THREE.SphereGeometry(hr * 0.88, 32, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), body, [0, 0.03 - hl / 2, 0]);
+      fins(add, head, hr * 1.01, -hl * 0.3, 0, 4, dark);
+      add(head, new THREE.CylinderGeometry(hr * 0.78, hr * 0.92, 0.08, 40), dark, [0, hl / 2 + 0.065, 0]);
+      lensR = 0.1 * big; lensY = hl / 2 + 0.11;
+      add(head, new THREE.TorusGeometry(lensR * 1.12, 0.012, 10, 40).rotateX(Math.PI / 2), METAL(), [0, lensY - 0.004, 0]);
+      add(head, new THREE.CylinderGeometry(lensR, lensR, 0.01, 40), lensMat, [0, lensY, 0]);
     }
   } else {
-    // conventioneel: klem + beugel + body
-    add(mount, cyl(0.025, 0.08), BODY_DARK(), [0, 0.04, 0]);
-    let len = 0.32, r = 0.12, beugel = 0.3;
+    // conventioneel/LED: klem + beugel + behuizing
+    add(mount, new THREE.CylinderGeometry(0.022, 0.022, 0.07, 12), METAL(), [0, 0.035, 0]);
+    add(mount, rbox(0.07, 0.03, 0.05, 0.008), dark, [0, 0.075, 0]);
+    let len = 0.32, r = 0.12;
     if (k === 'profile') { len = 0.62; r = 0.1; }
-    if (k === 'fresnel') { len = 0.32; r = 0.15; }
-    if (k === 'led-par') { len = 0.16; r = 0.14; }
-    if (k === 'par') { len = 0.38; r = 0.12; }
-    if (k === 'led-bar' || k === 'blinder' || k === 'strobe') { len = 0.14; r = 0.1; }
-    pivotY = Math.max(r, 0.12) + 0.1;
+    if (k === 'fresnel') { len = 0.3; r = 0.15; }
+    if (k === 'led-par') { len = 0.14; r = 0.14; }
+    if (k === 'par') { len = 0.4; r = 0.12; }
+    if (k === 'led-bar' || k === 'blinder' || k === 'strobe') { len = 0.12; r = 0.1; }
+    pivotY = Math.max(r, 0.12) + 0.12;
     yoke.position.y = pivotY;
     mount.add(yoke);
     const wide = (k === 'led-bar') ? 1.0 : (k === 'blinder' ? 0.55 : (k === 'strobe' ? 0.5 : 0));
-    beugel = wide ? wide + 0.1 : r * 2 + 0.08;
-    add(yoke, new THREE.BoxGeometry(beugel, 0.025, 0.04), BODY_DARK(), [0, -pivotY + 0.09, 0]);
-    add(yoke, new THREE.BoxGeometry(0.02, pivotY - 0.08, 0.04), BODY_DARK(), [-beugel / 2, -(pivotY - 0.08) / 2 + 0.01, 0]);
-    add(yoke, new THREE.BoxGeometry(0.02, pivotY - 0.08, 0.04), BODY_DARK(), [beugel / 2, -(pivotY - 0.08) / 2 + 0.01, 0]);
+    const beugel = wide ? wide + 0.1 : r * 2 + 0.08;
+    add(yoke, rbox(beugel, 0.025, 0.045, 0.006), dark, [0, -pivotY + 0.1, 0]);
+    for (const sx of [-1, 1]) {
+      add(yoke, rbox(0.02, pivotY - 0.09, 0.045, 0.006), dark, [sx * beugel / 2, -(pivotY - 0.09) / 2 + 0.01, 0]);
+      add(yoke, new THREE.CylinderGeometry(0.022, 0.022, 0.02, 16), METAL(), [sx * (beugel / 2 + 0.014), 0, 0], [0, 0, Math.PI / 2]);
+    }
     yoke.add(head);
     if (wide) {
       const hgt = k === 'led-bar' ? 0.1 : 0.24;
-      add(head, new THREE.BoxGeometry(wide, len, hgt), body, [0, 0, 0]);
+      add(head, rbox(wide, len, hgt, 0.015), body, [0, 0, 0]);
       lensY = len / 2 + 0.006; lensR = Math.min(wide, hgt) * 0.45;
       if (k === 'blinder') {
-        add(head, new THREE.CylinderGeometry(0.1, 0.1, 0.01, 24), lensMat, [-0.13, lensY, 0]);
-        add(head, new THREE.CylinderGeometry(0.1, 0.1, 0.01, 24), lensMat, [0.13, lensY, 0]);
+        for (const x of [-0.13, 0.13]) {
+          add(head, new THREE.CylinderGeometry(0.11, 0.08, 0.05, 32, 1, true), METAL(), [x, lensY - 0.02, 0]);
+          add(head, new THREE.CylinderGeometry(0.1, 0.1, 0.01, 32), lensMat, [x, lensY, 0]);
+        }
+      } else if (k === 'led-bar') {
+        const cells = 8;
+        for (let i = 0; i < cells; i++) add(head, new THREE.CylinderGeometry(0.03, 0.03, 0.01, 16), lensMat, [-wide / 2 + wide / cells * (i + 0.5), lensY, 0]);
       } else {
         add(head, new THREE.BoxGeometry(wide * 0.94, 0.01, hgt * 0.7), lensMat, [0, lensY, 0]);
       }
     } else {
-      add(head, new THREE.CylinderGeometry(r, r * 0.95, len, 24), body, [0, 0, 0]);
+      add(head, new THREE.CylinderGeometry(r, r * 0.95, len, 36), body, [0, 0, 0]);
       if (k === 'profile') {
-        add(head, new THREE.CylinderGeometry(0.075, 0.075, 0.22, 20), body, [0, len / 2 + 0.11, 0]);
-        lensY = len / 2 + 0.225; lensR = 0.065;
-        add(head, new THREE.BoxGeometry(0.26, 0.05, 0.26), BODY_DARK(), [0, -len / 2 + 0.15, 0]);
+        // body + lensbuis + shutters + zoomknoppen
+        add(head, new THREE.CylinderGeometry(0.075, 0.08, 0.24, 28), body, [0, len / 2 + 0.12, 0]);
+        add(head, new THREE.TorusGeometry(0.08, 0.008, 8, 28).rotateX(Math.PI / 2), METAL(), [0, len / 2 + 0.24, 0]);
+        for (let i = 0; i < 4; i++) add(head, new THREE.BoxGeometry(0.018, 0.03, 0.05), METAL(), [Math.cos(i * Math.PI / 2) * 0.12, len / 2 - 0.06, Math.sin(i * Math.PI / 2) * 0.12]);
+        add(head, new THREE.CylinderGeometry(0.02, 0.02, 0.05, 12), METAL(), [0.1, len / 2 + 0.06, 0], [0, 0, Math.PI / 2]);
+        lensY = len / 2 + 0.245; lensR = 0.068;
+        add(head, rbox(0.26, 0.1, 0.24, 0.02), dark, [0, -len / 2 + 0.12, 0]);
+        add(head, new THREE.TorusGeometry(0.11, 0.008, 8, 32).rotateX(Math.PI / 2), METAL(), [0, len / 2 - 0.02, 0]);
       } else {
         lensY = len / 2 + 0.006; lensR = r * 0.85;
+        // voorrand + gelframe-houder
+        add(head, new THREE.TorusGeometry(r * 1.0, 0.012, 8, 36).rotateX(Math.PI / 2), METAL(), [0, len / 2, 0]);
+        if (k === 'par' || k === 'fresnel') add(head, new THREE.BoxGeometry(r * 2.3, 0.01, r * 2.3), dark, [0, len / 2 + 0.02, 0]);
+        if (k === 'led-par') fins(add, head, r * 1.02, -len / 2 + 0.02, len / 4, 4, dark);
+        else add(head, new THREE.SphereGeometry(r * 0.95, 28, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), body, [0, -len / 2, 0]);
       }
-      add(head, new THREE.CylinderGeometry(lensR, lensR, 0.01, 24), lensMat, [0, lensY, 0]);
+      if (k === 'led-par') { add(head, new THREE.CylinderGeometry(lensR, lensR, 0.008, 36), GLASS(), [0, lensY - 0.002, 0]); ledDots(head, lensMat, lensR * 0.95, lensY, 3, add); }
+      else add(head, new THREE.CylinderGeometry(lensR, lensR, 0.01, 32), lensMat, [0, lensY, 0]);
     }
   }
 
   emitter.position.y = lensY + 0.006;
   head.add(emitter);
 
-  // lens-gloed
-  return { root, mount, yoke, head, emitter, lensMat, lensR, meshes };
+  // Prestaties: per onderdeel (voet/beugel/kop) alle stukjes met hetzelfde materiaal samenvoegen
+  // tot één mesh → veel minder tekenopdrachten voor de grafische kaart.
+  for (const node of [mount, yoke, head]) mergeByMaterial(node, lensMat);
+
+  // Op ware grootte: schaal het model naar de afmetingen uit de bibliotheek (mm)
+  let modelScale = 1;
+  const ph = type.physical;
+  const dims = ph ? [ph.width, ph.height, ph.depth].filter((x) => x > 20) : [];
+  if (dims.length) {
+    const box = new THREE.Box3().setFromObject(mount);
+    const size = box.getSize(new THREE.Vector3());
+    const modelMax = Math.max(size.x, size.y, size.z);
+    const realMax = Math.max(...dims) / 1000;
+    if (modelMax > 0.01) modelScale = Math.max(0.25, Math.min(4, realMax / modelMax));
+    mount.scale.setScalar(modelScale);
+  }
+
+  return { root, mount, yoke, head, emitter, lensMat, lensR, meshes, modelScale };
 }
 
 export const builders = {

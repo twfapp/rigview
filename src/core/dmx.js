@@ -52,7 +52,7 @@ function baseColor(type, obj) {
   return cctToRgb(type.cct || 5600);
 }
 
-const out = { intensity: 0, color: [1, 1, 1], pan: 0, tilt: 0, beam: 20, live: false };
+const out = { intensity: 0, color: [1, 1, 1], pan: 0, tilt: 0, beam: 20, live: false, gobo: null, goboSpin: 0, prism: false };
 
 // Geeft een (hergebruikt) object terug: intensity 0..1, color rgb 0..1, pan/tilt in graden, beam in graden
 export function fixtureOutput(obj, timeSec) {
@@ -71,6 +71,11 @@ export function fixtureOutput(obj, timeSec) {
     out.tilt = moving ? (p.tilt ?? obj.homeTilt ?? 0) : 0;
     const z = p.zoom != null ? p.zoom : 0.5;
     out.beam = type.beam.min + (type.beam.max - type.beam.min) * z;
+    // preview-gobo: index in de gobolijst van het type (Programmer)
+    const slot = p.gobo != null && type.gobo ? type.gobo.filter((g) => g.img)[p.gobo] : null;
+    out.gobo = slot ? slot.img : null;
+    out.goboSpin = p.goboSpin || 0;
+    out.prism = false;
     return out;
   }
 
@@ -134,6 +139,18 @@ export function fixtureOutput(obj, timeSec) {
   let z = v.zoom != null ? n8(v.zoom) : 0.5;
   if (type.zoomInvert) z = 1 - z;
   out.beam = type.beam.min + (type.beam.max - type.beam.min) * z;
+
+  // Gobo (vaste of roterende gobo-wielkeuze) + rotatiesnelheid + prisma
+  out.gobo = null; out.goboSpin = 0; out.prism = false;
+  if (v.gobo != null && type.gobo) {
+    const slot = type.gobo.find((g) => v.gobo >= g.from && v.gobo <= g.to);
+    out.gobo = slot?.img || null;
+  }
+  if (v.goboRot != null && out.gobo) {
+    // grof: 0–127 stand (index), 128–255 draaien; richting en snelheid uit de waarde
+    out.goboSpin = v.goboRot > 135 ? ((v.goboRot - 135) / 120) * (v.goboRot > 195 ? -3 : 3) : 0;
+  }
+  if (v.prism != null) out.prism = v.prism > 20;
 
   out.intensity = Math.max(0, Math.min(1, I));
   out.color = c;

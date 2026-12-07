@@ -37,10 +37,10 @@ export function defaultFocus(worldPos, hang = true) {
 }
 
 export async function addItem(item, placement) {
-  // fixture uit de Open Fixture Library: eerst in Mijn bibliotheek zetten, dan plaatsen (eerste mode)
-  if (item.kind === 'ofl') {
-    const { importOfl } = await import('./importOfl.js');
-    const types = await importOfl(item.path, { quiet: true });
+  // fixture uit de ingebouwde bibliotheek: eerst in Mijn bibliotheek zetten, dan plaatsen (eerste mode)
+  if (item.kind === 'catalog') {
+    const { importCatalog } = await import('./importCatalog.js');
+    const types = await importCatalog(item.id, { quiet: true });
     item = { kind: 'fixture', typeId: types[0].id };
   }
   // fixture uit GDTF Share: downloaden (paar seconden), in Mijn bibliotheek zetten, dan plaatsen

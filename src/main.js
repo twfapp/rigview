@@ -13,7 +13,7 @@ import { initLeft } from './ui/left.js';
 import { initRight } from './ui/right.js';
 import { initBottom } from './ui/bottom.js';
 import { toast } from './ui/dom.js';
-import { isElectron } from './io/files.js';
+import { isElectron, readAutosave } from './io/files.js';
 import { ctx } from './app/context.js';
 import { actions } from './app/actions.js';
 import { initDragDrop } from './app/dragdrop.js';
@@ -32,7 +32,7 @@ if (isElectron && navigator.platform.toLowerCase().includes('mac')) document.bod
 // Laatste sessie herstellen, anders het demotheater
 let restored = false;
 try {
-  const auto = localStorage.getItem('rigview:autosave');
+  const auto = readAutosave();
   if (auto) { loadDoc(JSON.parse(auto), localStorage.getItem('rigview:autosave-path') || null); restored = true; }
 } catch (e) { /* negeren */ }
 if (!restored) loadDoc(theaterDoc());

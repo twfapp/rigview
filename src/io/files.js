@@ -5,6 +5,16 @@ import { toast } from '../ui/dom.js';
 const api = window.rigview;
 export const isElectron = !!api?.isElectron;
 
+// Laatste sessie bewaren: in de Mac-app als bestand, anders in localStorage
+export function writeAutosave(text = serialize()) {
+  if (window.rigview?.autoSave) { window.rigview.autoSave(text); return; }
+  try { localStorage.setItem('rigview:autosave', text); } catch (e) {}
+}
+export function readAutosave() {
+  try { const t = window.rigview?.autoLoad?.(); if (t) return t; } catch (e) {}
+  try { return localStorage.getItem('rigview:autosave'); } catch (e) { return null; }
+}
+
 export function serialize() {
   embedUsedTypes();
   const d = state.doc;
@@ -26,7 +36,7 @@ export async function saveDoc({ saveAs = false } = {}) {
   setDirty(false);
   emit('file', state.filePath);
   toast('Opgeslagen');
-  try { localStorage.setItem('rigview:autosave', text); } catch (e) {}
+  writeAutosave(text);
   return true;
 }
 

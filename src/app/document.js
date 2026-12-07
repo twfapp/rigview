@@ -8,7 +8,7 @@ import {
 } from '../core/store.js';
 import { isMoving } from '../core/library.js';
 import { h, icon, modal, numInput, toast, contextMenu } from '../ui/dom.js';
-import { saveDoc, serialize, isElectron } from '../io/files.js';
+import { saveDoc, serialize, isElectron, writeAutosave } from '../io/files.js';
 import { theaterDoc, blankDoc } from '../core/templates.js';
 
 export async function confirmDiscard() {
@@ -41,8 +41,8 @@ export function afterLoad() {
 
 export function initAutosave() {
 let autoT;
-on('changed', () => { clearTimeout(autoT); autoT = setTimeout(() => { try { localStorage.setItem('rigview:autosave', serialize()); } catch (e) {} }, 1200); });
-on('settings', () => { clearTimeout(autoT); autoT = setTimeout(() => { try { localStorage.setItem('rigview:autosave', serialize()); } catch (e) {} }, 1200); });
+on('changed', () => { clearTimeout(autoT); autoT = setTimeout(() => { writeAutosave(); }, 1200); });
+on('settings', () => { clearTimeout(autoT); autoT = setTimeout(() => { writeAutosave(); }, 1200); });
 on('doc', ({ reason }) => { if (reason === 'load') { ctx.viewport.onSettings(state.doc.settings); if (isElectron) window.rigview.setSacnUniverses([...new Set(fixtures().map((f) => f.universe).filter(Boolean))]); } });
 
 }

@@ -138,7 +138,20 @@ export function initBottom(el, actions) {
         moving ? fader('Tilt', 'tilt', -135, 135, 0, (v) => `${Math.round(v)}°`) : null),
       h('div', {},
         h('div', { class: 'fader' }, h('label', {}, 'Kleur'), h('div', { class: 'color' }, col, h('button', { class: 'btn sm', onclick: () => setPrev({ color: null }, true) }, 'Geen'))),
-        h('div', { class: 'swatches', style: { marginTop: '6px', marginLeft: '90px' } }, ...SW.map((c) => h('div', { class: 'sw', style: { background: c }, onclick: () => { col.value = c; setPrev({ color: c }, true); } }))))));
+        h('div', { class: 'swatches', style: { marginTop: '6px', marginLeft: '90px' } }, ...SW.map((c) => h('div', { class: 'sw', style: { background: c }, onclick: () => { col.value = c; setPrev({ color: c }, true); } }))),
+        goboPicker())));
+    function goboPicker() {
+      const t = getType(fx[0].typeId);
+      const list = (t.gobo || []).filter((g) => g.img);
+      if (!list.length) return null;
+      const cur = p0.gobo;
+      return h('div', { style: { marginTop: '12px' } },
+        h('div', { class: 'fader' }, h('label', {}, "Gobo"), h('div', { class: 'gobo-row' },
+          h('button', { class: `gobo-btn ${cur == null ? 'on' : ''}`, title: 'Open', onclick: () => { setPrev({ gobo: null }, true); render(); } }, 'Open'),
+          ...list.map((g, i) => h('button', { class: `gobo-btn ${cur === i ? 'on' : ''}`, title: g.name || `Gobo ${i + 1}`, onclick: () => { setPrev({ gobo: i }, true); render(); } },
+            h('img', { src: g.img.startsWith('data:') ? g.img : `./gobos/${g.img}`, alt: '' }))))),
+        fader('Gobo draaien', 'goboSpin', -3, 3, 0, (v) => (Math.abs(v) < 0.05 ? 'stil' : `${v > 0 ? '↻' : '↺'} ${Math.abs(v).toFixed(1)}`)));
+    }
   }
 
   // ---------- DMX MONITOR ----------

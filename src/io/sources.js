@@ -8,21 +8,7 @@ const unwrap = (r) => { if (!r.ok) throw new Error(r.error); return r.data; };
 
 export const hasGdtfShare = () => !!api();
 
-// De volledige Open Fixture Library zit in de app (src/data/ofl-catalog.json): werkt altijd, ook offline.
-let catalog = null;
-export async function loadCatalog() {
-  if (catalog) return catalog;
-  // als apart bestand meegebouwd; pas geladen als je gaat zoeken (werkt ook via file:// in de Mac-app)
-  catalog = (await import('../data/ofl-catalog.json')).default;
-  catalog.byPath = new Map(catalog.fixtures.map((f) => [f.path, f]));
-  return catalog;
-}
-export const catalogNow = () => catalog;
-
 export async function oflIndex(force) {
-  if (!force) {
-    try { const c = await loadCatalog(); return { fixtures: c.fixtures, builtIn: true }; } catch (e) { /* online proberen */ }
-  }
   if (api()) return unwrap(await api().oflIndex(force));
   const root = await fetch(OFL_API + 'master').then((r) => r.json());
   const fx = (root.tree || []).find((t) => t.path === 'fixtures');
@@ -32,7 +18,6 @@ export async function oflIndex(force) {
 }
 
 export async function oflFixture(path) {
-  try { const c = await loadCatalog(); const f = c.byPath.get(path); if (f) return { fixture: f.data, manufacturer: f.realManufacturer || f.manufacturer, key: path }; } catch (e) { /* online */ }
   if (api()) return unwrap(await api().oflFixture(path));
   let fx = await fetch(OFL_RAW + path).then((r) => r.json());
   let man = path.split('/')[1];

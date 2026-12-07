@@ -48,6 +48,13 @@ const WHEEL_STD = [
   { from: 100, to: 255, color: '#ffffff', name: 'Scroll' },
 ];
 
+// Generiek gobowiel (afbeeldingen uit de QLC+-bibliotheek, map public/gobos/Others)
+const GOBO_STD = [
+  { from: 0, to: 7, img: null, name: 'Open' },
+  ...['gobo00001.svg', 'gobo00005.svg', 'gobo00006.svg', 'gobo00011.svg', 'gobo00014.svg', 'gobo00020.svg', 'gobo00026.svg'].map((f, i) => ({ from: 8 + i * 8, to: 15 + i * 8, img: `Others/${f}`, name: `Gobo ${i + 1}` })),
+  { from: 64, to: 255, img: null, name: 'Shake / scroll' },
+];
+
 const ch = (...attrs) => attrs.map((a) => (typeof a === 'string' ? { attr: a } : a));
 
 export const BUILTIN_TYPES = [
@@ -85,7 +92,7 @@ export const BUILTIN_TYPES = [
   {
     id: 'gen-spot-18', name: 'Moving Spot CMY (18 kan.)', manufacturer: 'Generiek', kind: 'moving-spot',
     beam: { min: 8, max: 38 }, lumens: 18000, power: 470, pan: 540, tilt: 270, edge: 0.06,
-    shutterMap: SH_SPOT, wheel: WHEEL_STD,
+    shutterMap: SH_SPOT, wheel: WHEEL_STD, gobo: GOBO_STD,
     channels: ch('pan', 'panFine', 'tilt', 'tiltFine', 'speed', 'shutter', 'intensity', 'intensityFine',
       'cyan', 'magenta', 'yellow', 'ctc', 'colorWheel', 'gobo', 'goboRot', 'prism', 'focus', 'zoom'),
   },
@@ -99,7 +106,7 @@ export const BUILTIN_TYPES = [
   {
     id: 'gen-beam-16', name: 'Moving Beam (16 kan.)', manufacturer: 'Generiek', kind: 'moving-beam',
     beam: { min: 2, max: 4 }, lumens: 9000, power: 280, pan: 540, tilt: 270, edge: 0.02,
-    shutterMap: SH_STROBE_HIGH, wheel: WHEEL_STD,
+    shutterMap: SH_STROBE_HIGH, wheel: WHEEL_STD, gobo: GOBO_STD,
     channels: ch('colorWheel', 'shutter', 'intensity', 'gobo', 'prism', 'none', 'focus', 'pan', 'panFine',
       'tilt', 'tiltFine', 'speed', 'none', 'control', 'none', 'none'),
   },
