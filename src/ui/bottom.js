@@ -3,36 +3,19 @@ import { state, on, getObj, getType, fixtures, updateObject, updateMany, select,
 import { universes, isUniverseLive, liveUniverses, dmxStatus } from '../core/dmx.js';
 import { isMoving, ATTRS } from '../core/library.js';
 import { testPattern } from '../core/testpattern.js';
+import { registerPanel, renderPanel, isPanelShown, showPanel } from './docks.js';
+import { showContext } from '../app/contextmenu.js';
 
-export function initBottom(el, actions) {
-  let tab = 'patch';
+// Vensters: Patch, Programmer, DMX-monitor, Netwerk (staan standaard onder, verplaatsbaar via docks.js)
+export function initBottom(actions) {
   let sortKey = 'fid', sortDir = 1;
   let onlyUnpatched = false;
   let monUni = 1;
-
-  const tabs = h('div', { class: 'tabs' });
-  const pane = h('div', { class: 'pane' });
-  el.append(tabs, pane);
-
-  const app = document.getElementById('app');
-  const toggleCollapse = (force) => {
-    const c = force != null ? force : !app.classList.contains('bottom-collapsed');
-    app.classList.toggle('bottom-collapsed', c);
-    renderTabs();
-  };
-
-  function renderTabs() {
-    const collapsed = app.classList.contains('bottom-collapsed');
-    const t = (id, label) => h('button', { class: `tab ${tab === id && !collapsed ? 'on' : ''}`, onclick: () => { tab = id; toggleCollapse(false); render(); } }, label);
-    const conflicts = patchConflicts().size;
-    clear(tabs).append(
-      t('patch', `Patch${conflicts ? ` ⚠ ${conflicts}` : ''}`), t('prog', 'Programmer'), t('dmx', 'DMX-monitor'), t('netwerk', 'Netwerk'),
-      h('div', { class: 'right' },
-        h('button', { class: 'icon-btn', title: collapsed ? 'Uitklappen' : 'Inklappen', onclick: () => toggleCollapse() }, icon(collapsed ? 'chev' : 'chevd'))));
-  }
+  let netConsole = 'magicq';
+  const rp = () => renderPanel('patch'), rprog = () => renderPanel('prog'), rdmx = () => renderPanel('dmx');
 
   // ---------- PATCH ----------
-  function renderPatch() {
+  function renderPatch(pane) {
     const conflicts = patchConflicts();
     const list = fixtures().filter((f) => !onlyUnpatched || !(f.universe && f.address));
     const val = (f, k) => {
@@ -48,7 +31,7 @@ export function initBottom(el, actions) {
     };
     list.sort((a, b) => { const x = val(a, sortKey), y = val(b, sortKey); return (x > y ? 1 : x < y ? -1 : 0) * sortDir; });
     const sel = new Set(state.selection);
-    const th = (k, label) => h('th', { onclick: () => { if (sortKey === k) sortDir *= -1; else { sortKey = k; sortDir = 1; } renderBody(); } }, label, sortKey === k ? (sortDir > 0 ? ' ▲' : ' ▼') : '');
+    const th = (k, label) => h('th', { onclick: () => { if (sortKey === k) sortDir *= -1; else { sortKey = k; sortDir = 1; } rp(); } }, label, sortKey === k ? (sortDir > 0 ? ' ▲' : ' ▼') : '');
 
     const cell = (f, key, min, max) => {
       const i = h('input', { class: 'cell', value: f[key] ?? '' });
@@ -81,6 +64,7 @@ export function initBottom(el, actions) {
         h('td', {}, conflicts.has(f.id) ? h('span', { style: { color: 'var(--bad)' } }, 'Conflict') : !(f.universe && f.address) ? h('span', { style: { color: 'var(--warn)' } }, 'Niet gepatcht') : live ? h('span', { style: { color: 'var(--ok)' } }, '● Live') : h('span', { style: { color: 'var(--text-3)' } }, 'OK')));
       tr.addEventListener('click', (e) => select(f.id, { toggle: e.shiftKey || e.metaKey || e.ctrlKey }));
       tr.addEventListener('dblclick', () => actions.frame([f.id]));
+      tr.addEventListener('contextmenu', (e) => { e.preventDefault(); if (!sel.has(f.id)) select(f.id); showContext(e.clientX, e.clientY); });
       return tr;
     });
 
@@ -88,7 +72,7 @@ export function initBottom(el, actions) {
       h('div', { class: 'toolbar' },
         h('button', { class: 'btn sm primary', onclick: () => actions.autoPatchDialog() }, 'Automatisch patchen…'),
         h('button', { class: 'btn sm', onclick: () => actions.exportPatch() }, 'Exporteer patchlijst (CSV)'),
-        h('label', { class: 'check', style: { marginLeft: '8px' } }, h('input', { type: 'checkbox', checked: onlyUnpatched, onchange: (e) => { onlyUnpatched = e.target.checked; renderBody(); } }), 'Alleen niet-gepatcht'),
+        h('label', { class: 'check', style: { marginLeft: '8px' } }, h('input', { type: 'checkbox', checked: onlyUnpatched, onchange: (e) => { onlyUnpatched = e.target.checked; rp(); } }), 'Alleen niet-gepatcht'),
         h('span', { class: 'spacer', style: { flex: 1 } }),
         h('span', { class: 'hint' }, `${fixtures().length} fixtures · ${fixtures().reduce((s, f) => s + footprint(f), 0)} kanalen · ${conflicts.size ? `${conflicts.size} met conflict` : 'geen conflicten'} · tip: typ 2.101 in Universe voor universe 2 adres 101`)),
       list.length ? h('table', { class: 'grid' },
@@ -98,7 +82,7 @@ export function initBottom(el, actions) {
   }
 
   // ---------- PROGRAMMER ----------
-  function renderProg() {
+  function renderProg(pane) {
     const fx = selectedObjs().filter((o) => o.type === 'fixture');
     const anyLive = fx.some((f) => f.universe && isUniverseLive(f.universe));
     const test = testPattern.running;
@@ -107,7 +91,7 @@ export function initBottom(el, actions) {
       h('span', { style: { flex: 1 } }),
       h('button', { class: 'btn sm', onclick: () => { updateMany(fixtures().map((f) => f.id), (f) => ({ preview: { ...(f.preview || {}), intensity: 1 } }), { label: 'Alles aan' }); } }, 'Alles aan'),
       h('button', { class: 'btn sm', onclick: () => { updateMany(fixtures().map((f) => f.id), (f) => ({ preview: { ...(f.preview || {}), intensity: 0 } }), { label: 'Alles uit' }); } }, 'Alles uit'),
-      h('button', { class: `btn sm ${test ? 'primary' : ''}`, title: 'Interne test-DMX voor alle gepatchte fixtures (zonder console)', onclick: () => { testPattern.toggle(); render(); } }, test ? '■ Stop testpatroon' : '▶ Testpatroon')));
+      h('button', { class: `btn sm ${test ? 'primary' : ''}`, title: 'Interne test-DMX voor alle gepatchte fixtures (zonder console)', onclick: () => { testPattern.toggle(); rprog(); } }, test ? '■ Stop testpatroon' : '▶ Testpatroon')));
     if (anyLive) pane.append(h('div', { class: 'hint', style: { padding: '8px 16px', color: 'var(--warn)' } }, 'Let op: een deel van de selectie krijgt live DMX van de console; die waarden gaan voor.'));
     if (!fx.length) return;
 
@@ -154,8 +138,8 @@ export function initBottom(el, actions) {
       const cur = p0.gobo;
       return h('div', { style: { marginTop: '12px' } },
         h('div', { class: 'fader' }, h('label', {}, "Gobo"), h('div', { class: 'gobo-row' },
-          h('button', { class: `gobo-btn ${cur == null ? 'on' : ''}`, title: 'Open', onclick: () => { setPrev({ gobo: null }, true); render(); } }, 'Open'),
-          ...list.map((g, i) => h('button', { class: `gobo-btn ${cur === i ? 'on' : ''}`, title: g.name || `Gobo ${i + 1}`, onclick: () => { setPrev({ gobo: i }, true); render(); } },
+          h('button', { class: `gobo-btn ${cur == null ? 'on' : ''}`, title: 'Open', onclick: () => { setPrev({ gobo: null }, true); rprog(); } }, 'Open'),
+          ...list.map((g, i) => h('button', { class: `gobo-btn ${cur === i ? 'on' : ''}`, title: g.name || `Gobo ${i + 1}`, onclick: () => { setPrev({ gobo: i }, true); rprog(); } },
             h('img', { src: g.img.startsWith('data:') ? g.img : `./gobos/${g.img}`, alt: '' }))))),
         fader('Gobo draaien', 'goboSpin', -3, 3, 0, (v) => (Math.abs(v) < 0.05 ? 'stil' : `${v > 0 ? '↻' : '↺'} ${Math.abs(v).toFixed(1)}`)));
     }
@@ -163,10 +147,10 @@ export function initBottom(el, actions) {
 
   // ---------- DMX MONITOR ----------
   let monGrid = null;
-  function renderDmx() {
+  function renderDmx(pane) {
     const patched = [...new Set(fixtures().map((f) => f.universe).filter(Boolean))];
     const opts = [...new Set([...patched, ...liveUniverses(), monUni])].sort((a, b) => a - b);
-    const sel = h('select', { class: 'inp', style: { width: '160px' }, onchange: (e) => { monUni = +e.target.value; render(); } },
+    const sel = h('select', { class: 'inp', style: { width: '160px' }, onchange: (e) => { monUni = +e.target.value; rdmx(); } },
       ...opts.map((u) => h('option', { value: u, selected: u === monUni }, `Universe ${u}${isUniverseLive(u) ? ' ● live' : ''}`)));
     const e = universes.get(monUni);
     pane.append(h('div', { class: 'toolbar' }, sel,
@@ -187,7 +171,7 @@ export function initBottom(el, actions) {
     updateMon();
   }
   function updateMon() {
-    if (tab !== 'dmx' || !monGrid) return;
+    if (!monGrid || !isPanelShown('dmx') || !document.body.contains(monGrid)) return;
     const e = universes.get(monUni);
     const cells = monGrid.children;
     for (let i = 0; i < 512; i++) {
@@ -202,7 +186,7 @@ export function initBottom(el, actions) {
   setInterval(updateMon, 100);
 
   // ---------- NETWERK ----------
-  async function renderNet() {
+  async function renderNet(pane) {
     const s = state.doc.settings;
     const el = h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr 1.2fr', gap: '18px', padding: '12px 16px' } });
     pane.append(el);
@@ -223,18 +207,27 @@ export function initBottom(el, actions) {
         h('div', { style: { height: '10px' } }),
         h('div', { class: 'row' }, h('label', {}, 'Netwerkkaart'), ifSel),
         h('div', { style: { height: '6px' } }),
-        h('label', { class: 'check', title: 'De Hog telt Art-Net vanaf universe 0. Met dit aan is Art-Net 0 in RigView universe 1.' },
+        h('label', { class: 'check', title: 'MagicQ en de Hog tellen Art-Net vanaf universe 0. Met dit aan is Art-Net 0 in RigView universe 1.' },
           h('input', { type: 'checkbox', checked: s.artnetZeroBased, onchange: (e) => setSetting('artnetZeroBased', e.target.checked) }), 'Art-Net universe 0 = universe 1')),
       h('div', {},
         h('div', { class: 'group-h', style: { padding: '0 0 8px' } }, 'Ontvangen'),
         h('div', { class: 'hint', id: 'net-live' }, '…')),
       h('div', {},
-        h('div', { class: 'group-h', style: { padding: '0 0 8px' } }, 'Hog 4 koppelen'),
-        h('ol', { class: 'hint', style: { margin: 0, paddingLeft: '18px' } },
-          h('li', {}, 'Netwerkkabel van de FixtureNet-poort van de HedgeHog naar je Mac (of via een switch).'),
-          h('li', {}, 'Geef je Mac een vast IP in hetzelfde bereik, bv. 10.0.0.20 / 255.0.0.0 (of 2.x.x.x zoals op de Hog).'),
-          h('li', {}, 'Op de Hog: Setup → Network → kies de DP8000 → Settings → tab Art-Net Outputs: zet de universes aan (broadcast, of unicast naar het IP van je Mac).'),
-          h('li', {}, 'Patch in RigView dezelfde universe/adressen als op de Hog. De pil rechtsboven wordt groen zodra er data binnenkomt.'))));
+        h('div', { class: 'group-h', style: { padding: '0 0 8px' } }, 'Console koppelen'),
+        h('div', { class: 'seg', style: { marginBottom: '8px' } },
+          ...[['magicq', 'ChamSys MagicQ'], ['hog', 'Hog 4']].map(([k, n]) => h('button', { class: `tb ${netConsole === k ? 'on' : ''}`, onclick: () => { netConsole = k; renderPanel('net'); } }, n))),
+        netConsole === 'magicq'
+          ? h('ol', { class: 'hint', style: { margin: 0, paddingLeft: '18px' } },
+            h('li', {}, 'Kabel van de netwerkpoort van de MagicQ (of je MagicQ-pc) naar je Mac, of beide op dezelfde switch.'),
+            h('li', {}, 'Zet beide in hetzelfde IP-bereik, bv. MagicQ 2.0.0.10 en je Mac 2.0.0.20 (subnet 255.0.0.0).'),
+            h('li', {}, 'In MagicQ: Setup → View DMX I/O. Zet per universe Out Type op Art-Net (of sACN), Out Uni op het nummer en Status op Enabled.'),
+            h('li', {}, 'MagicQ telt Art-Net vanaf 0. Laat “Art-Net universe 0 = universe 1” aan, dan is Out Uni 0 hier universe 1.'),
+            h('li', {}, 'Patch in RigView dezelfde universe/adressen als in MagicQ. De pil rechtsboven wordt groen zodra er data binnenkomt.'))
+          : h('ol', { class: 'hint', style: { margin: 0, paddingLeft: '18px' } },
+            h('li', {}, 'Netwerkkabel van de FixtureNet-poort van de HedgeHog naar je Mac (of via een switch).'),
+            h('li', {}, 'Geef je Mac een vast IP in hetzelfde bereik, bv. 10.0.0.20 / 255.0.0.0 (of 2.x.x.x zoals op de Hog).'),
+            h('li', {}, 'Op de Hog: Setup → Network → kies de DP8000 → Settings → tab Art-Net Outputs: zet de universes aan (broadcast, of unicast naar het IP van je Mac).'),
+            h('li', {}, 'Patch in RigView dezelfde universe/adressen als op de Hog. De pil rechtsboven wordt groen zodra er data binnenkomt.'))));
     const live = () => {
       const box = document.getElementById('net-live');
       if (!box) return;
@@ -248,27 +241,31 @@ export function initBottom(el, actions) {
     };
     live();
     clearInterval(renderNet._t);
-    renderNet._t = setInterval(() => { if (tab === 'netwerk') live(); }, 1000);
+    renderNet._t = setInterval(() => { if (isPanelShown('net')) live(); }, 1000);
   }
 
   function sacnList() { return [...new Set(fixtures().map((f) => f.universe).filter(Boolean))]; }
 
-  function renderBody() {
-    clear(pane);
-    if (app.classList.contains('bottom-collapsed')) return;
-    if (tab === 'patch') renderPatch();
-    else if (tab === 'prog') renderProg();
-    else if (tab === 'dmx') renderDmx();
-    else renderNet();
-  }
-  function render() { renderTabs(); renderBody(); }
+  const wrap = (fn) => (el) => { clear(el); el.classList.add('pane'); fn(el); };
+  registerPanel('patch', { title: () => 'Patch', badge: () => { const c = patchConflicts().size; return c ? h('span', { class: 'tab-badge bad' }, `⚠ ${c}`) : null; }, render: wrap(renderPatch) });
+  registerPanel('prog', { title: () => 'Programmer', render: wrap(renderProg) });
+  registerPanel('dmx', { title: () => 'DMX-monitor', render: wrap(renderDmx) });
+  registerPanel('net', { title: () => 'Netwerk', render: wrap(renderNet) });
 
   let pend = false;
-  const soon = () => { if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; if (pane.contains(document.activeElement) && document.activeElement.tagName === 'INPUT' && document.activeElement.type !== 'range') return; renderTabs(); if (tab !== 'dmx' && tab !== 'netwerk') renderBody(); }); };
+  const soon = () => {
+    if (pend) return; pend = true;
+    requestAnimationFrame(() => {
+      pend = false;
+      const a = document.activeElement;
+      const typing = a && a.tagName === 'INPUT' && a.type !== 'range' && a.closest('.panel-body');
+      if (!typing) { rp(); rprog(); }
+    });
+  };
   ['doc', 'selection', 'changed'].forEach((e) => on(e, soon));
   on('object', ({ patch }) => { if (!patch.preview) soon(); });
-  on('show-bottom', (t) => { tab = t; toggleCollapse(false); render(); });
+  const MAP = { patch: 'patch', prog: 'prog', dmx: 'dmx', netwerk: 'net', net: 'net' };
+  on('show-bottom', (t) => showPanel(MAP[t] || t));
   // sACN-groepen bijwerken als patch verandert
   on('changed', () => window.rigview?.setSacnUniverses(sacnList()));
-  render();
 }

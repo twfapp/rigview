@@ -41,14 +41,15 @@ export async function addItem(item, placement) {
   if (item.kind === 'catalog') {
     const { importCatalog } = await import('./importCatalog.js');
     const types = await importCatalog(item.id, { quiet: true });
-    item = { kind: 'fixture', typeId: types[0].id };
+    item = { kind: 'fixture', typeId: (item.mode && types.find((t) => t.catalog?.mode === item.mode)) ? types.find((t) => t.catalog.mode === item.mode).id : types[0].id };
   }
   // fixture uit GDTF Share: downloaden (paar seconden), in Mijn bibliotheek zetten, dan plaatsen
   if (item.kind === 'gdtfshare') {
     const { importGdtfShare } = await import('./importGdtfShare.js');
     try {
       const types = await importGdtfShare(item);
-      item = { kind: 'fixture', typeId: types[0].id };
+      const pick = item.mode && types.find((t) => String(t.name).endsWith(`· ${item.mode}`));
+      item = { kind: 'fixture', typeId: (pick || types[0]).id };
     } catch (e) { toast(`Downloaden mislukt: ${e.message}`, 5000); return null; }
   }
   if (item.kind === 'fixture') {
@@ -63,6 +64,11 @@ export async function addItem(item, placement) {
         const v = ctx.viewport.views.get(selRig.id);
         position = [freeSlotOnRig(selRig.id), v?.root.userData.hangY ?? -0.15, 0];
       }
+    }
+    if (!parent && !placement) {
+      // los toegevoegd zonder plek: naast elkaar op de vloer vóór het toneel zetten, niet op één hoop
+      const loose = state.doc.objects.filter((x) => x.type === 'fixture' && !x.parent && Math.abs(x.position[2] - 3) < 0.01).length;
+      position = [+((loose % 12) * 0.7 - 3.85).toFixed(2), 0, +(3 + Math.floor(loose / 12) * 0.8).toFixed(2)];
     }
     const o = addObject({ type: 'fixture', typeId: type.id, name: '', fid: nextFid(), parent, position, hang, ...autoAddress(type.id) }, { record: false });
     if (!isMoving(type)) {

@@ -184,14 +184,44 @@ export function modal({ title, body, actions = [], wide = false, onClose }) {
   return { close, el: m };
 }
 
-export function contextMenu(x, y, items) {
+// Rechtsklikmenu. items: '-' (lijn), { label, key, onClick, disabled, checked, items: [...submenu], danger }
+export function contextMenu(x, y, items, { title } = {}) {
   document.querySelectorAll('.ctx').forEach((c) => c.remove());
-  const m = h('div', { class: 'ctx' }, ...items.map((it) => it === '-' ? h('hr') :
-    h('button', { onclick: () => { m.remove(); it.onClick(); } }, it.label, it.key ? h('span', { class: 'k' }, it.key) : null)));
+  const close = () => { document.querySelectorAll('.ctx').forEach((c) => c.remove()); document.removeEventListener('mousedown', off, true); document.removeEventListener('keydown', esc, true); };
+  const build = (list, isSub) => {
+    const m = h('div', { class: `ctx${isSub ? ' sub' : ''}` });
+    if (title && !isSub) m.append(h('div', { class: 'ctx-title' }, title));
+    let openSub = null;
+    for (const it of list.filter(Boolean)) {
+      if (it === '-') { m.append(h('hr')); continue; }
+      const b = h('button', { class: `${it.disabled ? 'dis' : ''} ${it.danger ? 'danger' : ''} ${it.items ? 'has-sub' : ''}`, disabled: !!it.disabled },
+        h('span', { class: 'ck' }, it.checked ? '✓' : ''),
+        h('span', { class: 'lb' }, it.label),
+        it.items ? h('span', { class: 'k' }, '▸') : (it.key ? h('span', { class: 'k' }, it.key) : null));
+      if (it.items) {
+        b.addEventListener('mouseenter', () => {
+          if (openSub) openSub.remove();
+          openSub = build(it.items, true);
+          document.body.append(openSub);
+          const r = b.getBoundingClientRect(), sr = openSub.getBoundingClientRect();
+          openSub.style.left = (r.right + sr.width > innerWidth - 8 ? r.left - sr.width : r.right) + 'px';
+          openSub.style.top = Math.min(r.top - 4, innerHeight - sr.height - 8) + 'px';
+        });
+      } else {
+        b.addEventListener('mouseenter', () => { if (openSub) { openSub.remove(); openSub = null; } });
+        b.addEventListener('click', () => { if (it.disabled) return; close(); it.onClick?.(); });
+      }
+      m.append(b);
+    }
+    return m;
+  };
+  const m = build(items, false);
   document.body.append(m);
   const r = m.getBoundingClientRect();
-  m.style.left = Math.min(x, innerWidth - r.width - 8) + 'px';
-  m.style.top = Math.min(y, innerHeight - r.height - 8) + 'px';
-  const off = (e) => { if (!m.contains(e.target)) { m.remove(); document.removeEventListener('mousedown', off, true); } };
-  setTimeout(() => document.addEventListener('mousedown', off, true));
+  m.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 8)) + 'px';
+  m.style.top = Math.max(4, Math.min(y, innerHeight - r.height - 8)) + 'px';
+  const off = (e) => { if (!e.target.closest?.('.ctx')) close(); };
+  const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  setTimeout(() => { document.addEventListener('mousedown', off, true); document.addEventListener('keydown', esc, true); });
+  return m;
 }

@@ -51,20 +51,40 @@ export function openFixtureEditor(startId) {
     types.push(t); currentId = t.id; viewBuiltin = null; render();
   };
 
+  let listQuery = '';
   function renderList() {
+    const az = (a, b) => `${a.manufacturer || ''} ${a.name}`.localeCompare(`${b.manufacturer || ''} ${b.name}`, 'nl', { sensitivity: 'base', numeric: true });
+    const q = listQuery.toLowerCase();
+    const hit = (t) => !q || `${t.manufacturer || ''} ${t.name}`.toLowerCase().includes(q);
     const row = (t) => h('div', { class: `tree-item ${t.id === currentId && !viewBuiltin ? 'sel' : ''}`, onclick: () => { currentId = t.id; viewBuiltin = null; render(); } },
       h('span', { class: 'nm' }, t.name), h('span', { class: 'badge' }, `${t.channels.length}k`));
+    // per merk gegroepeerd, merken en modellen A–Z
+    const grouped = (list) => {
+      const out = [];
+      let man = null;
+      for (const t of list.filter(hit).sort(az)) {
+        const m = t.manufacturer || 'Eigen';
+        if (m !== man) { man = m; out.push(h('div', { class: 'fe-man' }, m)); }
+        out.push(row(t));
+      }
+      return out;
+    };
     const lib = types.filter((t) => t.where === 'lib'), doc = types.filter((t) => t.where === 'doc');
+    const search = h('input', { class: 'inp', placeholder: 'Zoeken…', value: listQuery, style: { width: '100%', marginBottom: '8px' } });
+    search.addEventListener('input', () => { listQuery = search.value; renderList(); const i = listEl.querySelector('input'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); });
+    search.addEventListener('keydown', (e) => e.stopPropagation());
+    const libRows = grouped(lib), docRows = grouped(doc);
     clear(listEl).append(
       h('div', { class: 'btns', style: { padding: '0 10px 10px 0' } },
         h('button', { class: 'btn sm primary', onclick: blank }, icon('plus'), 'Nieuw'),
         h('button', { class: 'btn sm', onclick: async () => { await pickGdtf(); types = types.filter((t) => t.where !== 'lib').concat(loadLibrary().filter((t) => !types.some((x) => x.id === t.id && x.where === 'doc')).map((t) => ({ ...t, where: 'lib' }))); render(); } }, 'GDTF importeren')),
-      h('div', { class: 'group-h', style: { paddingLeft: '4px' } }, 'Mijn bibliotheek (deze Mac)'),
-      ...(lib.length ? lib.map(row) : [h('div', { class: 'hint', style: { padding: '4px 8px' } }, 'Nog leeg.')]),
+      search,
+      h('div', { class: 'group-h', style: { paddingLeft: '4px' } }, `Mijn bibliotheek (${lib.length})`),
+      ...(libRows.length ? libRows : [h('div', { class: 'hint', style: { padding: '4px 8px' } }, q ? 'Niets gevonden.' : 'Nog leeg.')]),
       h('div', { class: 'group-h', style: { paddingLeft: '4px' } }, 'Alleen in dit ontwerp'),
-      ...(doc.length ? doc.map(row) : [h('div', { class: 'hint', style: { padding: '4px 8px' } }, 'Geen.')]),
+      ...(docRows.length ? docRows : [h('div', { class: 'hint', style: { padding: '4px 8px' } }, 'Geen.')]),
       h('div', { class: 'group-h', style: { paddingLeft: '4px' } }, 'Generiek (alleen lezen)'),
-      ...BUILTIN_TYPES.map((t) => h('div', { class: `tree-item ${viewBuiltin === t.id ? 'sel' : ''}`, onclick: () => { viewBuiltin = t.id; render(); } },
+      ...BUILTIN_TYPES.filter(hit).slice().sort((a, b) => a.name.localeCompare(b.name, 'nl', { numeric: true })).map((t) => h('div', { class: `tree-item ${viewBuiltin === t.id ? 'sel' : ''}`, onclick: () => { viewBuiltin = t.id; render(); } },
         h('span', { class: 'nm' }, t.name), h('span', { class: 'badge' }, `${t.channels.length}k`))));
   }
 

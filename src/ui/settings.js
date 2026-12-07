@@ -8,15 +8,17 @@ import { applyNetwork } from '../core/network.js';
 import { dmxStatus, liveUniverses } from '../core/dmx.js';
 import { THEMES } from './themes.js';
 import { LAYOUT_PRESETS, applyPreset } from './layout.js';
+import { panelList, panelWhere, movePanel } from './docks.js';
 import { VIEW_LAYOUTS } from '../three/multiView.js';
 import * as src from '../io/sources.js';
 
 const PAGES = [
   ['algemeen', 'Algemeen', 'gear'],
-  ['weergave', '3D-weergave', 'bulb'],
+  ['weergave', 'Rendering', 'bulb'],
   ['vensters', 'Vensters & indeling', 'grid'],
-  ['thema', 'Thema', 'label'],
-  ['koppelingen', 'Koppelingen', 'network'],
+  ['thema', 'Uiterlijk', 'label'],
+  ['koppelingen', 'Console & DMX', 'network'],
+  ['bibliotheek', 'Bibliotheek', 'fixture'],
   ['bewerken', 'Bewerken', 'move'],
   ['toetsen', 'Sneltoetsen', 'help'],
   ['over', 'Over & updates', 'save'],
@@ -101,10 +103,11 @@ const pages = {
         h('div', { class: 'btns' }, ...Object.entries(LAYOUT_PRESETS).map(([k, p]) => h('button', { class: 'btn sm', onclick: () => { applyPreset(k); toast(`Indeling: ${p.name}`); reopen('vensters'); } }, p.name)))),
       sec('Aanzichten (meerdere kanten tegelijk)', tiles, cellsBox,
         h('p', { class: 'hint' }, 'Extra vakken zijn zuinig: zonder schaduwen en nagloed, en ze verversen minder vaak. In elk vak kies je linksboven welk aanzicht.')),
-      sec('Panelen',
-        row('Bibliotheek & scène', seg(...pf('layout.lib'), [['left', 'Links'], ['right', 'Rechts'], ['hidden', 'Verborgen']])),
-        row('Eigenschappen', seg(...pf('layout.props'), [['left', 'Links'], ['right', 'Rechts'], ['hidden', 'Verborgen']])),
-        row('Onderpaneel', seg(...pf('layout.dock'), [['bottom', 'Aan'], ['hidden', 'Verborgen']]), 'Patch, Programmer, DMX-monitor en Netwerk.'),
+      sec('Vensters',
+        h('p', { class: 'hint' }, 'Zet elk venster links, rechts of onder (of verberg het). Je kunt ook een tabblad naar een andere kant slepen, of er met rechts op klikken.'),
+        ...panelList().map((p) => row(p.title().replace(/ \(\d+\)$/, ''), seg(() => panelWhere(p.id), (v) => movePanel(p.id, v), [['left', 'Links'], ['right', 'Rechts'], ['bottom', 'Onder'], ['hidden', 'Uit']]))),
+      ),
+      sec('Afmetingen',
         row('Breedte links', slider(...pf('layout.leftW'), 200, 560, 1, (v) => `${v}px`)),
         row('Breedte rechts', slider(...pf('layout.rightW'), 200, 560, 1, (v) => `${v}px`)),
         row('Hoogte onder', slider(...pf('layout.dockH'), 120, 600, 1, (v) => `${v}px`)),
@@ -143,24 +146,35 @@ const pages = {
     const ifSel = h('select', { class: 'inp', onchange: (e) => { setSetting('iface', e.target.value); applyNetwork(); } }, h('option', { value: '0.0.0.0' }, 'Alle netwerkkaarten'));
     window.rigview?.interfaces().then((ifs) => { clear(ifSel).append(...ifs.map((i) => h('option', { value: i.address, selected: i.address === S().iface }, `${i.name} — ${i.address}`))); });
 
-    const gs = h('div', { class: 'hint' }, 'Status laden…');
-    src.gsStatus().then((st) => {
-      clear(gs).append(st.saved ? h('span', {}, `Ingelogd als ${st.user}. `) : h('span', {}, 'Niet ingelogd. '),
-        st.saved ? h('button', { class: 'btn sm', onclick: async () => { await src.gsLogout(); toast('Uitgelogd'); reopen('koppelingen'); } }, 'Uitloggen')
-          : h('button', { class: 'btn sm', onclick: () => { closeCurrent(); window.__rvActions?.fixtureBrowser('gdtf'); } }, 'Inloggen'));
-    }).catch(() => { gs.textContent = 'Alleen in de Mac-app.'; });
-
     return [
       sec('DMX-ingang (van je lichttafel)',
         row('Art-Net', check(...[() => S().artnetEnabled, (v) => { setSetting('artnetEnabled', v); applyNetwork(); }], 'Ontvangen op UDP-poort 6454')),
         row('sACN / E1.31', check(...[() => S().sacnEnabled, (v) => { setSetting('sacnEnabled', v); applyNetwork(); }], 'Ontvangen via multicast (universes uit je patch)')),
-        row('Netwerkkaart', ifSel, 'Kies de kaart die op het FixtureNet van de Hog zit.'),
-        row('Universe-telling', check(...ds('artnetZeroBased'), 'Art-Net universe 0 = universe 1 (zoals de Hog)')),
+        row('Netwerkkaart', ifSel, 'Kies de kaart die op hetzelfde netwerk zit als je MagicQ of Hog.'),
+        row('Universe-telling', check(...ds('artnetZeroBased'), 'Art-Net universe 0 = universe 1 (zoals MagicQ en de Hog)')),
         row('Status', live)),
+      sec('Console koppelen',
+        h('p', { class: 'hint' }, 'ChamSys MagicQ: Setup → View DMX I/O → per universe Out Type “Art-Net” (of sACN), Out Uni = universenummer, Status “Enabled”. Zet MagicQ en je Mac in hetzelfde IP-bereik (bv. 2.0.0.10 en 2.0.0.20, subnet 255.0.0.0).'),
+        h('p', { class: 'hint' }, 'Hog 4: Setup → Network → DP8000 → Settings → Art-Net Outputs.'),
+        h('button', { class: 'btn sm', onclick: () => { closeCurrent(); window.__rvActions?.showPanel('net'); } }, 'Netwerkvenster openen')),
+    ];
+  },
+
+  bibliotheek: () => {
+    const gs = h('div', { class: 'hint' }, 'Status laden…');
+    src.gsStatus().then((st) => {
+      clear(gs).append(st.saved ? h('span', {}, `Ingelogd als ${st.user}. `) : h('span', {}, 'Niet ingelogd. '),
+        st.saved ? h('button', { class: 'btn sm', onclick: async () => { await src.gsLogout(); toast('Uitgelogd'); reopen('bibliotheek'); } }, 'Uitloggen')
+          : h('button', { class: 'btn sm', onclick: () => { closeCurrent(); window.__rvActions?.fixtureBrowser('gdtf'); } }, 'Inloggen'));
+    }).catch(() => { gs.textContent = 'Alleen in de Mac-app.'; });
+    return [
       sec('Fixturebronnen',
         row('Open Fixture Library', check(...pf('sources.ofl'), 'Gratis, zonder account (± 700 fixtures)')),
         row('GDTF Share', gs, 'Officiële bestanden van fabrikanten (gratis account op gdtf-share.com).'),
         h('button', { class: 'btn sm primary', onclick: () => { closeCurrent(); window.__rvActions?.fixtureBrowser(); } }, icon('search'), 'Fixtures zoeken')),
+      sec('Mijn bibliotheek',
+        h('p', { class: 'hint' }, 'Fixtures die je gebruikt of importeert komen in Mijn bibliotheek en zijn daarna in elk ontwerp op deze Mac beschikbaar. Rechtsklik op een fixture in het venster Bibliotheek om hem te bewerken of te verwijderen.'),
+        h('button', { class: 'btn sm', onclick: () => { closeCurrent(); window.__rvActions?.fixtureEditor(); } }, icon('edit'), 'Fixture-editor openen')),
     ];
   },
 
@@ -174,9 +188,10 @@ const pages = {
   toetsen: () => [sec('Sneltoetsen', h('div', { class: 'keys' }, ...[
     ['W / E / Q', 'Verplaatsen / draaien / selecteren'], ['Tab', 'Stage ↔ Bouwen'], ['1 2 3 4', '3D / boven / voor / zij'],
     ['F', 'Inzoomen op selectie'], ['A', 'Richten op klik'], ['M', 'Meten'], ['S', 'Uitlijnen aan/uit'], ['L', 'Labels aan/uit'],
-    ['⌘D', 'Dupliceren'], ['⌫', 'Verwijderen'], ['⌘Z / ⇧⌘Z', 'Ongedaan maken / opnieuw'], ['⌘S', 'Opslaan'], ['⌘,', 'Instellingen'],
+    ['⌘D', 'Dupliceren'], ['⌘C / ⌘X / ⌘V', 'Kopiëren / knippen / plakken'], ['⌫', 'Verwijderen'], ['⌘F', 'Fixture zoeken in bibliotheek'],
+    ['B / O / I / P / U', 'Venster Bibliotheek / Ontwerp / Eigenschappen / Patch / Universes aan/uit'], ['Rechtsklik', 'Menu (ook ctrl+klik of twee vingers op de trackpad)'], ['⌘Z / ⇧⌘Z', 'Ongedaan maken / opnieuw'], ['⌘S', 'Opslaan'], ['⌘,', 'Instellingen'],
     ['⇧ / ⌘ + klik', 'Meerdere selecteren'], ['⌘ + slepen', 'Rechthoek-selectie'], ['⌥ + klik', 'Truss van een fixture kiezen'],
-    ['Pijltjes', 'Verschuiven (⇧ = grote stap, ⌥ = hoogte)'], ['Rechtermuis', 'Schuiven / menu'], ['Dubbelklik', 'Inzoomen'],
+    ['Pijltjes', 'Verschuiven (⇧ = grote stap, ⌥ = hoogte)'], ['Rechts slepen', 'Schuiven'], ['Dubbelklik', 'Inzoomen'],
   ].map(([k, v]) => h('div', { class: 'key-row' }, h('span', { class: 'kbd' }, k), h('span', {}, v)))))],
 
   over: () => {

@@ -22,9 +22,9 @@ function addTypes(types) {
   emit('library');
 }
 
-export function openFixtureBrowser(startTab) {
+export function openFixtureBrowser(startTab, selectId) {
   const prefs = getPrefs().sources;
-  let tab = startTab || 'ofl';
+  let tab = startTab === 'catalog' ? 'ofl' : (startTab || 'ofl');
   let q = '', man = '';
   let oflList = null, gsItems = null, gsUser = null;
   let selected = null; // { kind:'ofl'|'gdtf', item, types? }
@@ -65,15 +65,17 @@ export function openFixtureBrowser(startTab) {
       clear(listEl).append(h('div', { class: 'empty' }, h('b', {}, 'Kan de bibliotheek niet laden'), e.message));
       return;
     }
+    const pre = selectId && oflList.find((f) => f.id === selectId);
+    if (pre) { q = pre.name.toLowerCase(); selectId = null; }
     renderBar([...new Set(oflList.map((f) => f.manufacturer))].sort((a, b) => a.localeCompare(b)));
-    renderList();
+    if (pre) pickOfl(pre); else renderList();
   }
 
   function renderOflList() {
     const words = q.split(/\s+/).filter(Boolean);
     const res = oflList.filter((f) => (!man || f.manufacturer === man) && words.every((w) => norm(`${f.manufacturer} ${f.name} ${f.category}`).includes(norm(w))));
     clear(listEl).append(h('div', { class: 'fb-count' }, `${res.length} fixtures`),
-      ...res.slice(0, 400).map((f) => row(f.name, `${f.manufacturer} · ${f.category}`, () => pickOfl(f), selected?.item === f, inLib.has(f.id))));
+      ...res.slice().sort((a, b) => `${a.manufacturer} ${a.name}`.localeCompare(`${b.manufacturer} ${b.name}`, 'nl', { sensitivity: 'base', numeric: true })).slice(0, 400).map((f) => row(f.name, `${f.manufacturer} · ${f.category}`, () => pickOfl(f), selected?.item === f, inLib.has(f.id))));
     if (res.length > 400) listEl.append(h('div', { class: 'hint', style: { padding: '8px' } }, 'Verfijn je zoekopdracht om meer te zien.'));
   }
 
@@ -120,7 +122,7 @@ export function openFixtureBrowser(startTab) {
     const words = q.split(/\s+/).filter(Boolean);
     const res = gsItems.filter((f) => (!man || f.manufacturer === man) && words.every((w) => norm(`${f.manufacturer} ${f.fixture}`).includes(norm(w))));
     clear(listEl).append(h('div', { class: 'fb-count' }, `${res.length} fixtures · ingelogd als ${gsUser || '?'}`, h('button', { class: 'btn sm', style: { marginLeft: '8px' }, onclick: async () => { await src.gsLogout(); gsUser = null; renderLogin(); } }, 'Uitloggen')),
-      ...res.slice(0, 300).map((f) => row(f.fixture, `${f.manufacturer} · rev ${f.revision || '-'}`, () => { selected = { kind: 'gdtf', item: f }; renderList(); renderDetail(); }, selected?.item === f, inLib.has(f.rid))));
+      ...res.slice().sort((a, b) => `${a.manufacturer} ${a.fixture}`.localeCompare(`${b.manufacturer} ${b.fixture}`, 'nl', { sensitivity: 'base', numeric: true })).slice(0, 300).map((f) => row(f.fixture, `${f.manufacturer} · rev ${f.revision || '-'}`, () => { selected = { kind: 'gdtf', item: f }; renderList(); renderDetail(); }, selected?.item === f, inLib.has(f.rid))));
   }
 
   // ---------- details ----------

@@ -1,6 +1,7 @@
 import { h, icon, clear, numInput, row, toast } from './dom.js';
 import { state, on, getObj, getType, updateObject, updateMany, selectedObjs, footprint, findFreeAddress, autoPatch, patchConflicts, select, children } from '../core/store.js';
 import { KINDS, isMoving } from '../core/library.js';
+import { registerPanel, isPanelShown } from './docks.js';
 
 const GELS = [
   ['#ffffff', 'Open wit'], ['#ffd9a8', 'L205 ½ CTO'], ['#ffc27a', 'L204 CTO'], ['#cfe3ff', 'L202 ½ CTB'], ['#9cc2ff', 'L201 CTB'],
@@ -20,8 +21,10 @@ const DIMS = {
 };
 const TYPE_NAMES = { truss: 'Truss', pipe: 'Trekstang', stage: 'Toneel', box: 'Blok', wall: 'Wand', screen: 'LED-scherm', person: 'Persoon', floor: 'Vloer', fixture: 'Fixture' };
 
-export function initRight(el, actions) {
+export function initRight(actions) {
+  let el = null;
   const render = () => {
+    if (!el) return;
     clear(el);
     const sel = selectedObjs();
     if (!sel.length) return el.append(emptyState());
@@ -35,9 +38,11 @@ export function initRight(el, actions) {
       h('div', { class: 'sec' },
         h('h4', {}, 'Sneltoetsen'),
         ...[
-          ['Klik', 'Selecteren'], ['⇧ / ⌘ + klik', 'Meerdere selecteren'], ['⌥ + klik', 'Truss van fixture kiezen'],
-          ['W / E / Q', 'Verplaatsen / draaien / selecteren'], ['⌘D', 'Dupliceren'], ['⌫', 'Verwijderen'], ['F', 'Inzoomen op selectie'],
-          ['1 2 3 4', 'Perspectief / boven / voor / zij'], ['⌘ + slepen', 'Rechthoek-selectie'], ['A', 'Richten op klik'], ['Pijltjes', 'Verschuiven (⌥ = hoogte)'], ['Rechtermuis', 'Schuiven / menu'], ['Scroll', 'Zoomen'], ['Dubbelklik', 'Inzoomen'],
+          ['Klik', 'Selecteren (ook op het nummer)'], ['Rechtsklik', 'Menu (ook ctrl+klik / 2 vingers)'], ['⌫', 'Verwijderen'],
+          ['⌘C / ⌘V', 'Kopiëren / plakken'], ['⌘D', 'Dupliceren'], ['⇧ / ⌘ + klik', 'Meerdere selecteren'], ['⌘ + slepen', 'Rechthoek-selectie'],
+          ['W / E / Q', 'Verplaatsen / draaien / selecteren'], ['F', 'Inzoomen op selectie'], ['A', 'Richten op klik'], ['M', 'Meten'],
+          ['1 2 3 4', 'Perspectief / boven / voor / zij'], ['Tab', 'Stage ↔ Bouwen'], ['B / O / I / P / U', 'Bibliotheek / ontwerp / eigenschappen / patch / universes'],
+          ['Pijltjes', 'Verschuiven (⌥ = hoogte)'], ['Rechts slepen', 'Schuiven'], ['Scroll', 'Zoomen'],
         ].map(([k, v]) => h('div', { class: 'row', style: { gridTemplateColumns: '110px 1fr' } }, h('span', { class: 'kbd' }, k), h('span', { class: 'hint' }, v)))),
       h('div', { class: 'sec' }, h('h4', {}, 'Ontwerp'),
         row('Naam', textInput(state.doc.name, (v) => { state.doc.name = v; actions.touch(); })),
@@ -242,10 +247,11 @@ export function initRight(el, actions) {
     return out;
   }
 
+  registerPanel('props', { title: () => 'Eigenschappen', render: (b) => { el = b; b.classList.add('props-panel'); render(); } });
+  const show = () => { if (isPanelShown('props')) render(); };
   let pend = false;
-  const soon = () => { if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; if (!el.contains(document.activeElement) || document.activeElement === document.body) render(); else renderKeepFocus(); }); };
+  const soon = () => { if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; if (!el || !el.contains(document.activeElement) || document.activeElement === document.body) show(); else renderKeepFocus(); }); };
   // Bij focus in een veld: pas opnieuw tekenen na blur
-  const renderKeepFocus = () => { const a = document.activeElement; a.addEventListener('blur', () => setTimeout(render, 0), { once: true }); };
+  const renderKeepFocus = () => { const a = document.activeElement; a.addEventListener('blur', () => setTimeout(show, 0), { once: true }); };
   ['selection', 'object', 'doc', 'changed'].forEach((e) => on(e, soon));
-  render();
 }

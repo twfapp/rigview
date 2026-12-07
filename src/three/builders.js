@@ -340,11 +340,12 @@ export function buildFixture(o, type) {
     if (k === 'fresnel') { len = 0.3; r = 0.15; }
     if (k === 'led-par') { len = 0.14; r = 0.14; }
     if (k === 'par') { len = 0.4; r = 0.12; }
-    if (k === 'led-bar' || k === 'blinder' || k === 'strobe') { len = 0.12; r = 0.1; }
+    if (k === 'house') { len = 0.16; r = 0.11; }
+    if (k === 'led-bar' || k === 'blinder' || k === 'strobe' || k === 'flood') { len = 0.12; r = 0.1; }
     pivotY = Math.max(r, 0.12) + 0.12;
     yoke.position.y = pivotY;
     mount.add(yoke);
-    const wide = (k === 'led-bar') ? 1.0 : (k === 'blinder' ? 0.55 : (k === 'strobe' ? 0.5 : 0));
+    const wide = (k === 'led-bar') ? 1.0 : (k === 'blinder' ? 0.55 : (k === 'strobe' ? 0.5 : (k === 'flood' ? 0.4 : 0)));
     const beugel = wide ? wide + 0.1 : r * 2 + 0.08;
     add(yoke, rbox(beugel, 0.025, 0.045, 0.006), dark, [0, -pivotY + 0.1, 0]);
     for (const sx of [-1, 1]) {
@@ -353,7 +354,7 @@ export function buildFixture(o, type) {
     }
     yoke.add(head);
     if (wide) {
-      const hgt = k === 'led-bar' ? 0.1 : 0.24;
+      const hgt = k === 'led-bar' ? 0.1 : k === 'flood' ? 0.32 : 0.24;
       add(head, rbox(wide, len, hgt, 0.015), body, [0, 0, 0]);
       lensY = len / 2 + 0.006; lensR = Math.min(wide, hgt) * 0.45;
       if (k === 'blinder') {

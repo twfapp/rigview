@@ -129,9 +129,36 @@ export const viewsMethods = {
     glow.renderOrder = 11;
     f.emitter.add(glow);
 
-    // label
+    // ruim, onzichtbaar klikvak om de hele lamp: makkelijk aanklikken, ook als hij klein in beeld is
+    {
+      f.root.updateMatrixWorld(true);
+      const bb = new THREE.Box3();
+      for (const n of [f.mount]) n.traverse((m) => { if (m.isMesh && !m.userData.isBeam) bb.expandByObject(m); });
+      if (!bb.isEmpty()) {
+        const inv = new THREE.Matrix4().copy(f.root.matrixWorld).invert();
+        bb.applyMatrix4(inv);
+        const sz = bb.getSize(new THREE.Vector3()).multiplyScalar(1.25).max(new THREE.Vector3(0.25, 0.25, 0.25));
+        const pick = new THREE.Mesh(new THREE.BoxGeometry(sz.x, sz.y, sz.z), new THREE.MeshBasicMaterial({ visible: false }));
+        bb.getCenter(pick.position);
+        pick.userData.pickOnly = true; pick.userData.fixturePick = true;
+        f.root.add(pick);
+      }
+    }
+
+    // label (klikbaar: selecteren, rechtermuis = menu)
     const div = document.createElement('div');
     div.className = 'fx-label';
+    div.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      if (e.button === 2 || (e.ctrlKey && /mac/i.test(navigator.platform))) return;
+      select(o.id, { toggle: e.shiftKey || e.metaKey });
+    });
+    div.addEventListener('contextmenu', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      if (!state.selection.includes(o.id)) select(o.id);
+      emit('context-menu', { x: e.clientX, y: e.clientY });
+    });
+    div.addEventListener('dblclick', (e) => { e.stopPropagation(); this.frameObjects([o.id]); });
     const label = new CSS2DObject(div);
     label.position.set(0, 0, 0);
     f.root.add(label);

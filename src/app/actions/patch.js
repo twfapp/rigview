@@ -17,6 +17,19 @@ export function renumber(ids, start) {
   toast(`Genummerd ${start} t/m ${start + list.length - 1}`);
 }
 
+export function renumberDialog() {
+  const fx = selectedObjs().filter((o) => o.type === 'fixture');
+  if (!fx.length) return toast('Selecteer eerst fixtures');
+  let start = Math.min(...fx.map((f) => f.fid || 1));
+  modal({
+    title: `${fx.length} fixtures hernummeren`,
+    body: h('div', {},
+      h('div', { class: 'row' }, h('label', {}, 'Vanaf nummer'), numInput({ value: start, decimals: 0, step: 1, min: 1, onChange: (v) => (start = Math.round(v)) })),
+      h('p', { class: 'hint' }, 'Nummering van links naar rechts, van achter naar voor (zoals je ze vanuit de zaal ziet).')),
+    actions: [{ label: 'Annuleren' }, { label: 'Hernummeren', primary: true, onClick: () => renumber(fx.map((f) => f.id), start) }],
+  });
+}
+
 export function autoPatchDialog() {
   const sel = selectedObjs().filter((o) => o.type === 'fixture');
   let scope = sel.length ? 'sel' : 'unpatched';

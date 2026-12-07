@@ -6,8 +6,9 @@ let loading = null;
 
 export async function loadFixtureCatalog() {
   if (catalog) return catalog;
-  if (!loading) loading = import('../data/fixture-catalog.json').then((m) => {
-    catalog = m.default;
+  if (!loading) loading = Promise.all([import('../data/fixture-catalog.json'), import('../data/extraFixtures.js')]).then(([m, x]) => {
+    catalog = { ...m.default, fixtures: [...m.default.fixtures, ...x.EXTRA_FIXTURES] };
+    catalog.count = catalog.fixtures.length;
     catalog.byId = new Map(catalog.fixtures.map((f) => [f.id, f]));
     return catalog;
   });
@@ -15,8 +16,8 @@ export async function loadFixtureCatalog() {
 }
 export const fixtureCatalog = () => catalog;
 
-const DEFAULT_BEAM = { 'moving-spot': [12, 30], 'moving-wash': [10, 50], 'moving-beam': [2, 4], par: [25, 25], 'led-par': [25, 25], profile: [26, 26], fresnel: [40, 40], 'led-bar': [60, 60], blinder: [60, 60], strobe: [90, 90] };
-const EDGE = { 'moving-spot': 0.08, 'moving-beam': 0.03, profile: 0.08, 'moving-wash': 0.6, par: 0.5, 'led-par': 0.55, fresnel: 0.7, 'led-bar': 0.85, blinder: 0.9, strobe: 1 };
+const DEFAULT_BEAM = { house: [60, 60], flood: [100, 100], 'moving-spot': [12, 30], 'moving-wash': [10, 50], 'moving-beam': [2, 4], par: [25, 25], 'led-par': [25, 25], profile: [26, 26], fresnel: [40, 40], 'led-bar': [60, 60], blinder: [60, 60], strobe: [90, 90] };
+const EDGE = { house: 0.8, flood: 0.95, 'moving-spot': 0.08, 'moving-beam': 0.03, profile: 0.08, 'moving-wash': 0.6, par: 0.5, 'led-par': 0.55, fresnel: 0.7, 'led-bar': 0.85, blinder: 0.9, strobe: 1 };
 
 // Lichtstroom schatten als de bibliotheek die niet weet (op basis van vermogen en soort lamp)
 function estimateLumens(p, kind) {

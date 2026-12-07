@@ -7,22 +7,27 @@ import { ctx } from './context.js';
 import { getPrefs, setPref } from '../core/prefs.js';
 import { addItem } from './actions/place.js';
 import { reparent, fillTruss } from './actions/rig.js';
-import { renumber, autoPatchDialog, exportPatch } from './actions/patch.js';
+import { renumber, renumberDialog, autoPatchDialog, exportPatch } from './actions/patch.js';
 import { aimSelected } from './actions/aim.js';
 import { distribute, alignAxis } from './actions/align.js';
 import { newDoc, confirmDiscard } from './document.js';
 import { showContext } from './contextmenu.js';
 import { pickGdtf } from './actions/importGdtf.js';
 import { openFixtureBrowser } from '../ui/fixtureBrowser.js';
+import { showPanel, togglePanel } from '../ui/docks.js';
 
 export const actions = {
   settings: (page) => import('../ui/settings.js').then((m) => m.openSettings(page)),
+  viewport: () => ctx.viewport,
   setTool(t) { ctx.viewport.setTool(t); emit('tool', t); },
   touch() { commit('Ontwerp'); },
   newDoc,
   open: async () => { if (await confirmDiscard()) openDoc(); },
   save: () => saveDoc(),
-  showBottom: (t) => { if (getPrefs().layout.dock === 'hidden') setPref('layout.dock', 'bottom'); emit('show-bottom', t); },
+  showBottom: (t) => emit('show-bottom', t),
+  showPanel: (id) => { showPanel(id); if (id === 'lib') emit('focus-library-search'); },
+  togglePanel: (id) => togglePanel(id),
+  renumberDialog,
   frame: (ids) => ctx.viewport.frameObjects(ids),
   worldPosition: (id) => ctx.viewport.worldPosition(id),
   fixtureEditor: (id) => openFixtureEditor(id),

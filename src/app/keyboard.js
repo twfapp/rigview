@@ -14,6 +14,7 @@ import { newDoc } from './document.js';
 import { aimSelected } from './actions/aim.js';
 import { openSettings } from '../ui/settings.js';
 import { getPrefs, setPref } from '../core/prefs.js';
+import { copySel, cutSel, paste } from './clipboard.js';
 
 export function initKeyboard() {
 window.addEventListener('keydown', (e) => {
@@ -29,12 +30,18 @@ window.addEventListener('keydown', (e) => {
   if (mod && k === 'n') { e.preventDefault(); newDoc(); return; }
   if (mod && k === ',') { e.preventDefault(); openSettings(); return; }
   if (mod && k === 'd') { e.preventDefault(); actions.duplicate(); return; }
+  if (mod && k === 'c') { e.preventDefault(); copySel(); return; }
+  if (mod && k === 'x') { e.preventDefault(); cutSel(); return; }
+  if (mod && k === 'v') { e.preventDefault(); paste(); return; }
+  if (mod && k === 'f') { e.preventDefault(); actions.showPanel('lib'); return; }
   if (mod && k === 'a') { e.preventDefault(); select(fixtures().filter((f) => !f.locked).map((f) => f.id)); return; }
   if (mod) return;
   if (k === 'delete' || k === 'backspace') { e.preventDefault(); actions.remove(); return; }
-  if (k === 'b') { setPref('layout.lib', getPrefs().layout.lib === 'hidden' ? 'left' : 'hidden'); return; }
-  if (k === 'i') { setPref('layout.props', getPrefs().layout.props === 'hidden' ? 'right' : 'hidden'); return; }
-  if (k === 'p') { setPref('layout.dock', getPrefs().layout.dock === 'hidden' ? 'bottom' : 'hidden'); return; }
+  if (k === 'b') { actions.togglePanel('lib'); return; }
+  if (k === 'i') { actions.togglePanel('props'); return; }
+  if (k === 'p') { actions.togglePanel('patch'); return; }
+  if (k === 'u') { actions.togglePanel('universe'); return; }
+  if (k === 'o') { actions.togglePanel('scene'); return; }
   if (k === 'tab') { e.preventDefault(); setSetting('viewMode', state.doc.settings.viewMode === 'build' ? 'stage' : 'build'); return; }
   if (k === 'm') { ctx.viewport.measure ? ctx.viewport.endMeasure({ keep: false }) : ctx.viewport.startMeasure(); return; }
   if (k === 'escape') { if (ctx.viewport.measure || ctx.viewport.measureLine.visible) { ctx.viewport.endMeasure({ keep: false }); return; } if (ctx.viewport.aimMode) ctx.viewport.endAim(); else select([]); return; }

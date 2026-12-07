@@ -9,7 +9,10 @@ import { state, loadDoc } from './core/store.js';
 import { theaterDoc } from './core/templates.js';
 import { Viewport } from './three/viewport.js';
 import { initTopbar } from './ui/topbar.js';
-import { initLeft } from './ui/left.js';
+import { initLibraryPanel } from './ui/libraryPanel.js';
+import { initScenePanel } from './ui/scenePanel.js';
+import { initUniversePanel } from './ui/universePanel.js';
+import { initDocks } from './ui/docks.js';
 import { initRight } from './ui/right.js';
 import { initBottom } from './ui/bottom.js';
 import { toast } from './ui/dom.js';
@@ -57,9 +60,12 @@ ctx.viewport.onSettings(state.doc.settings);
 // Thema, panelen en indeling
 initThemes();
 initTopbar(document.getElementById('topbar'), actions);
-initLeft(document.getElementById('left'), actions);
-initRight(document.getElementById('right'), actions);
-initBottom(document.getElementById('bottom'), actions);
+initDocks();
+initLibraryPanel(actions);
+initScenePanel(actions);
+initRight(actions);
+initBottom(actions);
+initUniversePanel();
 initLayout();
 initMultiView(ctx.viewport);
 

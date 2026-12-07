@@ -1,4 +1,5 @@
 // RigView – Koppeling met de Mac-app (DMX-ontvangst, menu, venster sluiten).
+import { copySel, cutSel, paste } from './clipboard.js';
 import { ctx } from './context.js';
 import * as THREE from 'three';
 import {
@@ -27,7 +28,15 @@ export function initElectron() {
   const s = state.doc.settings;
   api.configureDmx({ artnet: s.artnetEnabled, sacn: s.sacnEnabled, iface: s.iface, sacnUniverses: [...new Set(fixtures().map((f) => f.universe).filter(Boolean))] });
   api.onMenu((c) => {
+    // in een tekstveld gedragen knippen/plakken/ongedaan maken zich gewoon als tekstbewerking
+    const a = document.activeElement;
+    const typing = a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && !['range', 'checkbox', 'color'].includes(a.type);
+    const native = { cut: 'cut', copy: 'copy', paste: 'paste', selectAll: 'selectAll', undo: 'undo', redo: 'redo', delete: 'delete' };
+    if (typing && native[c]) { document.execCommand(native[c]); return; }
+    if (c.startsWith('panel:')) { actions.togglePanel(c.slice(6)); return; }
+    if (c.startsWith('preset:')) { import('../ui/layout.js').then((L) => L.applyPreset(c.slice(7))); return; }
     const m = {
+      cut: cutSel, copy: copySel, paste: () => paste(), delete: actions.remove, findFixture: () => actions.showPanel('lib'),
       new: newDoc, open: actions.open, save: () => saveDoc(), saveAs: () => saveDoc({ saveAs: true }), exportPatch, screenshot,
       undo, redo, duplicate: actions.duplicate, selectAll: () => select(fixtures().map((f) => f.id)),
       'view:persp': () => ctx.viewport.setView('persp'), 'view:top': () => ctx.viewport.setView('top'), 'view:front': () => ctx.viewport.setView('front'), 'view:side': () => ctx.viewport.setView('side'),

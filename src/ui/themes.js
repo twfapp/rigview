@@ -3,9 +3,19 @@ import { on } from '../core/store.js';
 import { getPrefs } from '../core/prefs.js';
 
 export const THEMES = {
+  magicvis: {
+    input: '#1b1c1f',
+    name: 'Visualizer (grijs + geel)',
+    vars: { bg: '#18191c', panel: '#242529', 'panel-2': '#2c2e33', 'panel-3': '#373a40', line: '#3a3d43', 'line-2': '#4a4e56', text: '#eceef1', 'text-2': '#b6bbc4', 'text-3': '#858b95', accent: '#f5c518', 'accent-2': '#ffd95a', 'accent-ink': '#1a1500' },
+  },
+  studio: {
+    input: '#17181b',
+    name: 'Studio (grijs + blauw)',
+    vars: { bg: '#151619', panel: '#202226', 'panel-2': '#272a2f', 'panel-3': '#31353b', line: '#34383f', 'line-2': '#444952', text: '#e9ecf1', 'text-2': '#aab1bd', 'text-3': '#7b8390', accent: '#3d9bff', 'accent-2': '#7dbcff', 'accent-ink': '#ffffff' },
+  },
   graphite: {
     input: '#0d1015',
-    name: 'Grafiet (standaard)',
+    name: 'Grafiet (donkerblauw + oranje)',
     vars: { bg: '#0b0d11', panel: '#12151b', 'panel-2': '#171b22', 'panel-3': '#1e232c', line: '#262c37', 'line-2': '#323a48', text: '#e7eaf0', 'text-2': '#a3abb9', 'text-3': '#6b7484', accent: '#ffb020', 'accent-2': '#ffcb6b', 'accent-ink': '#1a1203' },
   },
   hog: {
@@ -37,7 +47,7 @@ export const THEMES = {
 
 export function applyTheme() {
   const p = getPrefs();
-  const t = THEMES[p.theme] || THEMES.graphite;
+  const t = THEMES[p.theme] || THEMES.magicvis;
   const root = document.documentElement;
   for (const [k, v] of Object.entries(t.vars)) root.style.setProperty(`--${k}`, v);
   root.style.setProperty('--input', t.input || '#0d1015');

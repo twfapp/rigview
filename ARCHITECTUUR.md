@@ -15,7 +15,7 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 | Onderdeel | Bestand |
 |---|---|
 | Ontwerp, selectie, ongedaan maken, patch-hulpfuncties | `store.js` |
-| Generieke fixtures, kanaalfuncties, objectenlijst | `library.js` |
+| Generieke fixtures (incl. zaal- en werklicht), kanaalfuncties, objectenlijst | `library.js` |
 | DMX → lichtstand (dimmer, kleur, pan/tilt, zoom, strobe) | `dmx.js` |
 | Testpatroon zonder console | `testpattern.js` |
 | Netwerkinstellingen naar de Mac-app sturen | `network.js` |
@@ -44,15 +44,18 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 ## Panelen (`src/ui`)
 | Onderdeel | Bestand |
 |---|---|
-| Bovenbalk | `topbar.js` |
-| Bibliotheek en scèneboom (links) | `left.js` |
-| Eigenschappen (rechts) | `right.js` |
-| Patch, Programmer, DMX-monitor, Netwerk (onder) | `bottom.js` |
+| Vensters (tabbladen links/rechts/onder, verplaatsen, verbergen) | `docks.js` |
+| Bovenbalk (gereedschap, Stage/Bouwen, Vensters-menu) | `topbar.js` |
+| Venster Bibliotheek: merk → model → mode, A–Z, zoeken, objecten | `libraryPanel.js` |
+| Venster Ontwerp: objectenboom | `scenePanel.js` |
+| Venster Eigenschappen | `right.js` |
+| Vensters Patch, Programmer, DMX-monitor, Netwerk | `bottom.js` |
+| Venster Universes (512-kanalenraster, slepen = herpatchen) | `universePanel.js` |
 | Fixture-editor | `fixtureEditor.js` |
 | Instellingen (pagina's) | `settings.js` |
 | Thema's | `themes.js` |
-| Vensterindeling, sleepranden, presets | `layout.js` |
-| Fixtures zoeken (OFL + GDTF Share) | `fixtureBrowser.js` |
+| Sleepranden en kant-en-klare indelingen | `layout.js` |
+| Fixtures zoeken (ingebouwd + GDTF Share) | `fixtureBrowser.js` |
 | Knoppen, invoervelden, pop-ups, iconen | `dom.js` |
 | Kleuren en opmaak | `../style.css` |
 
@@ -70,7 +73,8 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 | Fixture van GDTF Share downloaden | `actions/importGdtfShare.js` |
 | Nieuw, niet-opgeslagen wijzigingen, autosave | `document.js` |
 | Sneltoetsen | `keyboard.js` |
-| Rechtsklikmenu | `contextmenu.js` |
+| Rechtsklikmenu's (3D-object, lege plek; ook Ctrl+klik/2 vingers) | `contextmenu.js` |
+| Kopiëren / knippen / plakken | `clipboard.js` |
 | Slepen naar de 3D-weergave | `dragdrop.js` |
 | Knoppen in de 3D-weergave, screenshot | `viewbar.js` |
 | Koppeling met de Mac-app (DMX, menu, sluiten) | `electron.js` |
@@ -84,6 +88,7 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 | GDTF-bestanden lezen (fixture + modes + kanalen + kleurwiel) | `gdtf.js` |
 | Open Fixture Library-bestanden omzetten | `ofl.js` |
 | Ingebouwde fixturebibliotheek (± 2200 fixtures, QLC+ + OFL; opnieuw maken met `scripts/build-catalog.mjs`) | `../data/fixture-catalog.json` + `public/gobos/` |
+| Extra fixtures die niet in QLC+/OFL zitten (Ayra BSW, Elation Fuze, Prolights) | `../data/extraFixtures.js` |
 | Bibliotheek-items omzetten naar fixturetypes | `catalog.js` |
 | Toegang tot de online bronnen vanuit het venster | `sources.js` |
 

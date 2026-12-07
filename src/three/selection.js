@@ -9,6 +9,8 @@ import { builders, buildFixture } from './builders.js';
 import { createBeam, glowTexture } from './beam.js';
 import { DEG, QUALITY } from './constants.js';
 
+const IS_MAC = /mac/i.test(navigator.platform || navigator.userAgent);
+
 export const selectionMethods = {
   _initEvents() {
     const ro = new ResizeObserver(() => this.resize());
@@ -20,7 +22,7 @@ export const selectionMethods = {
     // Rechthoek-selectie: ⌘/Ctrl + slepen
     let box = null;
     el.addEventListener('pointerdown', (e) => {
-      if (e.button === 0 && (e.metaKey || e.ctrlKey) && !this.transform.axis) {
+      if (e.button === 0 && (IS_MAC ? e.metaKey : (e.metaKey || e.ctrlKey)) && !this.transform.axis) {
         this.orbit.enabled = false;
         const r = this.container.getBoundingClientRect();
         box = { x0: e.clientX, y0: e.clientY, el: document.createElement('div'), r, add: e.shiftKey };
@@ -62,7 +64,7 @@ export const selectionMethods = {
     el.addEventListener('pointerup', (e) => {
       if (!down) return;
       const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
-      if (moved < 5 && down.b === 0 && !this.transform.dragging) this._click(e);
+      if (moved < 5 && down.b === 0 && !(IS_MAC && e.ctrlKey) && !this.transform.dragging) this._click(e);
       down = null;
     });
     el.addEventListener('dblclick', (e) => {
@@ -88,13 +90,20 @@ export const selectionMethods = {
   _pick(e) {
     this.raycaster.setFromCamera(this._ndc(e), this.camera);
     const hits = this.raycaster.intersectObjects(this.pickables, false);
+    // Onzichtbare klikvakken (truss/trekstang) en grote vlakken (toneel, vloer, wand) mogen een
+    // fixture die ervoor/erop staat nooit 'opslokken': een fixture binnen 0,6 m achter zo'n treffer wint.
+    let fallback = null, fbDist = 0;
     for (const h of hits) {
       const id = h.object.userData.objId;
       const o = id && getObj(id);
-      if (!o || o.locked) continue;
-      return id;
+      if (!o || o.locked || o.hidden) continue;
+      if (o.type === 'fixture') {
+        if (!fallback || h.distance - fbDist < 0.6) return id;
+        break;
+      }
+      if (!fallback) { fallback = id; fbDist = h.distance; if (!h.object.userData.pickOnly && !['stage', 'floor', 'wall', 'box', 'screen'].includes(o.type)) break; }
     }
-    return null;
+    return fallback;
   }
   ,
 

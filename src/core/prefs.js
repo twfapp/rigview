@@ -4,14 +4,13 @@ import { emit } from './store.js';
 const KEY = 'rigview:prefs';
 
 export const DEFAULT_PREFS = {
-  theme: 'graphite',
+  theme: 'magicvis',
   accent: '',            // leeg = accent van het thema
   uiScale: 1,            // 0.9 – 1.2
   layout: {
-    lib: 'left',         // left | right | hidden   (Bibliotheek + Scène)
-    props: 'right',      // left | right | hidden   (Eigenschappen)
-    dock: 'bottom',      // bottom | hidden         (Patch, Programmer, DMX, Netwerk)
-    leftW: 260, rightW: 330, dockH: 260,
+    place: null,         // venster → left | right | bottom | hidden (zie src/ui/docks.js)
+    active: null,        // actief tabblad per kant
+    leftW: 280, rightW: 330, dockH: 250,
   },
   views: {
     layout: '1',         // 1 | 2h | 2v | 3 | 4
@@ -29,7 +28,11 @@ function merge(base, over) {
 }
 
 let prefs = (() => {
-  try { return merge(DEFAULT_PREFS, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return merge(DEFAULT_PREFS, {}); }
+  let p;
+  try { p = merge(DEFAULT_PREFS, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { p = merge(DEFAULT_PREFS, {}); }
+  // 0.7: nieuwe vensterindeling en visualizer-look één keer als standaard zetten
+  if ((p.rev || 0) < 7) { p.rev = 7; p.theme = 'magicvis'; p.layout.place = null; p.layout.active = null; p.layout.leftW = 280; p.layout.dockH = 250; }
+  return p;
 })();
 
 export function getPrefs() { return prefs; }
