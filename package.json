@@ -1,7 +1,7 @@
 {
   "name": "rigview",
   "productName": "RigView",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "RigView \u2013 3D lichtontwerp en live visualizer voor Hog 4 (Art-Net / sACN)",
   "main": "electron/main.cjs",
   "type": "module",
