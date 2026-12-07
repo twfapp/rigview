@@ -18,8 +18,9 @@ import { showHelp } from './help.js';
 import { openSettings } from '../ui/settings.js';
 
 export function initElectron() {
-if (isElectron) {
+  if (!isElectron) return;
   const api = window.rigview;
+{
   api.onFrames((frames) => ingestFrames(frames));
   api.onStatus((s) => setStatus(s));
   const s = state.doc.settings;
@@ -37,4 +38,16 @@ if (isElectron) {
   const title = () => api.setTitle(`${state.doc.name}${state.dirty ? ' •' : ''} — RigView`);
   on('dirty', title); on('file', (p) => { title(); if (p) localStorage.setItem('rigview:autosave-path', p); }); title();
 }
+
+  // Update-melding: Claude heeft een nieuwe versie klaargezet
+  let shown = false;
+  api.onUpdate((info) => {
+    if (shown) return;
+    shown = true;
+    const bar = h('div', { class: 'update-bar' },
+      h('span', {}, `RigView ${info.version} staat klaar.`),
+      h('button', { class: 'btn sm primary', onclick: async () => { if (state.dirty) await saveDoc(); const ok = await api.installUpdate(); if (!ok) shown = false; } }, 'Nu bijwerken'),
+      h('button', { class: 'btn sm', onclick: () => bar.remove() }, 'Later'));
+    document.body.append(bar);
+  });
 }

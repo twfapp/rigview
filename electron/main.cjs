@@ -3,6 +3,7 @@ const { app, BrowserWindow, ipcMain, dialog, Menu, shell } = require('electron')
 const path = require('path');
 const fs = require('fs');
 const { DmxReceiver } = require('./dmx.cjs');
+const updater = require('./updater.cjs');
 
 let win = null;
 let receiver = null;
@@ -91,8 +92,18 @@ function buildMenu() {
 }
 
 app.whenReady().then(() => {
+  // Ligt er al een nieuwere versie klaar? Dan eerst die installeren (duurt een paar seconden).
+  if (app.isPackaged) {
+    try { const u = updater.findUpdate(); if (u) { updater.install(u); return; } } catch (e) { console.error('update mislukt', e); }
+  }
   buildMenu();
   createWindow();
+
+  // Tijdens gebruik elke 30 s kijken of Claude een update heeft neergezet
+  setInterval(() => {
+    if (!app.isPackaged) return;
+    try { const u = updater.findUpdate(); if (u) send('update:available', { version: u.version }); } catch (e) {}
+  }, 30000);
 
   receiver = new DmxReceiver(
     (frame) => pending.set(`${frame.proto}:${frame.universe}`, frame),
@@ -166,6 +177,15 @@ ipcMain.handle('file:export', async (_e, { defaultName, data, filters, encoding 
   return { path: r.filePath };
 });
 
+ipcMain.handle('app:version', () => app.getVersion());
+ipcMain.handle('update:install', async () => {
+  const u = updater.findUpdate();
+  if (!u) return false;
+  const r = await dialog.showMessageBox(win, { type: 'info', buttons: ['Nu bijwerken', 'Later'], defaultId: 0, message: `RigView ${u.version} is klaar`, detail: 'RigView sluit even af en opent daarna de nieuwe versie. Sla eerst je ontwerp op als je dat nog niet gedaan hebt.' });
+  if (r.response !== 0) return false;
+  updater.install(u);
+  return true;
+});
 ipcMain.handle('app:confirmClose', () => { if (win) { win.__forceClose = true; win.close(); } });
 ipcMain.handle('app:setTitle', (_e, t) => { if (win) win.setTitle(t); });
 ipcMain.handle('app:openExternal', (_e, url) => shell.openExternal(url));

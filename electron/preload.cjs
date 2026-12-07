@@ -17,4 +17,7 @@ contextBridge.exposeInMainWorld('rigview', {
   confirmClose: () => ipcRenderer.invoke('app:confirmClose'),
   setTitle: (t) => ipcRenderer.invoke('app:setTitle', t),
   openExternal: (u) => ipcRenderer.invoke('app:openExternal', u),
+  version: () => ipcRenderer.invoke('app:version'),
+  onUpdate: (cb) => ipcRenderer.on('update:available', (_e, info) => cb(info)),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
 });

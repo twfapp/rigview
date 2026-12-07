@@ -230,3 +230,4 @@ input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px;
 .set-row > label { color: var(--text-2); }
 .set-row output { font: 11px var(--mono); color: var(--text-2); text-align: right; }
 .set-row .wide { grid-column: 2 / 4; }
+.update-bar { position: fixed; top: 52px; left: 50%; transform: translateX(-50%); z-index: 40; display: flex; gap: 10px; align-items: center; padding: 8px 10px 8px 14px; background: #20252f; border: 1px solid var(--accent); border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
