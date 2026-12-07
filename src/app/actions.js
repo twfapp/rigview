@@ -12,8 +12,10 @@ import { distribute, alignAxis } from './actions/align.js';
 import { newDoc, confirmDiscard } from './document.js';
 import { showContext } from './contextmenu.js';
 import { pickGdtf } from './actions/importGdtf.js';
+import { openFixtureBrowser } from '../ui/fixtureBrowser.js';
 
 export const actions = {
+  settings: (page) => import('../ui/settings.js').then((m) => m.openSettings(page)),
   setTool(t) { ctx.viewport.setTool(t); emit('tool', t); },
   touch() { commit('Ontwerp'); },
   newDoc,
@@ -24,9 +26,11 @@ export const actions = {
   worldPosition: (id) => ctx.viewport.worldPosition(id),
   fixtureEditor: (id) => openFixtureEditor(id),
   importGdtf: () => pickGdtf(),
+  fixtureBrowser: (tab) => openFixtureBrowser(tab),
   addItem, reparent, fillTruss, renumber, aimSelected, distribute, alignAxis,
   duplicate: () => { if (state.selection.length) duplicateObjects(state.selection, state.selection.some((id) => getObj(id)?.parent) ? [0.5, 0, 0] : [0.5, 0, 0.5]); },
   remove: () => { if (state.selection.length) removeObjects(state.selection); },
   autoPatchDialog, exportPatch,
   contextMenu: (x, y) => showContext(x, y),
 };
+window.__rvActions = actions; // voor knoppen in het instellingenmenu

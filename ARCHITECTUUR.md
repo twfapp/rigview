@@ -9,6 +9,7 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 | Art-Net- en sACN-ontvanger (netwerk) | `electron/dmx.cjs` |
 | Brug tussen app en venster | `electron/preload.cjs` |
 | Zelf-updater (~/RigView-updates) | `electron/updater.cjs` |
+| Online fixturebronnen (Open Fixture Library, GDTF Share-login) | `electron/fixtureSources.cjs` |
 
 ## Ontwerpdata en logica (`src/core`)
 | Onderdeel | Bestand |
@@ -19,6 +20,7 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 | Testpatroon zonder console | `testpattern.js` |
 | Netwerkinstellingen naar de Mac-app sturen | `network.js` |
 | Mijn bibliotheek (fixtures voor alle ontwerpen op deze Mac) | `userLibrary.js` |
+| App-voorkeuren per Mac (thema, vensters, aanzichten, bronnen) | `prefs.js` |
 | Startontwerpen (leeg, theaterdemo) | `templates.js` |
 
 ## 3D-weergave (`src/three`)
@@ -32,6 +34,8 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 | Bundel-shader en lensgloed | `beam.js` |
 | 3D-modellen van truss, toneel, fixtures, enz. | `builders.js` |
 | Stage/Bouwen-weergave, maatlabels, richtlijnen, meetlat | `buildMode.js` |
+| Extra aanzicht-vak (zuinig, eigen camera) | `viewCell.js` |
+| Indeling van de vakken (1/2/3/4) | `multiView.js` |
 | Gedeelde constanten (kwaliteitsstanden) | `constants.js` |
 
 ## Panelen (`src/ui`)
@@ -42,7 +46,10 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 | Eigenschappen (rechts) | `right.js` |
 | Patch, Programmer, DMX-monitor, Netwerk (onder) | `bottom.js` |
 | Fixture-editor | `fixtureEditor.js` |
-| Instellingenvenster | `settings.js` |
+| Instellingen (pagina's) | `settings.js` |
+| Thema's | `themes.js` |
+| Vensterindeling, sleepranden, presets | `layout.js` |
+| Fixtures zoeken (OFL + GDTF Share) | `fixtureBrowser.js` |
 | Knoppen, invoervelden, pop-ups, iconen | `dom.js` |
 | Kleuren en opmaak | `../style.css` |
 
@@ -70,6 +77,8 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 |---|---|
 | Openen, opslaan, exporteren (CSV/PNG) | `files.js` |
 | GDTF-bestanden lezen (fixture + modes + kanalen + kleurwiel) | `gdtf.js` |
+| Open Fixture Library-bestanden omzetten | `ofl.js` |
+| Toegang tot de online bronnen vanuit het venster | `sources.js` |
 
 ## Testen
 - `npm run web` – draait de app in de browser (zonder netwerk-DMX)

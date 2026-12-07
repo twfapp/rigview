@@ -4,6 +4,7 @@ const path = require('path');
 const fs = require('fs');
 const { DmxReceiver } = require('./dmx.cjs');
 const updater = require('./updater.cjs');
+const sources = require('./fixtureSources.cjs');
 
 let win = null;
 let receiver = null;
@@ -178,6 +179,15 @@ ipcMain.handle('file:export', async (_e, { defaultName, data, filters, encoding 
 });
 
 ipcMain.handle('app:version', () => app.getVersion());
+// online fixturebronnen; fouten als tekst teruggeven zodat het venster ze kan tonen
+const wrap = (fn) => async (_e, ...a) => { try { return { ok: true, data: await fn(...a) }; } catch (e) { return { ok: false, error: e.message }; } };
+ipcMain.handle('src:oflIndex', wrap((force) => sources.oflIndex(force)));
+ipcMain.handle('src:oflFixture', wrap((p) => sources.oflFixture(p)));
+ipcMain.handle('src:gsLogin', wrap((u, pw, rem) => sources.gsLogin(u, pw, rem)));
+ipcMain.handle('src:gsList', wrap((force) => sources.gsList(force)));
+ipcMain.handle('src:gsDownload', wrap((rid) => sources.gsDownload(rid)));
+ipcMain.handle('src:gsStatus', wrap(() => sources.gsStatus()));
+ipcMain.handle('src:gsLogout', wrap(() => sources.gsLogout()));
 ipcMain.handle('update:install', async () => {
   const u = updater.findUpdate();
   if (!u) return false;

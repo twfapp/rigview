@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webFrame } = require('electron');
 
 contextBridge.exposeInMainWorld('rigview', {
   isElectron: true,
@@ -18,6 +18,16 @@ contextBridge.exposeInMainWorld('rigview', {
   setTitle: (t) => ipcRenderer.invoke('app:setTitle', t),
   openExternal: (u) => ipcRenderer.invoke('app:openExternal', u),
   version: () => ipcRenderer.invoke('app:version'),
+  setZoom: (f) => webFrame.setZoomFactor(Math.max(0.7, Math.min(1.5, f))),
   onUpdate: (cb) => ipcRenderer.on('update:available', (_e, info) => cb(info)),
   installUpdate: () => ipcRenderer.invoke('update:install'),
+  sources: {
+    oflIndex: (force) => ipcRenderer.invoke('src:oflIndex', force),
+    oflFixture: (p) => ipcRenderer.invoke('src:oflFixture', p),
+    gsLogin: (u, pw, rem) => ipcRenderer.invoke('src:gsLogin', u, pw, rem),
+    gsList: (force) => ipcRenderer.invoke('src:gsList', force),
+    gsDownload: (rid) => ipcRenderer.invoke('src:gsDownload', rid),
+    gsStatus: () => ipcRenderer.invoke('src:gsStatus'),
+    gsLogout: () => ipcRenderer.invoke('src:gsLogout'),
+  },
 });

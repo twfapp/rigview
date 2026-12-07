@@ -46,10 +46,11 @@ export function initLeft(el, actions) {
     const lib = types.filter((t) => t.library);
     const own = types.filter((t) => !t.builtin && !t.library);
     const builtin = types.filter((t) => t.builtin);
-    body.append(h('div', { class: 'group-h' }, 'Fixtures',
-      h('div', { class: 'btns' },
-        h('button', { class: 'btn sm', title: 'Officiële .gdtf-bestanden van fabrikanten importeren (gdtf-share.com)', onclick: () => actions.importGdtf() }, icon('plus'), 'GDTF'),
-        h('button', { class: 'btn sm', onclick: () => actions.fixtureEditor() }, icon('edit'), 'Editor'))));
+    body.append(h('div', { class: 'group-h' }, 'Fixtures'),
+      h('div', { class: 'btns', style: { padding: '0 10px 6px' } },
+        h('button', { class: 'btn sm primary', title: 'Fixtures zoeken in Open Fixture Library en GDTF Share', onclick: () => actions.fixtureBrowser() }, icon('search'), 'Zoeken'),
+        h('button', { class: 'btn sm', title: 'Een .gdtf-bestand van je Mac importeren', onclick: () => actions.importGdtf() }, 'Bestand'),
+        h('button', { class: 'btn sm', onclick: () => actions.fixtureEditor() }, icon('edit'), 'Editor')));
     const item = (t, sub) => libItem({ kind: 'fixture', typeId: t.id }, t.name, sub, t.kind, t.thumb);
     if (lib.length) {
       body.append(h('div', { class: 'group-h', style: { paddingTop: '4px' } }, `Mijn bibliotheek (${lib.length})`));
@@ -65,7 +66,7 @@ export function initLeft(el, actions) {
     if (objs.length) body.append(h('div', { class: 'group-h' }, 'Constructie & decor'));
     objs.forEach((o) => body.append(libItem({ kind: 'object', type: o.type, style: o.defaults.style }, o.name, objHint(o), o.icon)));
     body.append(h('div', { class: 'hint', style: { padding: '12px 14px 16px' } },
-      'Tip: sleep een fixture op een truss of trekstang en hij hangt er direct aan. Officiële fixtures haal je als .gdtf op gdtf-share.com en sleep je zo op dit venster.'));
+      'Tip: sleep een fixture op een truss of trekstang en hij hangt er direct aan. Met “Zoeken” haal je fixtures uit Open Fixture Library of GDTF Share, direct in de app.'));
   }
 
   function objHint(o) {

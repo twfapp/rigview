@@ -23,6 +23,9 @@ import { initKeyboard } from './app/keyboard.js';
 import { initElectron } from './app/electron.js';
 import { initAutosave } from './app/document.js';
 import { initPerformance } from './app/performance.js';
+import { initThemes } from './ui/themes.js';
+import { initLayout } from './ui/layout.js';
+import { initMultiView } from './three/multiView.js';
 
 if (isElectron && navigator.platform.toLowerCase().includes('mac')) document.body.classList.add('mac');
 
@@ -51,11 +54,14 @@ window.__rv = { viewport: ctx.viewport, state };
 ctx.viewport.syncAll();
 ctx.viewport.onSettings(state.doc.settings);
 
-// Panelen
+// Thema, panelen en indeling
+initThemes();
 initTopbar(document.getElementById('topbar'), actions);
 initLeft(document.getElementById('left'), actions);
 initRight(document.getElementById('right'), actions);
 initBottom(document.getElementById('bottom'), actions);
+initLayout();
+initMultiView(ctx.viewport);
 
 // Bediening
 initViewbar();

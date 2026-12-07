@@ -26,6 +26,7 @@ export const fixtureRenderMethods = {
         l.shadow.camera.far = 60;
       }
       l.visible = true;
+      l.layers.set(1); // alleen de hoofdweergave rekent de lichtval (extra vakken blijven licht)
       this.lightRoot.add(l);
       this.lightRoot.add(l.target);
       this.lightPool.push(l);

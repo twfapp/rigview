@@ -55,16 +55,18 @@ export class Viewport {
 
     // Renderlus met fps-limiet; op de achtergrond (venster niet actief/verborgen) bijna stil
     this._last = 0;
+    this.extraCells = [];
     const loop = (now) => {
       this._raf = requestAnimationFrame(loop);
       const q = QUALITY[state.doc?.settings?.quality] || QUALITY.medium;
       const idle = document.hidden || !document.hasFocus();
+      for (const c of this.extraCells) c.render(now, idle);
       const fps = idle ? 4 : q.fps;
       if (now - this._last < 1000 / fps - 2) return;
       this._last = now;
       this.render();
     };
-    loop();
+    loop(performance.now());
   }
 
 
@@ -119,6 +121,7 @@ export class Viewport {
     this.persp = new THREE.PerspectiveCamera(45, aspect, 0.05, 500);
     this.persp.position.set(10, 7.5, 16);
     this.ortho = new THREE.OrthographicCamera(-10, 10, 10, -10, -200, 500);
+    this.persp.layers.enable(1); this.ortho.layers.enable(1);
     this.camera = this.persp;
 
     // multiselect pivot

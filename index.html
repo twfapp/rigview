@@ -3,20 +3,22 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws://localhost:* http://localhost:*" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws://localhost:* http://localhost:* https://api.github.com https://raw.githubusercontent.com" />
   <title>RigView</title>
   <link rel="stylesheet" href="./src/style.css" />
 </head>
 <body>
   <div id="app">
     <header id="topbar"></header>
-    <aside id="left"></aside>
+    <aside id="sideL"><div id="left"></div></aside>
     <main id="center">
-      <div id="viewport"></div>
+      <div id="views">
+        <div id="viewport" class="cell main"></div>
+      </div>
       <div id="viewbar"></div>
       <div id="hud"></div>
     </main>
-    <aside id="right"></aside>
+    <aside id="sideR"><div id="right"></div></aside>
     <section id="bottom"></section>
   </div>
   <div id="modal-root"></div>
