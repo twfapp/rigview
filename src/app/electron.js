@@ -1,0 +1,39 @@
+// RigView – Koppeling met de Mac-app (DMX-ontvangst, menu, venster sluiten).
+import { ctx } from './context.js';
+import * as THREE from 'three';
+import {
+  state, on, emit, loadDoc, getObj, getType, select, selectedObjs, addObject, addObjects, updateObject, updateMany,
+  removeObjects, duplicateObjects, commit, undo, redo, nextFid, catalogDefaults, findFreeAddress, footprint, fixtures,
+  setSetting, autoPatch, children,
+} from '../core/store.js';
+import { isMoving } from '../core/library.js';
+import { h, icon, modal, numInput, toast, contextMenu } from '../ui/dom.js';
+import { ingestFrames, setStatus } from '../core/dmx.js';
+import { saveDoc, isElectron } from '../io/files.js';
+import { actions } from './actions.js';
+import { newDoc, confirmDiscard } from './document.js';
+import { exportPatch } from './actions/patch.js';
+import { screenshot } from './viewbar.js';
+import { showHelp } from './help.js';
+
+export function initElectron() {
+if (isElectron) {
+  const api = window.rigview;
+  api.onFrames((frames) => ingestFrames(frames));
+  api.onStatus((s) => setStatus(s));
+  const s = state.doc.settings;
+  api.configureDmx({ artnet: s.artnetEnabled, sacn: s.sacnEnabled, iface: s.iface, sacnUniverses: [...new Set(fixtures().map((f) => f.universe).filter(Boolean))] });
+  api.onMenu((c) => {
+    const m = {
+      new: newDoc, open: actions.open, save: () => saveDoc(), saveAs: () => saveDoc({ saveAs: true }), exportPatch, screenshot,
+      undo, redo, duplicate: actions.duplicate, selectAll: () => select(fixtures().map((f) => f.id)),
+      'view:persp': () => ctx.viewport.setView('persp'), 'view:top': () => ctx.viewport.setView('top'), 'view:front': () => ctx.viewport.setView('front'), 'view:side': () => ctx.viewport.setView('side'),
+      help: showHelp,
+    }[c];
+    m && m();
+  });
+  api.onRequestClose(async () => { if (await confirmDiscard()) api.confirmClose(); });
+  const title = () => api.setTitle(`${state.doc.name}${state.dirty ? ' •' : ''} — RigView`);
+  on('dirty', title); on('file', (p) => { title(); if (p) localStorage.setItem('rigview:autosave-path', p); }); title();
+}
+}

@@ -1,0 +1,69 @@
+# RigView – welk onderdeel staat waar
+
+Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je alleen dat bestand te openen; de rest blijft ongemoeid.
+
+## Mac-app (Electron)
+| Onderdeel | Bestand |
+|---|---|
+| Venster, menubalk, opslaan/openen-dialogen | `electron/main.cjs` |
+| Art-Net- en sACN-ontvanger (netwerk) | `electron/dmx.cjs` |
+| Brug tussen app en venster | `electron/preload.cjs` |
+
+## Ontwerpdata en logica (`src/core`)
+| Onderdeel | Bestand |
+|---|---|
+| Ontwerp, selectie, ongedaan maken, patch-hulpfuncties | `store.js` |
+| Generieke fixtures, kanaalfuncties, objectenlijst | `library.js` |
+| DMX → lichtstand (dimmer, kleur, pan/tilt, zoom, strobe) | `dmx.js` |
+| Testpatroon zonder console | `testpattern.js` |
+| Startontwerpen (leeg, theaterdemo) | `templates.js` |
+
+## 3D-weergave (`src/three`)
+| Onderdeel | Bestand |
+|---|---|
+| Renderer, scène, renderlus, kwaliteit | `viewport.js` |
+| Aanzichten (3D/boven/voor/zij), inzoomen | `camera.js` |
+| Ontwerp → 3D-objecten, fixture-labels | `views.js` |
+| Klikken, selecteren, rechthoek, richten, verplaatsen | `selection.js` |
+| Licht per frame: bundels, lens, lichtpool, schaduwen | `fixtureRender.js` |
+| Bundel-shader en lensgloed | `beam.js` |
+| 3D-modellen van truss, toneel, fixtures, enz. | `builders.js` |
+| Gedeelde constanten (kwaliteitsstanden) | `constants.js` |
+
+## Panelen (`src/ui`)
+| Onderdeel | Bestand |
+|---|---|
+| Bovenbalk | `topbar.js` |
+| Bibliotheek en scèneboom (links) | `left.js` |
+| Eigenschappen (rechts) | `right.js` |
+| Patch, Programmer, DMX-monitor, Netwerk (onder) | `bottom.js` |
+| Fixture-editor | `fixtureEditor.js` |
+| Knoppen, invoervelden, pop-ups, iconen | `dom.js` |
+| Kleuren en opmaak | `../style.css` |
+
+## Bediening (`src/app`)
+| Onderdeel | Bestand |
+|---|---|
+| Lijst van alle acties (startpunt om te zoeken) | `actions.js` |
+| Toevoegen uit bibliotheek, automatisch patchen/richten | `actions/place.js` |
+| Ophangen, loskoppelen, truss vullen | `actions/rig.js` |
+| Nummeren, patchen, CSV-export | `actions/patch.js` |
+| Richten op klik | `actions/aim.js` |
+| Verdelen en uitlijnen | `actions/align.js` |
+| Nieuw, niet-opgeslagen wijzigingen, autosave | `document.js` |
+| Sneltoetsen | `keyboard.js` |
+| Rechtsklikmenu | `contextmenu.js` |
+| Slepen naar de 3D-weergave | `dragdrop.js` |
+| Knoppen in de 3D-weergave, screenshot | `viewbar.js` |
+| Koppeling met de Mac-app (DMX, menu, sluiten) | `electron.js` |
+| Hulpvenster | `help.js` |
+
+## Bestanden (`src/io`)
+| Onderdeel | Bestand |
+|---|---|
+| Openen, opslaan, exporteren (CSV/PNG) | `files.js` |
+
+## Testen
+- `npm run web` – draait de app in de browser (zonder netwerk-DMX)
+- `npm start` – draait de Mac-app
+- `npm run test:artnet` – stuurt een test-Art-Net-signaal

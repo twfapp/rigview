@@ -1,0 +1,164 @@
+// RigView – Scène-synchronisatie: ontwerpobjecten ↔ 3D-objecten, labels.
+// Deze methodes worden aan de Viewport-klasse toegevoegd (zie viewport.js).
+import * as THREE from 'three';
+import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
+import { state, on, emit, getObj, getType, select, commit, patchConflicts } from '../core/store.js';
+import { fixtureOutput } from '../core/dmx.js';
+import { isMoving } from '../core/library.js';
+import { builders, buildFixture } from './builders.js';
+import { createBeam, glowTexture } from './beam.js';
+import { DEG, QUALITY } from './constants.js';
+
+export const viewsMethods = {
+  // ---------- synchronisatie ----------
+  syncAll(payload) {
+    const full = !payload || ['load', 'undo', 'types'].includes(payload.reason);
+    const objs = state.doc.objects;
+    const alive = new Set(objs.map((o) => o.id));
+    for (const [id, v] of this.views) if (!alive.has(id)) this._disposeView(id, v);
+    // ouders eerst
+    const ordered = [];
+    const seen = new Set();
+    const visit = (o) => {
+      if (seen.has(o.id)) return;
+      if (o.parent) { const p = getObj(o.parent); if (p) visit(p); }
+      seen.add(o.id); ordered.push(o);
+    };
+    objs.forEach(visit);
+    for (const o of ordered) {
+      const v = this.views.get(o.id);
+      if (full || !v || v.obj !== o || v.parentId !== (o.parent || null)) this._rebuildView(o);
+    }
+    this._refreshLists();
+    this.onSelection();
+    this._updateLabels();
+  },
+
+  onObjectPatch(id, patch) {
+    const o = getObj(id);
+    if (!o) return;
+    const GEO = ['typeId', 'hang', 'length', 'size', 'style', 'color', 'width', 'depth', 'height', 'thickness', 'diameter', 'brightness'];
+    const needsRebuild = Object.keys(patch).some((k) => GEO.includes(k));
+    const v = this.views.get(id);
+    if (!needsRebuild && v) {
+      v.obj = o;
+      this._applyTransform(v.root, o); v.dirtyBeam = true; this._markChildren(id);
+      if ('locked' in patch) this.onSelection();
+    }
+    else {
+      this._rebuildView(o);
+      // kinderen opnieuw ophangen
+      for (const c of state.doc.objects.filter((x) => x.parent === id)) this._rebuildView(c);
+      this._refreshLists();
+      this.onSelection();
+    }
+    this._updateLabels();
+  },
+
+  _markChildren(id) {
+    for (const c of state.doc.objects) if (c.parent === id) { const v = this.views.get(c.id); if (v) v.dirtyBeam = true; this._markChildren(c.id); }
+  },
+
+  _applyTransform(obj3d, o) {
+    obj3d.position.set(...o.position);
+    obj3d.rotation.set(o.rotation[0] * DEG, o.rotation[1] * DEG, o.rotation[2] * DEG, 'YXZ');
+    obj3d.visible = o.hidden !== true;
+  },
+
+  _disposeView(id, v) {
+    if (v.label) { v.label.element.remove(); }
+    // kinderen niet weggooien, enkel ontkoppelen (worden apart opnieuw gehangen)
+    for (const ch of [...v.root.children]) if (ch.userData.objId && ch.userData.objId !== id) this.world.attach(ch);
+    v.root.parent && v.root.parent.remove(v.root);
+    v.root.traverse((m) => { if (m.isMesh && m.geometry && !m.userData.isBeam && m.geometry !== v.sharedGeo) m.geometry.dispose?.(); });
+    if (v.beam) v.beam.material.dispose();
+    if (v.glow) v.glow.material.dispose();
+    if (v.lensMat) v.lensMat.dispose();
+    this.views.delete(id);
+  },
+
+  _rebuildView(o) {
+    const old = this.views.get(o.id);
+    const kids = old ? old.root.children.filter((c) => c.userData.objId && c.userData.objId !== o.id) : [];
+    if (old) this._disposeView(o.id, old);
+
+    let view;
+    if (o.type === 'fixture') view = this._buildFixtureView(o);
+    else {
+      const b = builders[o.type];
+      if (!b) return;
+      const root = b(o);
+      view = { root, obj: o };
+    }
+    view.root.userData.objId = o.id;
+    view.root.traverse((m) => { if (!m.userData.objId) m.userData.objId = o.id; });
+    view.root.userData.objId = o.id;
+    this._applyTransform(view.root, o);
+
+    const parent = o.parent && this.views.get(o.parent);
+    (parent ? parent.root : this.world).add(view.root);
+    kids.forEach((k) => { view.root.add(k); const ko = getObj(k.userData.objId); if (ko) this._applyTransform(k, ko); });
+    view.dirtyBeam = true;
+    view.parentId = o.parent || null;
+    this.views.set(o.id, view);
+  },
+
+  _buildFixtureView(o) {
+    const type = getType(o.typeId);
+    const f = buildFixture(o, type);
+    const beam = createBeam();
+    beam.userData.objId = o.id;
+    f.emitter.add(beam);
+    beam.raycast = () => {};
+
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }));
+    glow.scale.setScalar(f.lensR * 6);
+    glow.raycast = () => {};
+    glow.renderOrder = 11;
+    f.emitter.add(glow);
+
+    // label
+    const div = document.createElement('div');
+    div.className = 'fx-label';
+    const label = new CSS2DObject(div);
+    label.position.set(0, 0, 0);
+    f.root.add(label);
+
+    return {
+      ...f, obj: o, type, beam, glow, label, labelEl: div,
+      moving: isMoving(type), dirtyBeam: true,
+      lastDir: new THREE.Vector3(), beamLen: 10, out: { intensity: 0, color: new THREE.Color(), beam: 20 },
+    };
+  },
+
+  _refreshLists() {
+    this.solids = [];
+    this.pickables = [];
+    for (const v of this.views.values()) {
+      v.root.traverse((m) => {
+        if (!m.isMesh) return;
+        if (m.userData.solid && m.visible !== false) this.solids.push(m);
+        if (!m.userData.isBeam) this.pickables.push(m);
+      });
+    }
+  },
+
+  _updateLabels() {
+    const show = state.doc.settings.labels;
+    const conflicts = patchConflicts();
+    for (const v of this.views.values()) {
+      if (!v.label) continue;
+      const o = v.obj;
+      v.label.visible = show && o.hidden !== true;
+      const addr = o.universe && o.address ? `${o.universe}.${String(o.address).padStart(3, '0')}` : 'niet gepatcht';
+      const isSel = state.selection.includes(o.id);
+      const showAddr = isSel || conflicts.has(o.id) || !(o.universe && o.address);
+      v.labelEl.innerHTML = `<b>${o.fid ?? ''}</b>${showAddr ? `<span>${addr}</span>` : ''}`;
+      v.labelEl.classList.toggle('conflict', conflicts.has(o.id));
+      v.labelEl.classList.toggle('unpatched', !(o.universe && o.address));
+      v.labelEl.classList.toggle('sel', state.selection.includes(o.id));
+      // label onder de fixture (hangend) of erboven (staand)
+      v.label.position.set(0, o.hang !== false ? -0.75 : 0.85, 0);
+    }
+  },
+};
