@@ -19,6 +19,8 @@ contextBridge.exposeInMainWorld('rigview', {
   openExternal: (u) => ipcRenderer.invoke('app:openExternal', u),
   version: () => ipcRenderer.invoke('app:version'),
   libLoad: () => ipcRenderer.sendSync('lib:load'),
+  modelLoad: (key) => ipcRenderer.sendSync('model:load', key),
+  modelSave: (key, b64) => ipcRenderer.send('model:save', key, b64),
   autoLoad: () => ipcRenderer.sendSync('auto:load'),
   autoSave: (text) => ipcRenderer.send('auto:save', text),
   libSave: (text) => ipcRenderer.send('lib:save', text),

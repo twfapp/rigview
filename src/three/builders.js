@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { isMoving } from '../core/library.js';
+import { modelsReady, buildGdtfTree } from './gdtfModels.js';
 
 const matCache = new Map();
 export function stdMat(color, { rough = 0.7, metal = 0.0, emissive = null } = {}) {
@@ -215,7 +216,47 @@ function mergeByMaterial(node, keepMat) {
   }
 }
 
+// Fixture met het echte 3D-model van de fabrikant (GDTF). Geeft null als dat (nog) niet kan.
+function buildFixtureGdtf(o, type) {
+  const tree = type.gdtfTree;
+  if (!tree || !modelsReady(tree)) return null;
+  const t = buildGdtfTree(tree);
+  if (!t.beam) return null;
+  const root = new THREE.Group();
+  const mount = new THREE.Group();
+  root.add(mount);
+  if (o.hang !== false) mount.rotation.z = Math.PI;
+  // GDTF (Z-boven, hangend, bundel naar -Z) → RigView (Y-boven, bundel naar +Y)
+  const wrap = new THREE.Group();
+  wrap.rotation.x = Math.PI / 2;
+  wrap.add(t.root);
+  const lensMat = new THREE.MeshBasicMaterial({ color: 0x111111, toneMapped: false });
+  // lensvlak bij de bundel, zodat de lens oplicht
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.07, 32), lensMat);
+  lens.rotation.x = Math.PI; // vlak kijkt naar -Z (de bundelrichting)
+  lens.position.z = -0.002;
+  t.beam.add(lens);
+  const emitter = new THREE.Object3D();
+  emitter.rotation.x = -Math.PI / 2; // +Y van de emitter = -Z van GDTF
+  t.beam.add(emitter);
+  const moving = isMoving(type) && t.pan && t.tilt;
+  if (moving) {
+    mount.add(wrap);
+    return { root, mount, yoke: t.pan, head: t.tilt, emitter, lensMat, lensR: 0.07, meshes: [], modelScale: 1, gdtfAxes: true };
+  }
+  // vaste lamp: het hele model in onze kop, zodat richten op een richtpunt blijft werken
+  const yoke = new THREE.Group();
+  const head = new THREE.Group();
+  yoke.position.y = 0.12;
+  mount.add(yoke);
+  yoke.add(head);
+  head.add(wrap);
+  return { root, mount, yoke, head, emitter, lensMat, lensR: 0.07, meshes: [], modelScale: 1 };
+}
+
 export function buildFixture(o, type) {
+  const g = buildFixtureGdtf(o, type);
+  if (g) return g;
   const root = new THREE.Group();
   const mount = new THREE.Group();
   root.add(mount);

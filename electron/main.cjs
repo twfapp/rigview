@@ -184,6 +184,11 @@ const libFile = () => path.join(app.getPath('userData'), 'mijn-bibliotheek.json'
 const autoFile = () => path.join(app.getPath('userData'), 'laatste-sessie.rigview');
 ipcMain.on('auto:load', (e) => { try { e.returnValue = fs.readFileSync(autoFile(), 'utf8'); } catch (err) { e.returnValue = null; } });
 ipcMain.on('auto:save', (_e, text) => { try { fs.writeFileSync(autoFile() + '.tmp', text); fs.renameSync(autoFile() + '.tmp', autoFile()); } catch (err) { console.error(err); } });
+// 3D-modellen van fabrikanten (uit GDTF) apart bewaren
+const modelDir = () => { const d = path.join(app.getPath('userData'), 'modellen'); fs.mkdirSync(d, { recursive: true }); return d; };
+const modelPath = (key) => path.join(modelDir(), String(key).replace(/[^\w.-]+/g, '_'));
+ipcMain.on('model:load', (e, key) => { try { e.returnValue = fs.readFileSync(modelPath(key)).toString('base64'); } catch (err) { e.returnValue = null; } });
+ipcMain.on('model:save', (_e, key, b64) => { try { fs.writeFileSync(modelPath(key), Buffer.from(b64, 'base64')); } catch (err) { console.error(err); } });
 ipcMain.on('lib:load', (e) => { try { e.returnValue = fs.readFileSync(libFile(), 'utf8'); } catch (err) { e.returnValue = null; } });
 ipcMain.on('lib:save', (_e, text) => { try { fs.writeFileSync(libFile() + '.tmp', text); fs.renameSync(libFile() + '.tmp', libFile()); } catch (err) { console.error(err); } });
 // online fixturebronnen; fouten als tekst teruggeven zodat het venster ze kan tonen

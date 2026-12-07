@@ -1,6 +1,7 @@
 // RigView – GDTF-bestanden importeren in "Mijn bibliotheek".
 import { rebuildTypes, emit } from '../../core/store.js';
 import { addToLibrary } from '../../core/userLibrary.js';
+import { storeModels } from '../../three/gdtfModels.js';
 import { parseGdtf } from '../../io/gdtf.js';
 import { toast } from '../../ui/dom.js';
 
@@ -12,6 +13,7 @@ export async function importGdtfFiles(files) {
   for (const f of files) {
     try {
       const types = parseGdtf(f.data, f.name);
+      storeModels(types.modelFiles);
       addToLibrary(types);
       count += types.length;
       done.push(types[0].gdtf.longName);

@@ -31,10 +31,11 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 | Aanzichten (3D/boven/voor/zij), inzoomen | `camera.js` |
 | Ontwerp → 3D-objecten, fixture-labels | `views.js` |
 | Klikken, selecteren, rechthoek, richten, verplaatsen | `selection.js` |
-| Licht per frame: bundels, lens, lichtpool, schaduwen | `fixtureRender.js` |
+| Licht per frame: bundels, lens, lichtpool, schaduwen, prisma (3 bundels) | `fixtureRender.js` |
 | Bundel-shader (3 lagen + gobo), lichtvlek met geprojecteerde gobo, lensgloed | `beam.js` |
 | Gobo-afbeeldingen laden als textuur | `gobos.js` |
 | 3D-modellen van truss, toneel, fixtures, enz. | `builders.js` |
+| Echte fabrikant-modellen uit GDTF (3ds/glb opslaan, laden, pan/tilt-boom) | `gdtfModels.js` |
 | Stage/Bouwen-weergave, maatlabels, richtlijnen, meetlat | `buildMode.js` |
 | Extra aanzicht-vak (zuinig, eigen camera) | `viewCell.js` |
 | Indeling van de vakken (1/2/3/4) | `multiView.js` |

@@ -2,6 +2,7 @@
 import { rebuildTypes, emit, state } from '../../core/store.js';
 import { addToLibrary, loadLibrary } from '../../core/userLibrary.js';
 import { gsDownload } from '../../io/sources.js';
+import { storeModels } from '../../three/gdtfModels.js';
 import { parseGdtf } from '../../io/gdtf.js';
 import { toast } from '../../ui/dom.js';
 
@@ -12,6 +13,7 @@ export async function importGdtfShare(item, { quiet = false } = {}) {
   if (!quiet) toast(`${item.fixture} downloaden…`, 1500);
   const data = await gsDownload(item.rid);
   const types = parseGdtf(data, `${item.manufacturer} ${item.fixture}.gdtf`);
+  storeModels(types.modelFiles);
   types.forEach((t) => (t.gdtf.rid = item.rid));
   addToLibrary(types);
   rebuildTypes();

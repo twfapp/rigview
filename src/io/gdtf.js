@@ -119,6 +119,41 @@ export function parseGdtf(arrayBuffer, fileName = '') {
     thumb = `data:image/png;base64,${btoa(bin)}`;
   }
 
+  // 3D-model van de fabrikant: geometrieboom + modelbestanden (glb of 3ds)
+  const modelInfo = {};
+  xml.querySelectorAll('Models > Model').forEach((m) => {
+    modelInfo[m.getAttribute('Name')] = { file: m.getAttribute('File') || '', length: num(m, 'Length', 0), width: num(m, 'Width', 0), height: num(m, 'Height', 0), primitive: m.getAttribute('PrimitiveType') || '' };
+  });
+  const modelFiles = {};
+  const fileFor = (name) => {
+    if (!name) return null;
+    const keys = Object.keys(files);
+    const glb = keys.find((k) => /models\/gltf\//i.test(k) && k.split('/').pop().replace(/\.(glb|gltf)$/i, '') === name);
+    const tds = keys.find((k) => /models\/3ds\//i.test(k) && k.split('/').pop().replace(/\.3ds$/i, '') === name);
+    const k = glb || tds;
+    if (!k || files[k].length > 6e6) return null;
+    const key = `${ftId}/${k.split('/').pop()}`.replace(/[^\w./-]+/g, '_');
+    modelFiles[key] = files[k];
+    return { key, kind: glb ? 'glb' : '3ds' };
+  };
+  const parseMatrix = (str) => {
+    const nums = String(str || '').match(/-?[\d.]+(?:e-?\d+)?/gi)?.map(Number) || [];
+    return nums.length >= 12 ? nums.slice(0, 16) : null;
+  };
+  const walk = (el) => {
+    const tag = el.tagName;
+    if (!/^(Geometry|Axis|Beam|FilterBeam|FilterColor|FilterGobo|FilterShaper|MediaServerLayer|Display|Inventory|Structure|Support|Magnet|Laser)$/.test(tag)) return null;
+    const mi = modelInfo[el.getAttribute('Model')];
+    return {
+      tag, name: el.getAttribute('Name') || '', matrix: parseMatrix(el.getAttribute('Position')),
+      model: mi ? { ...mi, ref: fileFor(mi.file) } : null,
+      children: [...el.children].map(walk).filter(Boolean),
+    };
+  };
+  const topGeo = xml.querySelector('Geometries > Geometry');
+  const gdtfTree = topGeo ? walk(topGeo) : null;
+  const hasModelFiles = Object.keys(modelFiles).length > 0;
+
   const types = [];
   for (const mode of xml.querySelectorAll('DMXModes > DMXMode')) {
     const modeName = mode.getAttribute('Name') || 'Mode';
@@ -229,6 +264,7 @@ export function parseGdtf(arrayBuffer, fileName = '') {
       wheel: wheel || undefined,
       gobo: gobo || undefined,
       physical,
+      gdtfTree: hasModelFiles ? gdtfTree : undefined,
       channels,
       source: 'gdtf',
       gdtf: { file: fileName, fixtureTypeId: ftId, mode: modeName, longName: name },
@@ -236,5 +272,7 @@ export function parseGdtf(arrayBuffer, fileName = '') {
     });
   }
   if (!types.length) throw new Error('geen bruikbare DMX-modes gevonden');
+  // modelbestanden niet in het type zelf opslaan (te groot); de importer bewaart ze apart
+  Object.defineProperty(types, 'modelFiles', { value: modelFiles, enumerable: false });
   return types;
 }

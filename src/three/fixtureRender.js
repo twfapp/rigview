@@ -59,8 +59,8 @@ export const fixtureRenderMethods = {
           if (a) { pan = a.pan; tilt = a.tilt; }
         } else { pan = o.aimPan ?? 0; tilt = o.aimTilt ?? 0; }
       }
-      v.yoke.rotation.y = pan * DEG;
-      v.head.rotation.x = tilt * DEG;
+      if (v.gdtfAxes) { v.yoke.rotation.z = -pan * DEG; v.head.rotation.x = tilt * DEG; }
+      else { v.yoke.rotation.y = pan * DEG; v.head.rotation.x = tilt * DEG; }
 
       const I = o.hidden ? 0 : out.intensity;
       v.out.intensity = I;
@@ -121,8 +121,11 @@ export const fixtureRenderMethods = {
       if (gTex) u.uGobo.value = gTex;
       u.uGoboRot.value = v.goboAngle;
 
+      // prisma: drie bundels rond de as (de middenbundel verdwijnt, zoals bij een echt 3-facet prisma)
+      this._updatePrism(v, out, u, I, haze, half);
+
       // lichtvlek op het oppervlak
-      this._updatePool(v, I, out, half, pos, tmpDir, gTex, build);
+      this._updatePool(v, I * (out.prism ? 0.35 : 1), out, half, pos, tmpDir, gTex, build);
 
       if (build) { this._updateFocusLine(v, pos, tmpDir); continue; }
       if (v.focusLine) v.focusLine.visible = false;
@@ -179,5 +182,42 @@ export const fixtureRenderMethods = {
     if (gTex) u.uGobo.value = gTex;
     u.uGoboRot.value = v.goboAngle;
     pool.visible = true;
+  },
+
+  _updatePrism(v, out, u, I, haze, half) {
+    const on = !!out.prism && I > 0.003 && haze > 0.001;
+    if (!on) { if (v.prism) v.prism.visible = false; return; }
+    if (!v.prism) {
+      const g = new THREE.Group();
+      g.scale.setScalar(1 / (v.modelScale || 1));
+      v.prismBeams = [];
+      for (let k = 0; k < 3; k++) {
+        const pivot = new THREE.Group();
+        pivot.rotation.y = (k * Math.PI * 2) / 3;
+        const b = createBeam();
+        b.userData.objId = v.obj.id;
+        b.raycast = () => {};
+        pivot.add(b);
+        g.add(pivot);
+        v.prismBeams.push(b);
+      }
+      v.emitter.add(g);
+      v.prism = g;
+      v.prismAngle = 0;
+    }
+    v.prism.visible = true;
+    v.beam.visible = false;
+    v.prismAngle += (out.prismSpin || 0.15) * (this._frameDt || 0.016);
+    v.prism.rotation.y = v.prismAngle;
+    const spread = Math.min(0.5, half * 1.15 + 0.035);
+    for (const b of v.prismBeams) {
+      b.rotation.x = spread;
+      const bu = b.material.uniforms;
+      for (const key of ['uLen', 'uLens', 'uTan', 'uHaze', 'uEdge', 'uHasGobo', 'uGoboRot', 'uHasPlane']) bu[key].value = u[key].value;
+      bu.uGobo.value = u.uGobo.value;
+      bu.uPlane.value.copy(u.uPlane.value);
+      bu.uColor.value.copy(u.uColor.value);
+      bu.uIntensity.value = u.uIntensity.value * 0.55;
+    }
   },
 };

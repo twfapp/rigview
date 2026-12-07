@@ -49,6 +49,9 @@ export class Viewport {
     this._applyQuality();
 
     on('doc', (p) => this.syncAll(p));
+    // fabrieksmodel klaar met laden → fixtures opnieuw opbouwen
+    let modelT;
+    on('gdtf-model-ready', () => { clearTimeout(modelT); modelT = setTimeout(() => this.syncAll({ reason: 'types' }), 150); });
     on('object', ({ id, patch }) => this.onObjectPatch(id, patch));
     on('selection', () => this.onSelection());
     on('settings', (s) => this.onSettings(s));

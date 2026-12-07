@@ -9,6 +9,7 @@ import { getPrefs } from '../core/prefs.js';
 import * as src from '../io/sources.js';
 import { loadFixtureCatalog, catalogTypes } from '../io/catalog.js';
 import { parseGdtf } from '../io/gdtf.js';
+import { storeModels } from '../three/gdtfModels.js';
 
 // zoektekst normaliseren: U`King → uking, Robin-600 → robin 600
 const norm = (t) => String(t).toLowerCase().replace(/[-_]/g, ' ').replace(/[^a-z0-9 ]/g, '');
@@ -161,6 +162,7 @@ export function openFixtureBrowser(startTab) {
         try {
           const data = await src.gsDownload(f.rid);
           const types = parseGdtf(data, `${f.manufacturer} ${f.fixture}.gdtf`);
+          storeModels(types.modelFiles);
           types.forEach((t) => (t.gdtf.rid = f.rid));
           addTypes(types); inLib.add(f.rid); renderList();
           toast(`${f.fixture} toegevoegd (${types.length} modes)`);

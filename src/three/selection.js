@@ -166,10 +166,19 @@ export const selectionMethods = {
 
   onSelection() {
     const sel = state.selection.filter((id) => this.views.has(id) && !getObj(id)?.locked);
-    this.outline.selectedObjects = sel.map((id) => {
+    // alleen echte onderdelen omlijnen (geen bundels/lichtvlekken: die worden in de shader vervormd
+    // en zouden anders als grote ring om de lamp verschijnen), en geen onderliggende fixtures
+    const outlined = [];
+    sel.forEach((id) => {
       const v = this.views.get(id);
-      return v.obj.type === 'fixture' ? v.mount : v.root;
+      const base = v.obj.type === 'fixture' ? v.mount : v.root;
+      base.traverse((m) => {
+        if (!m.isMesh || m.userData.isBeam || m.userData.pickOnly) return;
+        if (m.userData.objId && m.userData.objId !== id) return;
+        outlined.push(m);
+      });
     });
+    this.outline.selectedObjects = outlined;
     this.transform.detach();
     if (sel.length === 1) {
       this.transform.attach(this.views.get(sel[0]).root);

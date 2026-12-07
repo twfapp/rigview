@@ -75,7 +75,7 @@ export function fixtureOutput(obj, timeSec) {
     const slot = p.gobo != null && type.gobo ? type.gobo.filter((g) => g.img)[p.gobo] : null;
     out.gobo = slot ? slot.img : null;
     out.goboSpin = p.goboSpin || 0;
-    out.prism = false;
+    out.prism = !!p.prism && type.channels.some((c) => c.attr === 'prism');
     return out;
   }
 
