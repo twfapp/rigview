@@ -4,6 +4,7 @@ import { state, emit, getObj, commit, duplicateObjects, removeObjects } from '..
 import { saveDoc, openDoc } from '../io/files.js';
 import { openFixtureEditor } from '../ui/fixtureEditor.js';
 import { ctx } from './context.js';
+import { getPrefs, setPref } from '../core/prefs.js';
 import { addItem } from './actions/place.js';
 import { reparent, fillTruss } from './actions/rig.js';
 import { renumber, autoPatchDialog, exportPatch } from './actions/patch.js';
@@ -21,7 +22,7 @@ export const actions = {
   newDoc,
   open: async () => { if (await confirmDiscard()) openDoc(); },
   save: () => saveDoc(),
-  showBottom: (t) => emit('show-bottom', t),
+  showBottom: (t) => { if (getPrefs().layout.dock === 'hidden') setPref('layout.dock', 'bottom'); emit('show-bottom', t); },
   frame: (ids) => ctx.viewport.frameObjects(ids),
   worldPosition: (id) => ctx.viewport.worldPosition(id),
   fixtureEditor: (id) => openFixtureEditor(id),

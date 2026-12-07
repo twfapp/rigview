@@ -2,6 +2,7 @@ import { h, icon, clear } from './dom.js';
 import { state, on, undo, redo, canUndo, canRedo, setSetting } from '../core/store.js';
 import { dmxStatus, liveUniverses } from '../core/dmx.js';
 import { openSettings } from './settings.js';
+import { getPrefs, setPref } from '../core/prefs.js';
 
 export function initTopbar(el, actions) {
   const tb = (name, title, onClick, extra = {}) => h('button', { class: 'tb', title, onclick: onClick, ...extra }, icon(name));
@@ -19,6 +20,23 @@ export function initTopbar(el, actions) {
     stage: h('button', { class: 'tb', title: 'Stage: licht, haze en bundels (Tab wisselt)', onclick: () => setSetting('viewMode', 'stage') }, icon('bulb'), 'Stage'),
     build: h('button', { class: 'tb', title: 'Bouwen: droog beeld met maten (Tab wisselt)', onclick: () => setSetting('viewMode', 'build') }, icon('grid'), 'Bouwen'),
   };
+  // Snelknoppen om panelen aan/uit te zetten (B = bibliotheek, I = eigenschappen, P = patch/onderpaneel)
+  const sideOf = (k) => getPrefs().layout[k];
+  const toggleSide = (k, def) => setPref(`layout.${k}`, sideOf(k) === 'hidden' ? def : 'hidden');
+  const panelB = {
+    lib: h('button', { class: 'tb', title: 'Bibliotheek & scène tonen/verbergen (B)', onclick: () => toggleSide('lib', 'left') }, icon('panelL'), 'Bibliotheek'),
+    dock: h('button', { class: 'tb', title: 'Patch / Programmer / DMX tonen/verbergen (P)', onclick: () => setPref('layout.dock', getPrefs().layout.dock === 'hidden' ? 'bottom' : 'hidden') }, icon('panelB'), 'Patch'),
+    props: h('button', { class: 'tb', title: 'Eigenschappen tonen/verbergen (I)', onclick: () => toggleSide('props', 'right') }, icon('panelR'), 'Eigenschappen'),
+  };
+  const refreshPanels = () => {
+    const L = getPrefs().layout;
+    panelB.lib.classList.toggle('on', L.lib !== 'hidden');
+    panelB.props.classList.toggle('on', L.props !== 'hidden');
+    panelB.dock.classList.toggle('on', L.dock !== 'hidden');
+  };
+  on('prefs', refreshPanels);
+  setTimeout(refreshPanels);
+
   const gear = h('button', { class: 'tb', title: 'Instellingen (⌘,)', onclick: () => openSettings() }, icon('gear'), 'Instellingen');
 
   const pill = h('button', { class: 'pill off', title: 'Netwerk / DMX-ingang', onclick: () => actions.showBottom('netwerk') }, h('span', { class: 'dot' }), h('span', { class: 'txt' }, 'Geen DMX'));
@@ -33,6 +51,7 @@ export function initTopbar(el, actions) {
     h('div', { class: 'spacer' }),
     h('div', { class: 'seg mode-switch' }, modeB.stage, modeB.build),
     h('div', { class: 'spacer' }),
+    h('div', { class: 'seg' }, panelB.lib, panelB.dock, panelB.props),
     gear,
     pill,
   );
