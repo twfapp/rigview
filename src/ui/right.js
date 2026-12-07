@@ -1,0 +1,223 @@
+import { h, icon, clear, numInput, row, toast } from './dom.js';
+import { state, on, getObj, getType, updateObject, updateMany, selectedObjs, footprint, findFreeAddress, autoPatch, patchConflicts, select, children } from '../core/store.js';
+import { KINDS, isMoving } from '../core/library.js';
+
+const GELS = [
+  ['#ffffff', 'Open wit'], ['#ffd9a8', 'L205 ½ CTO'], ['#ffc27a', 'L204 CTO'], ['#cfe3ff', 'L202 ½ CTB'], ['#9cc2ff', 'L201 CTB'],
+  ['#ff2a1a', 'L106 Rood'], ['#ff8a00', 'L105 Oranje'], ['#ffe600', 'L101 Geel'], ['#28e02c', 'L139 Groen'], ['#00d7ff', 'L118 Lichtblauw'],
+  ['#1a3cff', 'L119 Donkerblauw'], ['#7a2bff', 'L181 Congo'], ['#ff2ac8', 'L128 Roze'], ['#ff7fb0', 'L035 Lichtroze'],
+];
+
+const DIMS = {
+  truss: [['length', 'Lengte', 'm', 0.5, 40], ['size', 'Doorsnede', 'm', 0.15, 1]],
+  pipe: [['length', 'Lengte', 'm', 0.5, 40], ['diameter', 'Diameter', 'm', 0.02, 0.2]],
+  stage: [['width', 'Breedte', 'm', 0.5, 60], ['depth', 'Diepte', 'm', 0.5, 60], ['height', 'Hoogte', 'm', 0.05, 5]],
+  box: [['width', 'Breedte', 'm', 0.05, 60], ['height', 'Hoogte', 'm', 0.05, 30], ['depth', 'Diepte', 'm', 0.05, 60]],
+  wall: [['width', 'Breedte', 'm', 0.2, 80], ['height', 'Hoogte', 'm', 0.2, 30], ['thickness', 'Dikte', 'm', 0.01, 2]],
+  screen: [['width', 'Breedte', 'm', 0.2, 40], ['height', 'Hoogte', 'm', 0.2, 20], ['brightness', 'Helderheid', '', 0, 1]],
+  person: [['height', 'Lengte', 'm', 0.5, 2.5]],
+  floor: [['width', 'Breedte', 'm', 1, 200], ['depth', 'Diepte', 'm', 1, 200]],
+};
+const TYPE_NAMES = { truss: 'Truss', pipe: 'Trekstang', stage: 'Toneel', box: 'Blok', wall: 'Wand', screen: 'LED-scherm', person: 'Persoon', floor: 'Vloer', fixture: 'Fixture' };
+
+export function initRight(el, actions) {
+  const render = () => {
+    clear(el);
+    const sel = selectedObjs();
+    if (!sel.length) return el.append(emptyState());
+    if (sel.length === 1) return el.append(...single(sel[0]));
+    el.append(...multi(sel));
+  };
+
+  function emptyState() {
+    return h('div', {},
+      h('div', { class: 'ph' }, h('div', { class: 'kind' }, 'Eigenschappen'), h('div', { class: 'title' }, 'Niets geselecteerd')),
+      h('div', { class: 'sec' },
+        h('h4', {}, 'Sneltoetsen'),
+        ...[
+          ['Klik', 'Selecteren'], ['⇧ / ⌘ + klik', 'Meerdere selecteren'], ['⌥ + klik', 'Truss van fixture kiezen'],
+          ['W / E / Q', 'Verplaatsen / draaien / selecteren'], ['⌘D', 'Dupliceren'], ['⌫', 'Verwijderen'], ['F', 'Inzoomen op selectie'],
+          ['1 2 3 4', 'Perspectief / boven / voor / zij'], ['⌘ + slepen', 'Rechthoek-selectie'], ['A', 'Richten op klik'], ['Pijltjes', 'Verschuiven (⌥ = hoogte)'], ['Rechtermuis', 'Schuiven / menu'], ['Scroll', 'Zoomen'], ['Dubbelklik', 'Inzoomen'],
+        ].map(([k, v]) => h('div', { class: 'row', style: { gridTemplateColumns: '110px 1fr' } }, h('span', { class: 'kbd' }, k), h('span', { class: 'hint' }, v)))),
+      h('div', { class: 'sec' }, h('h4', {}, 'Ontwerp'),
+        row('Naam', textInput(state.doc.name, (v) => { state.doc.name = v; actions.touch(); })),
+        h('div', { class: 'hint', style: { marginTop: '8px' } }, `${state.doc.objects.filter((o) => o.type === 'fixture').length} fixtures · ${state.doc.objects.filter((o) => o.type !== 'fixture').length} objecten`)));
+  }
+
+  function textInput(value, onChange) {
+    const i = h('input', { class: 'inp', value: value || '' });
+    i.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') i.blur(); });
+    i.addEventListener('change', () => onChange(i.value));
+    return i;
+  }
+
+  function vec3(values, onChange, { step = 0.01, unit = 'm', decimals = 2 } = {}) {
+    const box = h('div', { class: 'vec' });
+    ['X', 'Y', 'Z'].forEach((a, i) => box.append(numInput({ value: values[i], axis: a, step, decimals,
+      onChange: (v) => { const n = [...values]; n[i] = v; onChange(n); } })));
+    return box;
+  }
+
+  function colorInput(value, onChange) {
+    const c = h('input', { type: 'color', value: value || '#ffffff' });
+    c.addEventListener('change', () => onChange(c.value));
+    return c;
+  }
+
+  function single(o) {
+    const out = [];
+    const t = o.type === 'fixture' ? getType(o.typeId) : null;
+    out.push(h('div', { class: 'ph' },
+      h('div', { class: 'kind' }, t ? `${KINDS[t.kind]} · ${t.channels.length} kanalen` : TYPE_NAMES[o.type] || o.type),
+      h('div', { class: 'title' }, o.type === 'fixture' ? `${o.fid ?? ''}  ${o.name || t.name}` : (o.name || TYPE_NAMES[o.type]))));
+
+    // Algemeen
+    const gen = h('div', { class: 'sec' }, h('h4', {}, 'Algemeen'),
+      row('Naam', textInput(o.name, (v) => updateObject(o.id, { name: v }, { label: 'Naam' }))));
+    if (o.type === 'fixture') {
+      gen.append(row('Fixturenr.', numInput({ value: o.fid, decimals: 0, step: 1, min: 0, onChange: (v) => updateObject(o.id, { fid: Math.round(v) }, { label: 'Fixturenummer' }) })));
+      const typeSel = h('select', { class: 'inp', onchange: (e) => updateObject(o.id, { typeId: e.target.value }, { label: 'Type' }) },
+        ...[...state.types.values()].map((tt) => h('option', { value: tt.id, selected: tt.id === o.typeId }, `${tt.builtin ? '' : '★ '}${tt.name}`)));
+      gen.append(row('Type', typeSel));
+    }
+    out.push(gen);
+
+    // Patch
+    if (o.type === 'fixture') {
+      const conflicts = patchConflicts();
+      const n = footprint(o);
+      const p = h('div', { class: 'sec' }, h('h4', {}, 'Patch', conflicts.has(o.id) ? h('span', { style: { color: 'var(--bad)' } }, 'ADRES-CONFLICT') : null),
+        row('Universe', numInput({ value: o.universe, decimals: 0, step: 1, min: 1, max: 63999, onChange: (v) => updateObject(o.id, { universe: Math.round(v) }, { label: 'Universe' }) })),
+        row('Adres', h('div', { style: { display: 'grid', gridTemplateColumns: '1fr auto', gap: '6px' } },
+          numInput({ value: o.address, decimals: 0, step: 1, min: 1, max: 512, onChange: (v) => updateObject(o.id, { address: Math.round(v) }, { label: 'Adres' }) }),
+          h('button', { class: 'btn sm', title: 'Eerste vrije adres in deze universe', onclick: () => {
+            const u = o.universe || 1;
+            const a = findFreeAddress(u, n, 1);
+            if (a == null) return toast(`Universe ${u} is vol`);
+            updateObject(o.id, { universe: u, address: a }, { label: 'Vrij adres' });
+          } }, 'Vrij'))),
+        h('div', { class: 'hint', style: { marginTop: '6px' } }, o.address ? `Bezet ${o.universe}.${o.address} t/m ${o.universe}.${o.address + n - 1}` : 'Nog niet gepatcht'));
+      if (isMoving(t)) {
+        p.append(h('div', { class: 'btns', style: { marginTop: '8px' } },
+          h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!o.panInvert, onchange: (e) => updateObject(o.id, { panInvert: e.target.checked }, { label: 'Pan invert' }) }), 'Pan omkeren'),
+          h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!o.tiltInvert, onchange: (e) => updateObject(o.id, { tiltInvert: e.target.checked }, { label: 'Tilt invert' }) }), 'Tilt omkeren')));
+      }
+      out.push(p);
+    }
+
+    // Positie
+    const parent = o.parent && getObj(o.parent);
+    const pos = h('div', { class: 'sec' }, h('h4', {}, parent ? `Positie op ${parent.name || TYPE_NAMES[parent.type]}` : 'Positie'),
+      row('Positie', vec3(o.position, (v) => updateObject(o.id, { position: v }, { label: 'Positie' }))),
+      row('Rotatie', vec3(o.rotation, (v) => updateObject(o.id, { rotation: v }, { label: 'Rotatie' }), { step: 1, unit: '°', decimals: 1 })));
+    const wp = actions.worldPosition(o.id);
+    if (parent && wp) pos.append(h('div', { class: 'hint', style: { marginTop: '6px' } }, `In de zaal: X ${wp.x.toFixed(2)} · hoogte ${wp.y.toFixed(2)} · Z ${wp.z.toFixed(2)} m`));
+    if (o.type === 'fixture') {
+      pos.append(row('Montage', h('div', { class: 'seg' },
+        h('button', { class: `tb ${o.hang !== false ? 'on' : ''}`, onclick: () => updateObject(o.id, { hang: true }, { label: 'Hangend' }) }, 'Hangend'),
+        h('button', { class: `tb ${o.hang === false ? 'on' : ''}`, onclick: () => updateObject(o.id, { hang: false }, { label: 'Staand' }) }, 'Staand'))));
+      const rigs = state.doc.objects.filter((x) => x.type === 'truss' || x.type === 'pipe');
+      if (rigs.length) {
+        pos.append(row('Hangt aan', h('select', { class: 'inp', onchange: (e) => actions.reparent([o.id], e.target.value || null) },
+          h('option', { value: '' }, '— los in de ruimte —'),
+          ...rigs.map((r) => h('option', { value: r.id, selected: r.id === o.parent }, r.name || TYPE_NAMES[r.type])))));
+      }
+    }
+    out.push(pos);
+
+    // Afmetingen
+    if (DIMS[o.type]) {
+      const d = h('div', { class: 'sec' }, h('h4', {}, 'Afmetingen'));
+      DIMS[o.type].forEach(([k, label, unit, min, max]) => d.append(row(label, numInput({ value: o[k], unit, min, max, step: 0.01, decimals: 3, onChange: (v) => updateObject(o.id, { [k]: v }, { label }) }))));
+      if (o.type === 'truss') d.append(row('Vorm', h('div', { class: 'seg' },
+        h('button', { class: `tb ${o.style !== 'tri' ? 'on' : ''}`, onclick: () => updateObject(o.id, { style: 'box' }) }, 'Vierkant'),
+        h('button', { class: `tb ${o.style === 'tri' ? 'on' : ''}`, onclick: () => updateObject(o.id, { style: 'tri' }) }, 'Driehoek'))));
+      d.append(row('Kleur', h('div', { class: 'color' }, colorInput(o.color, (v) => updateObject(o.id, { color: v }, { label: 'Kleur' })))));
+      out.push(d);
+    }
+
+    // Truss-acties
+    if (o.type === 'truss' || o.type === 'pipe') {
+      const kids = children(o.id).filter((c) => c.type === 'fixture');
+      out.push(h('div', { class: 'sec' }, h('h4', {}, `Fixtures (${kids.length})`),
+        h('div', { class: 'btns' },
+          h('button', { class: 'btn primary sm', onclick: () => actions.fillTruss(o.id) }, icon('plus'), 'Vul met fixtures'),
+          kids.length ? h('button', { class: 'btn sm', onclick: () => select(kids.map((k) => k.id)) }, 'Selecteer fixtures') : null)));
+    }
+
+    // Richten & kleur voor fixtures
+    if (o.type === 'fixture') {
+      if (!isMoving(t)) {
+        const aim = h('div', { class: 'sec' }, h('h4', {}, 'Richten'),
+          o.focus ? row('Richtpunt', vec3(o.focus, (v) => updateObject(o.id, { focus: v }, { label: 'Richtpunt' })))
+            : h('div', { class: 'hint', style: { marginBottom: '6px' } }, 'Geen richtpunt; de lamp wijst recht uit de beugel.'),
+          h('div', { class: 'btns', style: { marginTop: '8px' } },
+            h('button', { class: 'btn primary sm', onclick: () => actions.aimSelected() }, icon('target'), 'Klik om te richten'),
+            o.focus ? h('button', { class: 'btn sm', onclick: () => updateObject(o.id, { focus: null }, { label: 'Richtpunt gewist' }) }, 'Wissen') : null));
+        out.push(aim);
+      }
+      const hasColor = t.channels.some((c) => ['red', 'cyan', 'colorWheel'].includes(c.attr));
+      if (!hasColor) {
+        out.push(h('div', { class: 'sec' }, h('h4', {}, 'Kleurfilter (gel)'),
+          h('div', { class: 'color' }, colorInput(o.gel || '#ffffff', (v) => updateObject(o.id, { gel: v }, { label: 'Gel' })), h('span', { class: 'hint' }, GELS.find((g) => g[0] === o.gel)?.[1] || '')),
+          h('div', { class: 'swatches', style: { marginTop: '8px' } }, ...GELS.map(([c, n]) => h('div', { class: 'sw', title: n, style: { background: c }, onclick: () => updateObject(o.id, { gel: c }, { label: 'Gel' }) })))));
+      }
+    }
+
+    out.push(h('div', { class: 'sec' }, h('div', { class: 'btns' },
+      h('button', { class: 'btn sm', onclick: () => actions.duplicate() }, icon('copy'), 'Dupliceren'),
+      h('button', { class: 'btn sm', onclick: () => actions.frame(state.selection) }, icon('focus'), 'Inzoomen'),
+      h('button', { class: 'btn sm danger', onclick: () => actions.remove() }, icon('trash'), 'Verwijderen'))));
+    return out;
+  }
+
+  function multi(sel) {
+    const fx = sel.filter((o) => o.type === 'fixture');
+    const out = [h('div', { class: 'ph' }, h('div', { class: 'kind' }, 'Meerdere objecten'), h('div', { class: 'title' }, `${sel.length} geselecteerd${fx.length ? ` · ${fx.length} fixtures` : ''}`))];
+    if (fx.length) {
+      const ids = fx.map((f) => f.id).sort((a, b) => (getObj(a).fid || 0) - (getObj(b).fid || 0));
+      let fidStart = Math.min(...fx.map((f) => f.fid || 1));
+      let uni = fx[0].universe || 1, addr = 1;
+      out.push(h('div', { class: 'sec' }, h('h4', {}, 'Nummeren & patchen'),
+        h('div', { class: 'hint', style: { marginBottom: '6px' } }, 'Volgorde: van links naar rechts in de zaal (per truss).'),
+        row('Nummer vanaf', h('div', { style: { display: 'grid', gridTemplateColumns: '1fr auto', gap: '6px' } },
+          numInput({ value: fidStart, decimals: 0, step: 1, min: 1, onChange: (v) => (fidStart = Math.round(v)) }),
+          h('button', { class: 'btn sm', onclick: () => actions.renumber(fx.map((f) => f.id), fidStart) }, 'Nummer'))),
+        row('Universe', numInput({ value: uni, decimals: 0, step: 1, min: 1, onChange: (v) => (uni = Math.round(v)) })),
+        row('Vanaf adres', h('div', { style: { display: 'grid', gridTemplateColumns: '1fr auto', gap: '6px' } },
+          numInput({ value: addr, decimals: 0, step: 1, min: 1, max: 512, onChange: (v) => (addr = Math.round(v)) }),
+          h('button', { class: 'btn sm primary', onclick: () => { autoPatch(ids, uni, addr); toast(`${ids.length} fixtures gepatcht`); } }, 'Patch'))),
+        h('div', { class: 'btns', style: { marginTop: '8px' } },
+          h('button', { class: 'btn sm', onclick: () => updateMany(ids, { universe: null, address: null }, { label: 'Unpatch' }) }, 'Unpatch'))));
+
+      const allTypes = [...state.types.values()];
+      out.push(h('div', { class: 'sec' }, h('h4', {}, 'Fixtures'),
+        row('Type', h('select', { class: 'inp', onchange: (e) => e.target.value && updateMany(ids, { typeId: e.target.value }, { label: 'Type' }) },
+          h('option', { value: '' }, new Set(fx.map((f) => f.typeId)).size > 1 ? '— gemengd —' : getType(fx[0].typeId).name),
+          ...allTypes.map((tt) => h('option', { value: tt.id }, tt.name)))),
+        row('Montage', h('div', { class: 'seg' },
+          h('button', { class: 'tb', onclick: () => updateMany(ids, { hang: true }, { label: 'Hangend' }) }, 'Hangend'),
+          h('button', { class: 'tb', onclick: () => updateMany(ids, { hang: false }, { label: 'Staand' }) }, 'Staand'))),
+        h('div', { class: 'swatches', style: { marginTop: '8px' } }, ...GELS.map(([c, n]) => h('div', { class: 'sw', title: `Gel: ${n}`, style: { background: c }, onclick: () => updateMany(ids, { gel: c }, { label: 'Gel' }) }))),
+        h('div', { class: 'btns', style: { marginTop: '10px' } },
+          h('button', { class: 'btn sm primary', onclick: () => actions.aimSelected() }, icon('target'), 'Richt allemaal op klik'))));
+    }
+    out.push(h('div', { class: 'sec' }, h('h4', {}, 'Uitlijnen'),
+      h('div', { class: 'btns' },
+        h('button', { class: 'btn sm', onclick: () => actions.distribute(0) }, 'Verdeel gelijk (X)'),
+        h('button', { class: 'btn sm', onclick: () => actions.alignAxis(1) }, 'Zelfde hoogte'),
+        h('button', { class: 'btn sm', onclick: () => actions.alignAxis(2) }, 'Zelfde diepte (Z)'))));
+    out.push(h('div', { class: 'sec' }, h('div', { class: 'btns' },
+      h('button', { class: 'btn sm', onclick: () => actions.duplicate() }, icon('copy'), 'Dupliceren'),
+      h('button', { class: 'btn sm', onclick: () => actions.frame(state.selection) }, icon('focus'), 'Inzoomen'),
+      h('button', { class: 'btn sm danger', onclick: () => actions.remove() }, icon('trash'), 'Verwijderen'))));
+    return out;
+  }
+
+  let pend = false;
+  const soon = () => { if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; if (!el.contains(document.activeElement) || document.activeElement === document.body) render(); else renderKeepFocus(); }); };
+  // Bij focus in een veld: pas opnieuw tekenen na blur
+  const renderKeepFocus = () => { const a = document.activeElement; a.addEventListener('blur', () => setTimeout(render, 0), { once: true }); };
+  ['selection', 'object', 'doc', 'changed'].forEach((e) => on(e, soon));
+  render();
+}

@@ -1,0 +1,162 @@
+// RigView – Electron hoofdproces
+const { app, BrowserWindow, ipcMain, dialog, Menu, shell } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const { DmxReceiver } = require('./dmx.cjs');
+
+let win = null;
+let receiver = null;
+const pending = new Map(); // key -> frame (laatste per universe)
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1600, height: 980, minWidth: 1100, minHeight: 700,
+    backgroundColor: '#0b0d11',
+    title: 'RigView',
+    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
+    trafficLightPosition: { x: 14, y: 14 },
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      backgroundThrottling: false,
+    },
+  });
+
+  if (process.env.RIGVIEW_DEV) win.loadURL('http://localhost:5199');
+  else win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+
+  win.on('close', (e) => {
+    if (win.__forceClose) return;
+    e.preventDefault();
+    win.webContents.send('app:request-close');
+  });
+  win.on('closed', () => { win = null; });
+}
+
+function send(channel, payload) {
+  if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
+}
+
+function buildMenu() {
+  const isMac = process.platform === 'darwin';
+  const cmd = (c) => () => send('menu', c);
+  const template = [
+    ...(isMac ? [{ role: 'appMenu' }] : []),
+    { label: 'Bestand', submenu: [
+      { label: 'Nieuw', accelerator: 'CmdOrCtrl+N', click: cmd('new') },
+      { label: 'Openen…', accelerator: 'CmdOrCtrl+O', click: cmd('open') },
+      { type: 'separator' },
+      { label: 'Opslaan', accelerator: 'CmdOrCtrl+S', click: cmd('save') },
+      { label: 'Opslaan als…', accelerator: 'Shift+CmdOrCtrl+S', click: cmd('saveAs') },
+      { type: 'separator' },
+      { label: 'Patchlijst exporteren (CSV)…', click: cmd('exportPatch') },
+      { label: 'Screenshot opslaan…', accelerator: 'CmdOrCtrl+P', click: cmd('screenshot') },
+      { type: 'separator' },
+      isMac ? { role: 'close', label: 'Venster sluiten' } : { role: 'quit', label: 'Afsluiten' },
+    ] },
+    { label: 'Wijzig', submenu: [
+      { label: 'Ongedaan maken', accelerator: 'CmdOrCtrl+Z', click: cmd('undo') },
+      { label: 'Opnieuw', accelerator: 'Shift+CmdOrCtrl+Z', click: cmd('redo') },
+      { type: 'separator' },
+      { role: 'cut', label: 'Knippen' }, { role: 'copy', label: 'Kopiëren' }, { role: 'paste', label: 'Plakken' },
+      { label: 'Dupliceren', accelerator: 'CmdOrCtrl+D', click: cmd('duplicate') },
+      { label: 'Alles selecteren', accelerator: 'CmdOrCtrl+A', click: cmd('selectAll') },
+    ] },
+    { label: 'Beeld', submenu: [
+      { label: 'Perspectief', accelerator: '1', click: cmd('view:persp') },
+      { label: 'Bovenaanzicht (plot)', accelerator: '2', click: cmd('view:top') },
+      { label: 'Vooraanzicht', accelerator: '3', click: cmd('view:front') },
+      { label: 'Zijaanzicht', accelerator: '4', click: cmd('view:side') },
+      { type: 'separator' },
+      { role: 'togglefullscreen', label: 'Volledig scherm' },
+      { role: 'toggleDevTools', label: 'Ontwikkelaarstools' },
+      { role: 'reload', label: 'Herladen' },
+    ] },
+    { label: 'Help', submenu: [
+      { label: 'Handleiding', click: cmd('help') },
+    ] },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+app.whenReady().then(() => {
+  buildMenu();
+  createWindow();
+
+  receiver = new DmxReceiver(
+    (frame) => pending.set(`${frame.proto}:${frame.universe}`, frame),
+    (status) => send('dmx:status', status),
+  );
+  receiver.configure({ artnet: true, sacn: false });
+
+  // Doorsturen naar renderer op max ~60 Hz
+  setInterval(() => {
+    if (!pending.size) return;
+    const frames = [...pending.values()];
+    pending.clear();
+    send('dmx:frames', frames);
+  }, 16);
+
+  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+});
+
+app.on('window-all-closed', () => {
+  receiver && receiver.dispose();
+  app.quit();
+});
+
+// ---------- IPC ----------
+ipcMain.handle('dmx:configure', (_e, cfg) => { receiver.configure(cfg); return true; });
+ipcMain.handle('dmx:sacnUniverses', (_e, list) => { receiver.setSacnUniverses(list); return true; });
+ipcMain.handle('dmx:interfaces', () => receiver.interfaces());
+
+ipcMain.handle('file:open', async () => {
+  const r = await dialog.showOpenDialog(win, {
+    title: 'Ontwerp openen',
+    filters: [{ name: 'RigView ontwerp', extensions: ['rigview', 'json'] }],
+    properties: ['openFile'],
+  });
+  if (r.canceled || !r.filePaths[0]) return null;
+  const p = r.filePaths[0];
+  return { path: p, text: fs.readFileSync(p, 'utf8') };
+});
+
+ipcMain.handle('file:import', async (_e, opts) => {
+  const r = await dialog.showOpenDialog(win, {
+    title: opts?.title || 'Importeren',
+    filters: opts?.filters || [{ name: 'Alle bestanden', extensions: ['*'] }],
+    properties: ['openFile'],
+  });
+  if (r.canceled || !r.filePaths[0]) return null;
+  const p = r.filePaths[0];
+  const buf = fs.readFileSync(p);
+  return { path: p, name: path.basename(p), data: buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) };
+});
+
+ipcMain.handle('file:save', async (_e, { path: p, text, saveAs, defaultName }) => {
+  let target = p;
+  if (!target || saveAs) {
+    const r = await dialog.showSaveDialog(win, {
+      title: 'Ontwerp opslaan',
+      defaultPath: defaultName || 'Ontwerp.rigview',
+      filters: [{ name: 'RigView ontwerp', extensions: ['rigview'] }],
+    });
+    if (r.canceled || !r.filePath) return null;
+    target = r.filePath;
+  }
+  fs.writeFileSync(target, text, 'utf8');
+  return { path: target };
+});
+
+ipcMain.handle('file:export', async (_e, { defaultName, data, filters, encoding }) => {
+  const r = await dialog.showSaveDialog(win, { defaultPath: defaultName, filters });
+  if (r.canceled || !r.filePath) return null;
+  if (encoding === 'base64') fs.writeFileSync(r.filePath, Buffer.from(data, 'base64'));
+  else fs.writeFileSync(r.filePath, data, 'utf8');
+  return { path: r.filePath };
+});
+
+ipcMain.handle('app:confirmClose', () => { if (win) { win.__forceClose = true; win.close(); } });
+ipcMain.handle('app:setTitle', (_e, t) => { if (win) win.setTitle(t); });
+ipcMain.handle('app:openExternal', (_e, url) => shell.openExternal(url));

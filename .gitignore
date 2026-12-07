@@ -1,0 +1,7 @@
+node_modules/
+dist/
+release/
+out/
+.DS_Store
+build/icon_*.png
+!build/icon_1024.png

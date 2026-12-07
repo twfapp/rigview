@@ -1,0 +1,134 @@
+import { h, icon, clear, contextMenu } from './dom.js';
+import { state, on, select, getObj, updateObject, getType } from '../core/store.js';
+import { OBJECT_CATALOG, KINDS } from '../core/library.js';
+
+export function initLeft(el, actions) {
+  let tab = 'lib';
+  let query = '';
+  const collapsed = new Set();
+
+  const tabs = h('div', { class: 'tabs' });
+  const pane = h('div', { class: 'pane' });
+  el.append(tabs, pane);
+
+  const renderTabs = () => {
+    clear(tabs).append(
+      h('button', { class: `tab ${tab === 'lib' ? 'on' : ''}`, onclick: () => { tab = 'lib'; render(); } }, 'Bibliotheek'),
+      h('button', { class: `tab ${tab === 'scene' ? 'on' : ''}`, onclick: () => { tab = 'scene'; render(); } }, `Scène (${state.doc.objects.length})`),
+    );
+  };
+
+  const searchBox = () => {
+    const inp = h('input', { placeholder: tab === 'lib' ? 'Zoek fixture of object…' : 'Zoek in scène… (naam of nummer)', value: query });
+    inp.addEventListener('input', () => { query = inp.value.toLowerCase(); renderBody(); });
+    inp.addEventListener('keydown', (e) => e.stopPropagation());
+    return h('div', { class: 'search' }, icon('search'), inp);
+  };
+
+  const body = h('div');
+
+  function libItem(item, title, sub, iconName) {
+    const it = h('div', { class: 'lib-item', draggable: 'true', title: 'Sleep naar de 3D-weergave of klik op +' },
+      h('div', { class: 'ic' }, icon(iconName)),
+      h('div', { class: 'meta' }, h('b', {}, title), h('span', {}, sub)),
+      h('button', { class: 'icon-btn add', title: 'Toevoegen', onclick: (e) => { e.stopPropagation(); actions.addItem(item); } }, icon('plus')));
+    it.addEventListener('dragstart', (e) => {
+      e.dataTransfer.setData('application/x-rigview', JSON.stringify(item));
+      e.dataTransfer.effectAllowed = 'copy';
+    });
+    it.addEventListener('dblclick', () => actions.addItem(item));
+    return it;
+  }
+
+  function renderLib() {
+    const q = query;
+    const types = [...state.types.values()].filter((t) => !q || `${t.name} ${t.manufacturer} ${KINDS[t.kind]}`.toLowerCase().includes(q));
+    const own = types.filter((t) => !t.builtin);
+    const builtin = types.filter((t) => t.builtin);
+    body.append(h('div', { class: 'group-h' }, 'Fixtures',
+      h('button', { class: 'btn sm', onclick: () => actions.fixtureEditor() }, icon('edit'), 'Fixture-editor')));
+    if (own.length) {
+      body.append(h('div', { class: 'group-h', style: { paddingTop: '4px' } }, 'Eigen fixtures'));
+      own.forEach((t) => body.append(libItem({ kind: 'fixture', typeId: t.id }, t.name, `${t.manufacturer || 'Eigen'} · ${t.channels.length} kan.`, t.kind)));
+      body.append(h('div', { class: 'group-h', style: { paddingTop: '4px' } }, 'Generiek'));
+    }
+    builtin.forEach((t) => body.append(libItem({ kind: 'fixture', typeId: t.id }, t.name, `${KINDS[t.kind]} · ${t.channels.length} kan.`, t.kind)));
+    const objs = OBJECT_CATALOG.filter((o) => !q || o.name.toLowerCase().includes(q));
+    if (objs.length) body.append(h('div', { class: 'group-h' }, 'Constructie & decor'));
+    objs.forEach((o) => body.append(libItem({ kind: 'object', type: o.type, style: o.defaults.style }, o.name, objHint(o), o.icon)));
+    body.append(h('div', { class: 'hint', style: { padding: '12px 14px 16px' } },
+      'Tip: sleep een fixture op een truss of trekstang en hij hangt er direct aan. Selecteer een truss en gebruik “Vul met fixtures” om een hele rij in één keer te maken.'));
+  }
+
+  function objHint(o) {
+    const d = o.defaults;
+    if (o.type === 'truss' || o.type === 'pipe') return `${d.length} m`;
+    if (d.width && d.depth) return `${d.width} × ${d.depth} m`;
+    if (d.width && d.height) return `${d.width} × ${d.height} m`;
+    if (d.height) return `${d.height} m`;
+    return '';
+  }
+
+  function objLabel(o) {
+    if (o.type === 'fixture') return o.name || getType(o.typeId).name;
+    return o.name || o.type;
+  }
+
+  function renderScene() {
+    const objs = state.doc.objects;
+    const sel = new Set(state.selection);
+    const kids = new Map();
+    objs.forEach((o) => { const k = o.parent || '_root'; if (!kids.has(k)) kids.set(k, []); kids.get(k).push(o); });
+    const match = (o) => !query || `${objLabel(o)} ${o.fid ?? ''}`.toLowerCase().includes(query);
+    const hasMatch = (o) => match(o) || (kids.get(o.id) || []).some(hasMatch);
+    const ordered = (list) => list.slice().sort((a, b) => {
+      const af = a.type === 'fixture', bf = b.type === 'fixture';
+      if (af && bf) return (a.fid || 0) - (b.fid || 0);
+      if (af !== bf) return af ? 1 : -1;
+      return 0;
+    });
+
+    const line = (o, depth) => {
+      const ch = kids.get(o.id) || [];
+      const open = !collapsed.has(o.id) || !!query;
+      const row = h('div', { class: `tree-item ${sel.has(o.id) ? 'sel' : ''}`, style: { paddingLeft: 8 + depth * 14 + 'px' } },
+        h('span', { class: 'tw', onclick: (e) => { e.stopPropagation(); collapsed.has(o.id) ? collapsed.delete(o.id) : collapsed.add(o.id); renderBody(); } }, ch.length ? (open ? '▾' : '▸') : ''),
+        o.type === 'fixture' ? h('span', { class: 'fid' }, o.fid ?? '') : icon(o.type === 'truss' ? 'truss' : o.type, 'sm'),
+        h('span', { class: 'nm', style: { opacity: o.hidden ? 0.45 : 1 } }, objLabel(o)),
+        o.type === 'fixture' ? h('span', { class: 'badge' }, o.universe && o.address ? `${o.universe}.${o.address}` : '—') : (ch.length ? h('span', { class: 'badge' }, ch.length) : null),
+        h('span', { class: 'act' },
+          h('button', { class: `icon-btn ${o.locked ? 'on' : ''}`, title: o.locked ? 'Ontgrendelen' : 'Vergrendelen', onclick: (e) => { e.stopPropagation(); updateObject(o.id, { locked: !o.locked }, { label: 'Vergrendeling' }); } }, icon(o.locked ? 'lock' : 'unlock')),
+          h('button', { class: `icon-btn ${o.hidden ? 'on' : ''}`, title: o.hidden ? 'Tonen' : 'Verbergen', onclick: (e) => { e.stopPropagation(); updateObject(o.id, { hidden: !o.hidden }, { label: 'Zichtbaarheid' }); } }, icon(o.hidden ? 'eyeoff' : 'eye'))));
+      row.querySelectorAll('.svgi.sm svg').forEach((s) => { s.style.width = '14px'; s.style.height = '14px'; s.style.stroke = 'var(--text-3)'; s.style.fill = 'none'; s.style.strokeWidth = 1.6; });
+      row.addEventListener('click', (e) => select(o.id, { toggle: e.shiftKey || e.metaKey || e.ctrlKey }));
+      row.addEventListener('dblclick', () => actions.frame([o.id]));
+      row.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        if (!sel.has(o.id)) select(o.id);
+        actions.contextMenu(e.clientX, e.clientY);
+      });
+      body.append(row);
+      if (open) ordered(ch).filter(hasMatch).forEach((c) => line(c, depth + 1));
+    };
+    ordered(kids.get('_root') || []).filter(hasMatch).forEach((o) => line(o, 0));
+    if (!objs.length) body.append(h('div', { class: 'empty' }, h('b', {}, 'Lege scène'), 'Sleep iets uit de bibliotheek naar de 3D-weergave.'));
+    body.append(h('div', { style: { height: '20px' } }));
+  }
+
+  function renderBody() {
+    clear(body);
+    if (tab === 'lib') renderLib(); else renderScene();
+  }
+
+  function render() {
+    renderTabs();
+    clear(pane).append(searchBox(), body);
+    renderBody();
+  }
+
+  let pend = false;
+  const soon = () => { if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; renderTabs(); renderBody(); }); };
+  ['doc', 'selection', 'object', 'changed'].forEach((e) => on(e, soon));
+  on('show-scene', () => { tab = 'scene'; render(); });
+  render();
+}
