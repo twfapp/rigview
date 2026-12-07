@@ -134,6 +134,7 @@ export const viewsMethods = {
   },
 
   _refreshLists() {
+    this._solidsVersion = (this._solidsVersion || 0) + 1; // bundels opnieuw laten meten
     this.solids = [];
     this.pickables = [];
     for (const v of this.views.values()) {

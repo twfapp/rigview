@@ -38,6 +38,13 @@ export const fixtureRenderMethods = {
     const haze = build ? 0 : state.doc.settings.haze;
     const tmpDir = this._tmpV;
     const candidates = [];
+    // Eerst alle posities bijwerken; anders raken de bundels bij het opstarten oppervlakken op een
+    // verkeerde plek (oude matrices) en lijken ze 'afgeknipt'.
+    this.world.updateMatrixWorld();
+    if (this._solidsVersion !== this._lastSolidsVersion) {
+      this._lastSolidsVersion = this._solidsVersion;
+      for (const v of this.views.values()) v.dirtyBeam = true;
+    }
     for (const v of this.views.values()) {
       if (v.obj.type !== 'fixture') continue;
       const o = v.obj;
@@ -71,7 +78,19 @@ export const fixtureRenderMethods = {
         this.raycaster.set(pos, tmpDir);
         this.raycaster.near = 0.05; this.raycaster.far = 60;
         const hit = this.raycaster.intersectObjects(this.solids, false)[0];
-        v.beamLen = hit ? hit.distance : 40;
+        // Kegel ruim voorbij het raakpunt laten lopen; de shader knipt hem zacht af op het vlak.
+        // (Bij een schuin vlak raakt de ene kant van de kegel eerder dan de andere.)
+        const u0 = v.beam.material.uniforms;
+        if (hit && hit.face) {
+          const nrm = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+          if (nrm.dot(tmpDir) > 0) nrm.negate();
+          u0.uPlane.value.set(nrm.x, nrm.y, nrm.z, -nrm.dot(hit.point));
+          u0.uHasPlane.value = 1;
+          v.beamLen = Math.min(80, hit.distance * 2.5 + 2);
+        } else {
+          u0.uHasPlane.value = 0;
+          v.beamLen = 40;
+        }
         v.lastDir.copy(tmpDir);
         v.lastPos = (v.lastPos || new THREE.Vector3()).copy(pos);
         v.dirtyBeam = false;
