@@ -9,10 +9,12 @@ import { dmxStatus, liveUniverses } from '../core/dmx.js';
 import { THEMES } from './themes.js';
 import { LAYOUT_PRESETS, applyPreset } from './layout.js';
 import { panelList, panelWhere, movePanel } from './docks.js';
+import { openLogin, logout, refreshAccount } from './account.js';
 import { VIEW_LAYOUTS } from '../three/multiView.js';
 import * as src from '../io/sources.js';
 
 const PAGES = [
+  ['account', 'GDTF Share-account', 'fixture'],
   ['algemeen', 'Algemeen', 'gear'],
   ['weergave', 'Rendering', 'bulb'],
   ['vensters', 'Vensters & indeling', 'grid'],
@@ -160,13 +162,31 @@ const pages = {
     ];
   },
 
+  account: () => {
+    const box = h('div', {});
+    const draw = (st) => {
+      clear(box);
+      if (st.unavailable) { box.append(h('p', { class: 'hint' }, 'Inloggen bij GDTF Share kan alleen in de Mac-app.')); return; }
+      box.append(
+        row('Status', h('b', {}, st.saved ? `Ingelogd als ${st.user}` : 'Niet ingelogd')),
+        row('', h('div', { class: 'btns' },
+          st.saved ? h('button', { class: 'btn sm', onclick: async () => { await logout(); reopen('account'); } }, 'Uitloggen') : null,
+          h('button', { class: `btn sm ${st.saved ? '' : 'primary'}`, onclick: () => { closeCurrent(); openLogin(); } }, st.saved ? 'Ander account…' : 'Inloggen…'))));
+    };
+    refreshAccount().then(draw);
+    return [
+      sec('GDTF Share',
+        h('p', { class: 'hint' }, 'Met je (gratis) GDTF Share-account zie je alle fixtures van GDTF Share in de Bibliotheek, en krijgen lampen het echte 3D-model van de fabrikant. Je login staat altijd ook rechtsboven in de balk.'),
+        box),
+    ];
+  },
+
   bibliotheek: () => {
     const gs = h('div', { class: 'hint' }, 'Status laden…');
-    src.gsStatus().then((st) => {
-      clear(gs).append(st.saved ? h('span', {}, `Ingelogd als ${st.user}. `) : h('span', {}, 'Niet ingelogd. '),
-        st.saved ? h('button', { class: 'btn sm', onclick: async () => { await src.gsLogout(); toast('Uitgelogd'); reopen('bibliotheek'); } }, 'Uitloggen')
-          : h('button', { class: 'btn sm', onclick: () => { closeCurrent(); window.__rvActions?.fixtureBrowser('gdtf'); } }, 'Inloggen'));
-    }).catch(() => { gs.textContent = 'Alleen in de Mac-app.'; });
+    refreshAccount().then((st) => {
+      clear(gs).append(st.unavailable ? 'Alleen in de Mac-app.' : st.saved ? h('span', {}, `Ingelogd als ${st.user}. `) : h('span', {}, 'Niet ingelogd. '),
+        st.unavailable ? '' : h('button', { class: 'btn sm', onclick: () => reopen('account') }, 'Account…'));
+    });
     return [
       sec('Fixturebronnen',
         row('Open Fixture Library', check(...pf('sources.ofl'), 'Gratis, zonder account (± 700 fixtures)')),
@@ -188,7 +208,7 @@ const pages = {
   toetsen: () => [sec('Sneltoetsen', h('div', { class: 'keys' }, ...[
     ['W / E / Q', 'Verplaatsen / draaien / selecteren'], ['Tab', 'Stage ↔ Bouwen'], ['1 2 3 4', '3D / boven / voor / zij'],
     ['F', 'Inzoomen op selectie'], ['A', 'Richten op klik'], ['M', 'Meten'], ['S', 'Uitlijnen aan/uit'], ['L', 'Labels aan/uit'],
-    ['⌘D', 'Dupliceren'], ['⌘C / ⌘X / ⌘V', 'Kopiëren / knippen / plakken'], ['⌫', 'Verwijderen'], ['⌘F', 'Fixture zoeken in bibliotheek'],
+    ['⌘K', 'Zoek een functie (alles is hier te vinden)'], ['⌘D', 'Dupliceren'], ['⌘C / ⌘X / ⌘V', 'Kopiëren / knippen / plakken'], ['⌫', 'Verwijderen'], ['⌘F', 'Fixture zoeken in bibliotheek'],
     ['B / O / I / P / U', 'Venster Bibliotheek / Ontwerp / Eigenschappen / Patch / Universes aan/uit'], ['Rechtsklik', 'Menu (ook ctrl+klik of twee vingers op de trackpad)'], ['⌘Z / ⇧⌘Z', 'Ongedaan maken / opnieuw'], ['⌘S', 'Opslaan'], ['⌘,', 'Instellingen'],
     ['⇧ / ⌘ + klik', 'Meerdere selecteren'], ['⌘ + slepen', 'Rechthoek-selectie'], ['⌥ + klik', 'Truss van een fixture kiezen'],
     ['Pijltjes', 'Verschuiven (⇧ = grote stap, ⌥ = hoogte)'], ['Rechts slepen', 'Schuiven'], ['Dubbelklik', 'Inzoomen'],

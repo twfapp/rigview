@@ -49,7 +49,8 @@ function buildMenu() {
   const template = [
     ...(isMac ? [{ label: 'RigView', submenu: [
       { role: 'about', label: 'Over RigView' }, { type: 'separator' },
-      { label: 'Instellingen…', accelerator: 'Cmd+,', click: cmd('settings') }, { type: 'separator' },
+      { label: 'Instellingen…', accelerator: 'Cmd+,', click: cmd('settings') },
+      { label: 'GDTF Share-account…', click: cmd('account') }, { type: 'separator' },
       { role: 'hide', label: 'Verberg RigView' }, { role: 'hideOthers', label: 'Verberg andere' }, { type: 'separator' },
       { role: 'quit', label: 'Stop RigView' }] }] : []),
     { label: 'Bestand', submenu: [
@@ -109,6 +110,7 @@ function buildMenu() {
       { role: 'minimize', label: 'Minimaliseren' },
     ] },
     { label: 'Help', submenu: [
+      { label: 'Zoek een functie…', accelerator: 'CmdOrCtrl+K', click: cmd('palette') },
       { label: 'Handleiding', click: cmd('help') },
     ] },
   ];

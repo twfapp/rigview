@@ -214,7 +214,7 @@ export function initLibraryPanel(actions) {
     const foot = h('div', { class: 'lib-foot' },
       cat ? `${cat.count.toLocaleString('nl-NL')} fixtures ingebouwd` : 'Bibliotheek laden…',
       st.state === 'ready' ? ` · ${st.count.toLocaleString('nl-NL')} uit GDTF Share` : '',
-      st.state === 'login' ? h('span', {}, ' · ', h('a', { href: '#', onclick: (e) => { e.preventDefault(); actions.fixtureBrowser('gdtf'); } }, 'GDTF Share koppelen')) : '',
+      st.state === 'login' ? h('div', { class: 'lib-login' }, h('span', {}, 'Log in bij GDTF Share voor duizenden extra fixtures en echte 3D-modellen.'), h('button', { class: 'btn sm primary', onclick: () => import('./account.js').then((m) => m.openLogin()) }, 'Inloggen')) : '',
       st.state === 'loading' ? ' · GDTF Share laden…' : '');
     body.append(foot);
   }
@@ -278,4 +278,5 @@ export function initLibraryPanel(actions) {
   on('library', soon);
   on('doc', ({ reason } = {}) => { if (reason === 'types' || reason === 'load') soon(); });
   on('focus-library-search', () => setTimeout(() => searchInp?.focus(), 30));
+  on('library-query', (q) => { mode = 'fixtures'; query = q; renderPanel('lib'); setTimeout(() => searchInp?.focus(), 30); });
 }

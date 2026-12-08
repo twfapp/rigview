@@ -45,7 +45,10 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 | Onderdeel | Bestand |
 |---|---|
 | Vensters (tabbladen links/rechts/onder, verplaatsen, verbergen) | `docks.js` |
-| Bovenbalk (gereedschap, Stage/Bouwen, Vensters-menu) | `topbar.js` |
+| Alle functies per menu (menubalk, ⌘K, knoppen) — nieuwe functie? hier toevoegen | `../app/commands.js` |
+| Bovenbalk (menubalk, gereedschap, Stage/Bouwen, zoeken, account, DMX) | `topbar.js` |
+| Zoek een functie (⌘K) | `palette.js` |
+| GDTF Share-account (knop rechtsboven, inlogvenster) | `account.js` |
 | Venster Bibliotheek: merk → model → mode, A–Z, zoeken, objecten | `libraryPanel.js` |
 | Venster Ontwerp: objectenboom | `scenePanel.js` |
 | Venster Eigenschappen | `right.js` |
