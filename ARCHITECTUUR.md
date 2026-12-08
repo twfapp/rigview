@@ -56,6 +56,9 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 | Vensters Patch, Programmer, DMX-monitor, Netwerk | `bottom.js` |
 | Venster Universes (512-kanalenraster, slepen = herpatchen) | `universePanel.js` |
 | Venster Maten (toneel, trussen, afstanden, gemeten maten, notities, CSV) | `measurePanel.js` |
+| Bouwschema als PDF (A4: plot, truss-aanzichten, maten, fixturelijst, patch) | `../io/printPlan.js` |
+| Kijkposities, kijken vanaf een stoel, zaalfoto als achtergrond | `../app/viewpoints.js` |
+| Zaal bouwen (wanden, tribune, balkon) | `../app/actions/venue.js` |
 | Fixture-editor | `fixtureEditor.js` |
 | Instellingen (pagina's) | `settings.js` |
 | Thema's | `themes.js` |

@@ -64,7 +64,8 @@ function buildMenu() {
       { label: 'Patch naar ChamSys MagicQ (CSV)…', click: cmd('exportMagicQ') },
       { label: 'Patch naar Hog 4…', click: cmd('hogPatch') },
       { label: 'Patchlijst exporteren (CSV)…', click: cmd('exportPatch') },
-      { label: 'Screenshot opslaan…', accelerator: 'CmdOrCtrl+P', click: cmd('screenshot') },
+      { label: 'Bouwschema afdrukken (PDF, A4)…', accelerator: 'CmdOrCtrl+P', click: cmd('printPlan') },
+      { label: 'Screenshot opslaan…', accelerator: 'Shift+CmdOrCtrl+P', click: cmd('screenshot') },
       { type: 'separator' },
       isMac ? { role: 'close', label: 'Venster sluiten' } : { role: 'quit', label: 'Afsluiten' },
     ] },
@@ -201,6 +202,25 @@ ipcMain.handle('file:export', async (_e, { defaultName, data, filters, encoding 
   if (encoding === 'base64') fs.writeFileSync(r.filePath, Buffer.from(data, 'base64'));
   else fs.writeFileSync(r.filePath, data, 'utf8');
   return { path: r.filePath };
+});
+
+// Bouwschema: HTML → PDF (A4) via een onzichtbaar venster, daarna opslaan en openen
+ipcMain.handle('print:pdf', async (_e, { html, defaultName }) => {
+  const tmp = path.join(app.getPath('temp'), `rigview-print-${Date.now()}.html`);
+  fs.writeFileSync(tmp, html, 'utf8');
+  const pw = new BrowserWindow({ show: false, width: 1200, height: 900, webPreferences: { offscreen: false, javascript: false } });
+  try {
+    await pw.loadFile(tmp);
+    const pdf = await pw.webContents.printToPDF({ pageSize: 'A4', printBackground: true, preferCSSPageSize: true, margins: { marginType: 'none' } });
+    const r = await dialog.showSaveDialog(win, { defaultPath: defaultName, filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+    if (r.canceled || !r.filePath) return null;
+    fs.writeFileSync(r.filePath, pdf);
+    shell.openPath(r.filePath);
+    return { path: r.filePath };
+  } finally {
+    pw.destroy();
+    fs.rmSync(tmp, { force: true });
+  }
 });
 
 ipcMain.handle('app:version', () => app.getVersion());

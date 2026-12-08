@@ -55,13 +55,6 @@ const frag = /* glsl */`
   varying vec3 vAxis;
   varying float vScale;
   void main() {
-    // Bundel loopt zacht uit op het oppervlak i.p.v. recht afgeknipt te worden
-    float surf = 1.0;
-    if (uHasPlane > 0.5) {
-      float sd = dot(uPlane.xyz, vWorld) + uPlane.w;
-      if (sd < 0.0) discard;
-      surf = smoothstep(0.0, 0.6, sd);
-    }
     // Kijkstraal camera → dit punt; dichtstbijzijnde punt van die straal tot de bundelas
     vec3 rd = normalize(vWorld - cameraPosition);
     vec3 w0 = cameraPosition - vOrigin;
@@ -71,6 +64,12 @@ const frag = /* glsl */`
     float sRay = (b * e - d) / den;            // positie langs de kijkstraal
     float tAx = (e - b * d) / den;             // positie langs de bundelas (wereld)
     float lenW = uLen * vScale;
+    // Camera binnen de bundel? Dan de binnenkant tekenen, anders alleen de buitenkant
+    // (de achterkant verdwijnt achter het oppervlak waar de bundel op valt → dat gaf een harde lijn).
+    float tCam = clamp(dot(cameraPosition - vOrigin, vAxis), 0.0, lenW);
+    float rCam = (uLens + uTan * tCam / vScale) * vScale;
+    bool camInside = length((cameraPosition - vOrigin) - vAxis * tCam) < rCam;
+    if (gl_FrontFacing == camInside) discard;
     tAx = clamp(tAx, 0.0, lenW);
     vec3 pRay = cameraPosition + rd * max(sRay, 0.0);
     vec3 pAx = vOrigin + vAxis * tAx;
@@ -92,13 +91,21 @@ const frag = /* glsl */`
       q = vec2(c * q.x - sn * q.y, sn * q.x + c * q.y);
       g = texture2D(uGobo, 0.5 + 0.5 * q * 0.96).r;
     }
+    // Zacht uitlopen op het oppervlak waar de bundel op valt (geen naad)
+    float surf = 1.0;
+    if (uHasPlane > 0.5) {
+      float sdF = dot(uPlane.xyz, vWorld) + uPlane.w;
+      if (sdF < -0.02) discard;
+      float sdP = dot(uPlane.xyz, pRay) + uPlane.w;
+      surf = smoothstep(0.0, 0.9, 0.5 * (max(sdP, 0.0) + max(sdF, 0.0)));
+    }
     float v = tAx / max(lenW, 1e-4);
     float fall = 1.0 / (1.0 + tAx * tAx * 0.012);
     float start = smoothstep(0.0, 0.02, v);
     float end = uHasPlane > 0.5 ? 1.0 : 1.0 - smoothstep(0.85, 1.0, v);
     // dikkere bundel = meer haze in de kijkstraal, maar niet onbeperkt
-    float thick = clamp(R * 1.4, 0.35, 1.6);
-    float a = uIntensity * uHaze * prof * fall * start * end * surf * g * 0.5 * thick;
+    float thick = clamp(R * 1.1, 0.35, 1.1);
+    float a = uIntensity * uHaze * prof * fall * start * end * surf * g * 0.34 * thick;
     gl_FragColor = vec4(uColor * a, 1.0);
   }
 `;
@@ -118,7 +125,7 @@ export function createBeam() {
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-    side: THREE.BackSide, // alleen de binnenkant: elke pixel één keer, dus geen dubbele lagen
+    side: THREE.DoubleSide, // de shader kiest: buitenkant, of binnenkant als je ín de bundel staat
   });
   const mesh = new THREE.Mesh(geo(), mat);
   mesh.frustumCulled = false;
@@ -148,8 +155,18 @@ const poolFrag = /* glsl */`
   uniform sampler2D uGobo;
   uniform float uHasGobo;
   uniform float uGoboRot;
+  uniform mat4 uClipInv;   // wereld → lokaal van het geraakte object
+  uniform vec3 uClipMin;
+  uniform vec3 uClipMax;
+  uniform float uHasClip;
   varying vec3 vWorld;
   void main() {
+    // alleen licht waar het geraakte oppervlak echt is (niet in de lucht naast de rand van het toneel)
+    if (uHasClip > 0.5) {
+      vec3 lp = (uClipInv * vec4(vWorld, 1.0)).xyz;
+      vec3 eps = vec3(0.01);
+      if (any(lessThan(lp, uClipMin - eps)) || any(greaterThan(lp, uClipMax + eps))) discard;
+    }
     vec3 d = vWorld - uEmit;
     float z = dot(d, uDir);
     if (z <= 0.01) discard;
@@ -173,6 +190,7 @@ export function createPool() {
       uEmit: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(0, -1, 0) }, uRight: { value: new THREE.Vector3(1, 0, 0) }, uUp: { value: new THREE.Vector3(0, 0, 1) },
       uTan: { value: 0.2 }, uColor: { value: new THREE.Color(1, 1, 1) }, uIntensity: { value: 1 }, uEdge: { value: 0.3 },
       uGobo: { value: whiteTex }, uHasGobo: { value: 0 }, uGoboRot: { value: 0 },
+      uClipInv: { value: new THREE.Matrix4() }, uClipMin: { value: new THREE.Vector3() }, uClipMax: { value: new THREE.Vector3() }, uHasClip: { value: 0 },
     },
     vertexShader: poolVert, fragmentShader: poolFrag,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,

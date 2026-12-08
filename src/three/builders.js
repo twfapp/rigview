@@ -439,7 +439,46 @@ export function buildFixture(o, type) {
   return { root, mount, yoke, head, emitter, lensMat, lensR, meshes, modelScale };
 }
 
+// Tribune: oplopende rijen met stoelen (stoelen als één InstancedMesh → licht voor de grafische kaart).
+// Rij 1 staat op de positie van het object; volgende rijen naar achter (+z) en hoger.
+export function buildSeating(o) {
+  const W = o.width || 14, rows = Math.max(1, Math.round(o.rows || 10)), rd = o.rowDepth || 0.9, rise = o.rise ?? 0.15;
+  const sw = o.seatWidth || 0.55, aisle = o.aisle ?? 1.2;
+  const g = new THREE.Group();
+  // treden
+  const stepGeos = [];
+  for (let i = 0; i < rows; i++) {
+    const hgt = Math.max(0.02, i * rise + 0.02);
+    const b = new THREE.BoxGeometry(W, hgt, rd);
+    b.translate(0, hgt / 2, i * rd + rd / 2);
+    stepGeos.push(b);
+  }
+  const steps = new THREE.Mesh(mergeGeometries(stepGeos), stdMat('#1d1d21', { rough: 0.95 }));
+  steps.receiveShadow = true; steps.userData.solid = true;
+  g.add(steps);
+  // stoelen
+  const seatG = mergeGeometries([
+    new THREE.BoxGeometry(sw * 0.86, 0.08, 0.45).translate(0, 0.45, -0.02),
+    new THREE.BoxGeometry(sw * 0.86, 0.5, 0.07).translate(0, 0.72, 0.22).rotateX(0),
+    new THREE.BoxGeometry(0.05, 0.45, 0.4).translate(-sw * 0.45, 0.225, 0),
+    new THREE.BoxGeometry(0.05, 0.45, 0.4).translate(sw * 0.45, 0.225, 0),
+  ]);
+  const perSide = Math.max(1, Math.floor(((W - aisle) / 2) / sw));
+  const xs = [];
+  for (let k = 0; k < perSide; k++) { const x = aisle / 2 + sw / 2 + k * sw; xs.push(x, -x); }
+  const inst = new THREE.InstancedMesh(seatG, stdMat(o.color || '#5a1f24', { rough: 0.85 }), xs.length * rows);
+  const m = new THREE.Matrix4();
+  let n = 0;
+  for (let i = 0; i < rows; i++) for (const x of xs) { m.makeTranslation(x, i * rise + 0.02, i * rd + rd * 0.5); inst.setMatrixAt(n++, m); }
+  inst.instanceMatrix.needsUpdate = true;
+  inst.receiveShadow = true;
+  g.add(inst);
+  g.userData.seatCount = n;
+  return g;
+}
+
 export const builders = {
+  seating: buildSeating,
   truss: buildTruss, pipe: buildPipe, stage: buildStage, box: buildBox,
   wall: buildWall, screen: buildScreen, person: buildPerson, floor: buildFloor,
 };

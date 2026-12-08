@@ -20,9 +20,10 @@ const DIMS = {
   wall: [['width', 'Breedte', 'm', 0.2, 80], ['height', 'Hoogte', 'm', 0.2, 30], ['thickness', 'Dikte', 'm', 0.01, 2]],
   screen: [['width', 'Breedte', 'm', 0.2, 40], ['height', 'Hoogte', 'm', 0.2, 20], ['brightness', 'Helderheid', '', 0, 1]],
   person: [['height', 'Lengte', 'm', 0.5, 2.5]],
+  seating: [['width', 'Breedte', 'm', 2, 80], ['rows', 'Rijen', '', 1, 60], ['rowDepth', 'Rijdiepte', 'm', 0.6, 1.5], ['rise', 'Stijging per rij', 'm', 0, 0.6], ['seatWidth', 'Stoelbreedte', 'm', 0.4, 0.8], ['aisle', 'Gangpad midden', 'm', 0, 4]],
   floor: [['width', 'Breedte', 'm', 1, 200], ['depth', 'Diepte', 'm', 1, 200]],
 };
-const TYPE_NAMES = { truss: 'Truss', pipe: 'Trekstang', stage: 'Toneel', box: 'Blok', wall: 'Wand', screen: 'LED-scherm', person: 'Persoon', floor: 'Vloer', fixture: 'Fixture' };
+const TYPE_NAMES = { truss: 'Truss', pipe: 'Trekstang', stage: 'Toneel', box: 'Blok', wall: 'Wand', screen: 'LED-scherm', person: 'Persoon', seating: 'Tribune', floor: 'Vloer', fixture: 'Fixture' };
 
 // 3D-model: nagebouwd of echt (van de fabrikant, via GDTF Share)
 function modelRow(t) {

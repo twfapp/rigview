@@ -165,6 +165,7 @@ export const OBJECT_CATALOG = [
   { type: 'box', name: 'Blok / decorstuk', icon: 'box', defaults: { width: 1, height: 1, depth: 1, color: '#8a8f99' } },
   { type: 'wall', name: 'Wand / cyclorama', icon: 'wall', defaults: { width: 12, height: 7, thickness: 0.05, color: '#e8e6e0' } },
   { type: 'screen', name: 'LED-scherm', icon: 'screen', defaults: { width: 4, height: 2.25, color: '#1a3cff', brightness: 0 } },
+  { type: 'seating', name: 'Tribune / stoelrijen', icon: 'grid', defaults: { width: 14, rows: 10, rowDepth: 0.9, rise: 0.15, seatWidth: 0.55, aisle: 1.2, color: '#5a1f24' } },
   { type: 'person', name: 'Persoon (schaal 1,80 m)', icon: 'person', defaults: { height: 1.8, color: '#c9c3b8' } },
   { type: 'floor', name: 'Zaalvloer', icon: 'floor', defaults: { width: 40, depth: 40, color: '#141416' } },
 ];

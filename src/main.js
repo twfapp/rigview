@@ -14,6 +14,7 @@ import { initLibraryPanel } from './ui/libraryPanel.js';
 import { initScenePanel } from './ui/scenePanel.js';
 import { initUniversePanel } from './ui/universePanel.js';
 import { initMeasurePanel } from './ui/measurePanel.js';
+import { initViewpoints } from './app/viewpoints.js';
 import { initDocks } from './ui/docks.js';
 import { initRight } from './ui/right.js';
 import { initBottom } from './ui/bottom.js';
@@ -55,7 +56,7 @@ initPerformance(() => {
 // 3D-weergave
 ctx.viewport = new Viewport(document.getElementById('viewport'));
 ctx.center = document.getElementById('center');
-window.__rv = { viewport: ctx.viewport, state, ingestFrames };
+window.__rv = { viewport: ctx.viewport, state, ingestFrames, printHtml: () => import('./io/printPlan.js').then((m) => m.buildPrintHtml()) };
 ctx.viewport.syncAll();
 ctx.viewport.onSettings(state.doc.settings);
 
@@ -69,6 +70,7 @@ initRight(actions);
 initBottom(actions);
 initUniversePanel();
 initMeasurePanel();
+initViewpoints();
 initLayout();
 initMultiView(ctx.viewport);
 

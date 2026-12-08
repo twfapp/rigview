@@ -89,6 +89,7 @@ export const fixtureRenderMethods = {
           v.hitPoint = (v.hitPoint || new THREE.Vector3()).copy(hit.point);
           v.hitNormal = (v.hitNormal || new THREE.Vector3()).copy(nrm);
           v.hitDist = hit.distance;
+          v.hitObj = hit.object;
           u0.uPlane.value.set(nrm.x, nrm.y, nrm.z, -nrm.dot(hit.point));
           u0.uHasPlane.value = 1;
           v.beamLen = Math.min(80, hit.distance * 2.5 + 2);
@@ -96,6 +97,7 @@ export const fixtureRenderMethods = {
           u0.uHasPlane.value = 0;
           v.beamLen = 40;
           v.hitPoint = null;
+          v.hitObj = null;
         }
         v.lastDir.copy(tmpDir);
         v.lastPos = (v.lastPos || new THREE.Vector3()).copy(pos);
@@ -181,6 +183,15 @@ export const fixtureRenderMethods = {
     u.uHasGobo.value = gTex ? 1 : 0;
     if (gTex) u.uGobo.value = gTex;
     u.uGoboRot.value = v.goboAngle;
+    // lichtvlek afsnijden op de randen van het geraakte object
+    const ho = v.hitObj;
+    if (ho && ho.geometry) {
+      if (!ho.geometry.boundingBox) ho.geometry.computeBoundingBox();
+      u.uClipInv.value.copy(ho.matrixWorld).invert();
+      u.uClipMin.value.copy(ho.geometry.boundingBox.min);
+      u.uClipMax.value.copy(ho.geometry.boundingBox.max);
+      u.uHasClip.value = 1;
+    } else u.uHasClip.value = 0;
     pool.visible = true;
   },
 

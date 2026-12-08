@@ -34,6 +34,7 @@ window.addEventListener('keydown', (e) => {
   if (mod && k === 'x') { e.preventDefault(); cutSel(); return; }
   if (mod && k === 'v') { e.preventDefault(); paste(); return; }
   if (mod && k === 'f') { e.preventDefault(); actions.showPanel('lib'); return; }
+  if (mod && k === 'p') { e.preventDefault(); if (e.shiftKey) import('./viewbar.js').then((m) => m.screenshot()); else import('../io/printPlan.js').then((m) => m.printPlan()); return; }
   if (mod && k === 'k') { e.preventDefault(); import('../ui/palette.js').then((m) => m.openPalette()); return; }
   if (mod && k === 'a') { e.preventDefault(); select(fixtures().filter((f) => !f.locked).map((f) => f.id)); return; }
   if (mod) return;

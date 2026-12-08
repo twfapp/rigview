@@ -34,7 +34,8 @@ export function commands() {
     { menu: 'Bestand', label: 'Openen…', key: `${M}O`, run: actions.open, kw: 'rigview bestand laden' },
     { menu: 'Bestand', label: 'Opslaan', key: `${M}S`, run: () => saveDoc(), sep: true },
     { menu: 'Bestand', label: 'Opslaan als…', key: `⇧${M}S`, run: () => saveDoc({ saveAs: true }) },
-    { menu: 'Bestand', label: 'Screenshot opslaan…', key: `${M}P`, run: () => import('./viewbar.js').then((m) => m.screenshot()), kw: 'afbeelding png foto plot', sep: true },
+    { menu: 'Bestand', label: 'Bouwschema afdrukken (PDF, A4)…', key: `${M}P`, run: () => import('../io/printPlan.js').then((m) => m.printPlan()), kw: 'print plot pdf bouwtekening fixturelijst maten', sep: true },
+    { menu: 'Bestand', label: 'Screenshot opslaan…', key: `⇧${M}P`, run: () => import('./viewbar.js').then((m) => m.screenshot()), kw: 'afbeelding png foto' },
     { menu: 'Bestand', label: 'Patch naar ChamSys MagicQ (CSV)…', run: actions.exportMagicQ, kw: 'export console lichttafel import heads' },
     { menu: 'Bestand', label: 'Patch naar Hog 4…', run: actions.hogPatch, kw: 'export console lichttafel hedgehog' },
     { menu: 'Bestand', label: 'Patchlijst exporteren (CSV)…', run: actions.exportPatch, kw: 'excel export' },
@@ -61,6 +62,7 @@ export function commands() {
     { menu: 'Bewerken', label: 'Alles tonen', run: () => updateMany(state.doc.objects.filter((o) => o.hidden).map((o) => o.id), { hidden: false }, { label: 'Getoond' }), when: () => state.doc.objects.some((o) => o.hidden) },
 
     // ---------- Toevoegen ----------
+    { menu: 'Toevoegen', label: 'Zaal bouwen (wanden, stoelen, balkon)…', run: () => import('./actions/venue.js').then((m) => m.venueDialog()), kw: 'theater zaal venue tribune stoelen balkon' },
     { menu: 'Toevoegen', label: 'Fixture uit de bibliotheek…', key: `${M}F`, run: () => actions.showPanel('lib'), kw: 'lamp moving head zoeken' },
     { menu: 'Toevoegen', label: 'Fixture online zoeken (GDTF Share)…', run: () => actions.fixtureBrowser('gdtf'), kw: 'download lamp' },
     { menu: 'Toevoegen', label: 'GDTF-bestand importeren…', run: actions.importGdtf, kw: 'gdtf file' },
@@ -88,6 +90,9 @@ export function commands() {
     { menu: 'Beeld', label: 'Vooraanzicht', key: '3', run: () => vp().setView('front') },
     { menu: 'Beeld', label: 'Zijaanzicht', key: '4', run: () => vp().setView('side') },
     { menu: 'Beeld', label: 'Alles in beeld', key: 'F', run: () => vp().frameObjects() },
+    { menu: 'Beeld', label: 'Kijken vanaf een stoel…', run: () => import('./viewpoints.js').then((m) => m.pickSeat()), kw: 'zaal publiek zitplaats camera', sep: true },
+    { menu: 'Beeld', label: 'Huidige kijkpositie bewaren…', run: () => import('./viewpoints.js').then((m) => m.saveCurrent()), kw: 'camera view opslaan' },
+    { menu: 'Beeld', label: 'Zaalfoto als achtergrond…', run: () => import('./viewpoints.js').then((m) => m.addPhoto()), kw: 'foto zaal achtergrond theater realistisch' },
     { menu: 'Beeld', label: 'Fixturenummers', key: 'L', run: setS('labels'), checked: () => !!s.labels, sep: true },
     { menu: 'Beeld', label: 'Uitlijnen op raster', key: 'S', run: setS('snap'), checked: () => !!s.snap, kw: 'snap' },
     { menu: 'Beeld', label: 'Meerdere aanzichten', items: Object.entries(VIEW_LAYOUTS).map(([k, n]) => ({ label: n, checked: String(getPrefs().views.layout) === k, onClick: () => setPref('views.layout', k) })), sep: true, run: () => actions.settings('vensters'), kw: 'vier views splitsen' },

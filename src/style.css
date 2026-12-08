@@ -466,3 +466,11 @@ body.panel-drag #sideL, body.panel-drag #sideR, body.panel-drag #bottom { box-sh
 .meas-row.sub .meas-title { font-weight: 400; font-size: 11.5px; }
 .meas-gap { padding: 3px 10px 3px 28px; font-size: 11px; color: var(--accent); border-bottom: 1px dashed var(--line); }
 .meas .toolbar { flex-wrap: wrap; }
+.photo-panel { position: absolute; right: 12px; top: 56px; z-index: 5; width: 260px; background: color-mix(in srgb, var(--panel-2) 94%, transparent); border: 1px solid var(--line-2); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+.photo-panel label { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--text-2); }
+.photo-panel input[type=range] { width: 110px; }
+.photo-panel .btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.venue-form { display: flex; flex-direction: column; gap: 6px; min-width: 400px; }
+.venue-form h5 { margin: 10px 0 2px; font-size: 12px; }
+.venue-form .row { display: grid; grid-template-columns: 1fr 110px auto; align-items: center; gap: 8px; }
+.vp-name { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -1,4 +1,5 @@
 // De 3D-viewport: kern (renderer, scène, renderlus).
+import { getPrefs } from '../core/prefs.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { TransformControls } from 'three/examples/jsm/controls/TransformControls.js';
@@ -52,8 +53,10 @@ export class Viewport {
     // fabrieksmodel klaar met laden → fixtures opnieuw opbouwen
     let modelT;
     on('gdtf-model-ready', () => { clearTimeout(modelT); modelT = setTimeout(() => this.syncAll({ reason: 'types' }), 150); });
-    on('object', ({ id, patch }) => this.onObjectPatch(id, patch));
-    on('selection', () => this.onSelection());
+    on('object', ({ id, patch }) => { this._labelsDirty = true; this.onObjectPatch(id, patch); });
+    on('selection', () => { this._labelsDirty = true; this.onSelection(); });
+    on('doc', () => { this._labelsDirty = true; });
+    on('changed', () => { this._labelsDirty = true; });
     on('settings', (s) => this.onSettings(s));
 
     // Renderlus met fps-limiet; op de achtergrond (venster niet actief/verborgen) bijna stil
@@ -147,6 +150,9 @@ export class Viewport {
     c.maxPolarAngle = Math.PI * 0.495;
     c.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
     this.orbit = c;
+    // tijdens draaien/zoomen tijdelijk een lagere resolutie: voelt veel vloeiender
+    c.addEventListener('start', () => { clearTimeout(this._interT); if (!this._interacting) { this._interacting = true; this._applyRes(); } });
+    c.addEventListener('end', () => { clearTimeout(this._interT); this._interT = setTimeout(() => { this._interacting = false; this._applyRes(); }, 220); });
 
     const t = new TransformControls(this.camera, this.renderer.domElement);
     t.setSize(0.9);
@@ -193,11 +199,34 @@ export class Viewport {
   }
 
   _applyQuality() {
-    const q = QUALITY[state.doc?.settings?.quality] || QUALITY.medium;
-    this.renderer.setPixelRatio(Math.min(q.pixelRatio, window.devicePixelRatio || 1));
-    this.composer.setPixelRatio?.(Math.min(q.pixelRatio, window.devicePixelRatio || 1));
+    this._dynScale = 1;
+    this._applyRes();
     this._buildLightPool();
     this.resize();
+  }
+
+  // Resolutie = kwaliteit × automatische schaal (zakt bij lage fps) × interactie (lager tijdens draaien)
+  _applyRes() {
+    const q = QUALITY[state.doc?.settings?.quality] || QUALITY.medium;
+    const base = Math.min(q.pixelRatio, window.devicePixelRatio || 1);
+    const pr = Math.max(0.5, base * (this._dynScale || 1) * (this._interacting ? 0.7 : 1));
+    if (Math.abs(pr - (this._pr || 0)) < 0.01) return;
+    this._pr = pr;
+    this.renderer.setPixelRatio(pr);
+    this.composer.setPixelRatio?.(pr);
+    this.resize();
+  }
+
+  // Automatisch bijsturen: te traag → resolutie omlaag, ruim snel genoeg → weer omhoog
+  _adapt(fps) {
+    if (getPrefs?.().perf?.adaptive === false) return;
+    const q = QUALITY[state.doc?.settings?.quality] || QUALITY.medium;
+    if (document.hidden || !document.hasFocus() || this._interacting) return;
+    this._slow = fps < q.fps * 0.7 ? (this._slow || 0) + 1 : 0;
+    this._fast = fps >= q.fps * 0.92 ? (this._fast || 0) + 1 : 0;
+    const s = this._dynScale || 1;
+    if (this._slow >= 3 && s > 0.55) { this._dynScale = Math.max(0.55, s - 0.1); this._slow = 0; this._applyRes(); }
+    else if (this._fast >= 8 && s < 1) { this._dynScale = Math.min(1, s + 0.05); this._fast = 0; this._applyRes(); }
   }
 
 
@@ -222,12 +251,18 @@ export class Viewport {
     const dt = this.clock.getDelta();
     this._frameDt = Math.min(0.1, dt);
     this._fpsAcc = (this._fpsAcc || 0) + dt; this._fpsN = (this._fpsN || 0) + 1;
-    if (this._fpsAcc > 0.5) { this.fps = Math.round(this._fpsN / this._fpsAcc); this._fpsAcc = 0; this._fpsN = 0; emit('fps', this.fps); }
+    if (this._fpsAcc > 0.5) { this.fps = Math.round(this._fpsN / this._fpsAcc); this._fpsAcc = 0; this._fpsN = 0; emit('fps', this.fps); this._adapt(this.fps); }
     if (!state.doc) return;
     this.orbit.update();
     this._updateFixtures(this.clock.elapsedTime);
     this.composer.render();
-    this.labelRenderer.render(this.scene, this.camera);
+    // labels (HTML) alleen bijwerken als de camera of het ontwerp veranderd is: scheelt veel werk
+    const m = this.camera.matrixWorld.elements, pm = this.camera.projectionMatrix.elements;
+    const key = m[0] + m[5] * 3 + m[10] * 7 + m[12] * 11 + m[13] * 13 + m[14] * 17 + pm[0] * 19 + pm[5] * 23;
+    if (key !== this._labelKey || this._labelsDirty || (this._labelTick = (this._labelTick || 0) + 1) % 30 === 0) {
+      this._labelKey = key; this._labelsDirty = false;
+      this.labelRenderer.render(this.scene, this.camera);
+    }
   }
 
   screenshot() {
