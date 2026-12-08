@@ -54,8 +54,11 @@ function qlcAttr(ch) {
       if (/magenta/.test(name)) return 'magenta';
       if (/yellow/.test(name)) return 'yellow';
       if (/cto|ctc|ctb|temp/.test(name)) return 'ctc';
+      if (/time|speed|fine|rotat|spin|scroll|effect|fx|function|mode\b/.test(name)) return 'none';
       return byte === '1' ? 'none' : 'colorWheel';
-    case 'Gobo': return /rot|index|spin/.test(name) && !arr(ch.Capability).some((c) => c.Preset === 'GoboMacro') ? 'goboRot' : (byte === '1' ? 'none' : 'gobo');
+    case 'Gobo':
+      if (/time|speed|fine|function|mode\b/.test(name)) return 'none';
+      return /rot|index|spin/.test(name) && !arr(ch.Capability).some((c) => c.Preset === 'GoboMacro') ? 'goboRot' : (byte === '1' ? 'none' : 'gobo');
     case 'Shutter': return /iris/.test(name) ? 'iris' : 'shutter';
     case 'Beam':
       if (/zoom/.test(name)) return 'zoom';
@@ -91,22 +94,23 @@ function shutterMapOf(ch) {
 }
 
 function wheelOf(ch) {
+  // alle slots bewaren; kleur uit de kleurcode, anders uit de naam (RigView leest namen bij het afspelen)
   const out = [];
   for (const c of capsOf(ch)) {
-    if ((c.preset === 'ColorMacro' || c.preset === 'ColorDoubleMacro') && /^#[0-9a-f]{6}$/i.test(c.res1)) out.push({ from: c.min, to: c.max, color: c.res1.toLowerCase(), name: c.text });
-    else if (!c.preset && /^(open|white)$/i.test(c.text.trim())) out.push({ from: c.min, to: c.max, color: '#ffffff', name: c.text });
+    const hex = /^#[0-9a-f]{6}$/i.test(c.res1) ? c.res1.toLowerCase() : null;
+    out.push({ from: c.min, to: c.max, color: hex || undefined, name: c.text });
   }
   return out.length ? out : null;
 }
 
 function goboOf(ch) {
+  // alle slots bewaren; afbeelding als QLC+ die heeft, anders naam ("Gobo 3") → standaardgobo bij afspelen
   const out = [];
   for (const c of capsOf(ch)) {
-    if (c.preset === 'GoboMacro' || c.preset === 'GoboShakeMacro') {
-      const open = /open/i.test(c.res1) || /^open/i.test(c.text);
-      if (!open && c.res1) usedGobos.add(c.res1);
-      out.push({ from: c.min, to: c.max, img: open ? null : c.res1 || null, name: c.text, shake: c.preset === 'GoboShakeMacro' || undefined });
-    } else if (/^open/i.test(c.text.trim())) out.push({ from: c.min, to: c.max, img: null, name: c.text });
+    const isImg = c.res1 && /\.(svg|png|jpg)$/i.test(c.res1);
+    const open = /open\.svg$/i.test(c.res1) || (/^\s*open\b/i.test(c.text) && !/\//.test(c.text));
+    if (isImg && !open) usedGobos.add(c.res1);
+    out.push({ from: c.min, to: c.max, img: isImg && !open ? c.res1 : null, name: c.text, shake: c.preset === 'GoboShakeMacro' || undefined });
   }
   return out.length ? out : null;
 }
@@ -154,7 +158,7 @@ for (const man of fs.readdirSync(qlcDir)) {
       const names = arr(m.Channel).map((c) => (typeof c === 'object' ? c['#text'] : c));
       if (!names.length) continue;
       const phys = physOf(m.Physical, basePhys);
-      const chans = []; let shutterMap = null, wheel = null, gobo = null, zoomInvert = false;
+      const chans = []; let shutterMap = null, wheel = null, gobo = null, gobo2 = null, zoomInvert = false;
       for (const n of names) {
         const ch = chMap.get(n);
         if (!ch) { chans.push(['none', String(n)]); continue; }
@@ -162,10 +166,10 @@ for (const man of fs.readdirSync(qlcDir)) {
         chans.push([a, String(n)]);
         if (a === 'shutter' && !shutterMap) shutterMap = shutterMapOf(ch);
         if (a === 'colorWheel' && !wheel) wheel = wheelOf(ch);
-        if (a === 'gobo' && !gobo) gobo = goboOf(ch);
+        if (a === 'gobo') { if (!gobo) gobo = goboOf(ch); else if (!gobo2) gobo2 = goboOf(ch); }
         if (a === 'zoom' && ch.Preset === 'BeamZoomBigSmall') zoomInvert = true;
       }
-      modes.push({ name: String(m.Name), channels: chans, shutterMap: shutterMap || undefined, wheel: wheel || undefined, gobo: gobo || undefined, zoomInvert: zoomInvert || undefined, phys });
+      modes.push({ name: String(m.Name), channels: chans, shutterMap: shutterMap || undefined, wheel: wheel || undefined, gobo: gobo || undefined, gobo2: gobo2 || undefined, zoomInvert: zoomInvert || undefined, phys });
     }
     if (!modes.length) continue;
     const p = modes[0].phys;

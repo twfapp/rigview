@@ -2,6 +2,8 @@ import { h, icon, clear, numInput, row, toast } from './dom.js';
 import { state, on, getObj, getType, updateObject, updateMany, selectedObjs, footprint, findFreeAddress, autoPatch, patchConflicts, select, children } from '../core/store.js';
 import { KINDS, isMoving } from '../core/library.js';
 import { registerPanel, isPanelShown } from './docks.js';
+import { universes, isUniverseLive } from '../core/dmx.js';
+import { wheelColor, wheelGobo } from '../core/wheels.js';
 import { realModelStatus, fetchRealModel } from '../app/actions/realModels.js';
 
 const GELS = [
@@ -32,6 +34,37 @@ function modelRow(t) {
   if (st === 'login') return line('3D-model: nagebouwd. Log in bij GDTF Share voor het echte model.', h('button', { class: 'btn sm', onclick: () => window.__rvActions?.fixtureBrowser('gdtf') }, 'Inloggen'));
   if (st === 'none') return line('3D-model: nagebouwd (niet gevonden in GDTF Share).');
   return line('3D-model: nagebouwd op de echte afmetingen.');
+}
+
+// Live DMX van deze lamp: per kanaal de waarde en wat RigView ervan maakt (kleur, gobo)
+function liveBox(o, t) {
+  const body = h('div', { class: 'live-ch' });
+  const box = h('div', { class: 'sec' }, h('h4', {}, 'Live DMX'), body);
+  const LBL = { colorWheel: 'Kleurwiel', gobo: 'Gobo', goboRot: 'Gobo draaien', intensity: 'Dimmer', shutter: 'Shutter', pan: 'Pan', tilt: 'Tilt', zoom: 'Zoom', prism: 'Prisma', red: 'Rood', green: 'Groen', blue: 'Blauw', white: 'Wit', cyan: 'Cyaan', magenta: 'Magenta', yellow: 'Geel', ctc: 'CTO', focus: 'Focus', iris: 'Iris', frost: 'Frost' };
+  let last = '';
+  const draw = () => {
+    if (!document.body.contains(box)) { clearInterval(timer); return; }
+    const uni = universes.get(o.universe);
+    if (!uni || !isUniverseLive(o.universe)) { if (last !== 'off') { clear(body).append(h('div', { class: 'hint' }, `Geen live data op universe ${o.universe}. De waarden verschijnen hier zodra je tafel stuurt.`)); last = 'off'; } return; }
+    const rows = [];
+    let gIdx = 0;
+    t.channels.forEach((c, i) => {
+      if (c.attr === 'none' || !LBL[c.attr] && !/Fine$/.test(c.attr)) return;
+      if (/Fine$/.test(c.attr)) return;
+      const val = uni.data[o.address - 1 + i] || 0;
+      let extra = null;
+      if (c.attr === 'colorWheel') { const col = wheelColor(t, val); extra = col ? h('span', { class: 'sw', style: { background: col } }) : h('span', { class: 'hint' }, 'open'); }
+      if (c.attr === 'gobo') { const list = gIdx++ === 0 ? t.gobo : t.gobo2; const g = wheelGobo(t, val, list); extra = g ? h('img', { class: 'gb', src: g.startsWith('data:') ? g : `./gobos/${g}` }) : h('span', { class: 'hint' }, 'open'); }
+      rows.push([`${i + 1}. ${LBL[c.attr]}${c.label ? ` · ${c.label}` : ''}`, val, extra, `${c.attr}:${val}`]);
+    });
+    const key = rows.map((r) => r[3]).join('|');
+    if (key === last) return;
+    last = key;
+    clear(body).append(...rows.map(([l, v, x]) => h('div', { class: 'live-row' }, h('span', { class: 'l' }, l), h('b', {}, String(v)), x || h('span', {}))));
+  };
+  const timer = setInterval(draw, 300);
+  setTimeout(draw, 0);
+  return box;
 }
 
 export function initRight(actions) {
@@ -121,6 +154,7 @@ export function initRight(actions) {
           h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!o.tiltInvert, onchange: (e) => updateObject(o.id, { tiltInvert: e.target.checked }, { label: 'Tilt invert' }) }), 'Tilt omkeren')));
       }
       out.push(p);
+      if (o.address) out.push(liveBox(o, t));
     }
 
     // Positie

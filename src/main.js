@@ -5,6 +5,7 @@
 //   src/app    – acties, sneltoetsen, menu's, Electron-koppeling
 //   src/io     – openen/opslaan/exporteren
 // Zie ARCHITECTUUR.md voor “welk onderdeel staat in welk bestand”.
+import { ingestFrames } from './core/dmx.js';
 import { state, loadDoc } from './core/store.js';
 import { theaterDoc } from './core/templates.js';
 import { Viewport } from './three/viewport.js';
@@ -53,7 +54,7 @@ initPerformance(() => {
 // 3D-weergave
 ctx.viewport = new Viewport(document.getElementById('viewport'));
 ctx.center = document.getElementById('center');
-window.__rv = { viewport: ctx.viewport, state };
+window.__rv = { viewport: ctx.viewport, state, ingestFrames };
 ctx.viewport.syncAll();
 ctx.viewport.onSettings(state.doc.settings);
 
@@ -75,6 +76,8 @@ initDragDrop();
 initContextMenu();
 initKeyboard();
 initAutosave();
+// lampen in Mijn bibliotheek de nieuwste kleur- en gobodata geven
+setTimeout(() => import('./app/actions/importCatalog.js').then((m) => m.refreshCatalogTypes()).catch(() => {}), 2500);
 if (isElectron) initElectron();
 ctx.viewport.setTool('move');
 

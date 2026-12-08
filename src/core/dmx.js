@@ -1,4 +1,5 @@
 // DMX-engine in het venster: houdt universes bij en vertaalt DMX naar lichtstatus per fixture.
+import { wheelColor, wheelGobo, goboChoices } from './wheels.js';
 import { state, getType, emit } from './store.js';
 import { cctToRgb, isMoving } from './library.js';
 
@@ -72,8 +73,7 @@ export function fixtureOutput(obj, timeSec) {
     const z = p.zoom != null ? p.zoom : 0.5;
     out.beam = type.beam.min + (type.beam.max - type.beam.min) * z;
     // preview-gobo: index in de gobolijst van het type (Programmer)
-    const slot = p.gobo != null && type.gobo ? type.gobo.filter((g) => g.img)[p.gobo] : null;
-    out.gobo = slot ? slot.img : null;
+    out.gobo = p.gobo != null ? (goboChoices(type)[p.gobo] || null) : null;
     out.goboSpin = p.goboSpin || 0;
     out.prism = !!p.prism && type.channels.some((c) => c.attr === 'prism');
     return out;
@@ -85,6 +85,7 @@ export function fixtureOutput(obj, timeSec) {
   const v = {};
   for (let i = 0; i < chs.length; i++) {
     const a = chs[i].attr;
+    if (a === 'gobo' && v.gobo != null && v.gobo2 == null) { v.gobo2 = d[base + i] || 0; continue; }
     if (a === 'none' || v[a] != null) continue;
     v[a] = d[base + i] || 0;
   }
@@ -117,9 +118,9 @@ export function fixtureOutput(obj, timeSec) {
   } else {
     c = baseColor(type, obj);
   }
-  if (v.colorWheel != null && type.wheel) {
-    const slot = type.wheel.find((s) => v.colorWheel >= s.from && v.colorWheel <= s.to);
-    if (slot) { const wc = hexToRgb(slot.color); c = c.map((x, i) => x * wc[i]); }
+  if (v.colorWheel != null) {
+    const wcol = wheelColor(type, v.colorWheel);
+    if (wcol) { const wc = hexToRgb(wcol); c = c.map((x, i) => x * wc[i]); }
   }
   if (v.ctc != null && v.ctc > 0 && (v.red == null)) {
     const warm = cctToRgb(3000); const k = n8(v.ctc);
@@ -142,10 +143,8 @@ export function fixtureOutput(obj, timeSec) {
 
   // Gobo (vaste of roterende gobo-wielkeuze) + rotatiesnelheid + prisma
   out.gobo = null; out.goboSpin = 0; out.prism = false;
-  if (v.gobo != null && type.gobo) {
-    const slot = type.gobo.find((g) => v.gobo >= g.from && v.gobo <= g.to);
-    out.gobo = slot?.img || null;
-  }
+  // twee gobowielen (vast + draaiend): het draaiende wiel (2e) gaat voor als dat niet open staat
+  if (v.gobo != null) out.gobo = (v.gobo2 != null && type.gobo2 ? wheelGobo(type, v.gobo2, type.gobo2) : null) || wheelGobo(type, v.gobo);
   if (v.goboRot != null && out.gobo) {
     // grof: 0–127 stand (index), 128–255 draaien; richting en snelheid uit de waarde
     out.goboSpin = v.goboRot > 135 ? ((v.goboRot - 135) / 120) * (v.goboRot > 195 ? -3 : 3) : 0;

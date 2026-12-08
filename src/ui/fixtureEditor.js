@@ -203,6 +203,9 @@ export function openFixtureEditor(startId) {
       { label: 'Annuleren' },
       { label: 'Opslaan', primary: true, onClick: () => {
         const strip = ({ where, embedded, ...rest }) => rest;
+        // zelf aangepast? dan nooit meer automatisch bijwerken vanuit de bibliotheek
+        const orig = new Map(loadLibrary().map((t) => [t.id, JSON.stringify(t)]));
+        types.forEach((t) => { if (t.where === 'lib' && orig.has(t.id) && orig.get(t.id) !== JSON.stringify(strip(t))) t.edited = true; });
         state.doc.customTypes = types.filter((t) => t.where === 'doc').map(strip);
         const libIds = new Set(types.filter((t) => t.where === 'lib').map((t) => t.id));
         // bibliotheek: wat in de editor als 'lib' staat; types die naar 'doc' verhuisd zijn eruit

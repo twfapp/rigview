@@ -16,6 +16,7 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 |---|---|
 | Ontwerp, selectie, ongedaan maken, patch-hulpfuncties | `store.js` |
 | Generieke fixtures (incl. zaal- en werklicht), kanaalfuncties, objectenlijst | `library.js` |
+| Kleur- en gobowielen uitlezen (naam → kleur, dichtstbijzijnde slot, standaardwiel) | `wheels.js` |
 | DMX → lichtstand (dimmer, kleur, pan/tilt, zoom, strobe) | `dmx.js` |
 | Testpatroon zonder console | `testpattern.js` |
 | Netwerkinstellingen naar de Mac-app sturen | `network.js` |

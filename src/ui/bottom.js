@@ -5,6 +5,7 @@ import { isMoving, ATTRS } from '../core/library.js';
 import { testPattern } from '../core/testpattern.js';
 import { registerPanel, renderPanel, isPanelShown, showPanel } from './docks.js';
 import { contextMenu } from './dom.js';
+import { goboChoices } from '../core/wheels.js';
 import { showContext } from '../app/contextmenu.js';
 
 // Vensters: Patch, Programmer, DMX-monitor, Netwerk (staan standaard onder, verplaatsbaar via docks.js)
@@ -139,7 +140,7 @@ export function initBottom(actions) {
     }
     function goboPicker() {
       const t = getType(fx[0].typeId);
-      const list = (t.gobo || []).filter((g) => g.img);
+      const list = goboChoices(t).map((img, i) => ({ img, name: `Gobo ${i + 1}` }));
       if (!list.length) return null;
       const cur = p0.gobo;
       return h('div', { style: { marginTop: '12px' } },
