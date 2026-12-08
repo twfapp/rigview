@@ -65,6 +65,7 @@ function buildMenu() {
       { label: 'Patch naar Hog 4…', click: cmd('hogPatch') },
       { label: 'Patchlijst exporteren (CSV)…', click: cmd('exportPatch') },
       { label: 'Bouwschema afdrukken (PDF, A4)…', accelerator: 'CmdOrCtrl+P', click: cmd('printPlan') },
+      { label: 'Maten afdrukken (PDF, A4)…', click: cmd('printMaten') },
       { label: 'Screenshot opslaan…', accelerator: 'Shift+CmdOrCtrl+P', click: cmd('screenshot') },
       { type: 'separator' },
       isMac ? { role: 'close', label: 'Venster sluiten' } : { role: 'quit', label: 'Afsluiten' },

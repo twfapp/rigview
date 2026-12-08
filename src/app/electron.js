@@ -38,6 +38,7 @@ export function initElectron() {
     const m = {
       palette: () => import('../ui/palette.js').then((m) => m.openPalette()), account: () => import('../ui/account.js').then((m) => m.openLogin()),
       printPlan: () => import('../io/printPlan.js').then((m) => m.printPlan()),
+      printMaten: () => import('../io/printPlan.js').then((m) => m.printPlan({ only: ['maten', 'truss'] })),
       exportMagicQ: actions.exportMagicQ, hogPatch: actions.hogPatch,
       cut: cutSel, copy: copySel, paste: () => paste(), delete: actions.remove, findFixture: () => actions.showPanel('lib'),
       new: newDoc, open: actions.open, save: () => saveDoc(), saveAs: () => saveDoc({ saveAs: true }), exportPatch, screenshot,

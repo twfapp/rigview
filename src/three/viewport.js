@@ -151,8 +151,8 @@ export class Viewport {
     c.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
     this.orbit = c;
     // tijdens draaien/zoomen tijdelijk een lagere resolutie: voelt veel vloeiender
-    c.addEventListener('start', () => { clearTimeout(this._interT); if (!this._interacting) { this._interacting = true; this._applyRes(); } });
-    c.addEventListener('end', () => { clearTimeout(this._interT); this._interT = setTimeout(() => { this._interacting = false; this._applyRes(); }, 220); });
+    c.addEventListener('start', () => { this._interacting = true; });
+    c.addEventListener('end', () => { this._interacting = false; });
 
     const t = new TransformControls(this.camera, this.renderer.domElement);
     t.setSize(0.9);
@@ -209,7 +209,7 @@ export class Viewport {
   _applyRes() {
     const q = QUALITY[state.doc?.settings?.quality] || QUALITY.medium;
     const base = Math.min(q.pixelRatio, window.devicePixelRatio || 1);
-    const pr = Math.max(0.5, base * (this._dynScale || 1) * (this._interacting ? 0.7 : 1));
+    const pr = Math.max(0.5, base * (this._dynScale || 1));
     if (Math.abs(pr - (this._pr || 0)) < 0.01) return;
     this._pr = pr;
     this.renderer.setPixelRatio(pr);
@@ -225,8 +225,9 @@ export class Viewport {
     this._slow = fps < q.fps * 0.7 ? (this._slow || 0) + 1 : 0;
     this._fast = fps >= q.fps * 0.92 ? (this._fast || 0) + 1 : 0;
     const s = this._dynScale || 1;
-    if (this._slow >= 3 && s > 0.55) { this._dynScale = Math.max(0.55, s - 0.1); this._slow = 0; this._applyRes(); }
-    else if (this._fast >= 8 && s < 1) { this._dynScale = Math.min(1, s + 0.05); this._fast = 0; this._applyRes(); }
+    // rustig bijsturen (pas na een paar seconden), kleine stappen, niet lager dan 75 %: geen flikkeren
+    if (this._slow >= 6 && s > 0.75) { this._dynScale = Math.max(0.75, +(s - 0.125).toFixed(3)); this._slow = 0; this._fast = 0; this._applyRes(); }
+    else if (this._fast >= 30 && s < 1) { this._dynScale = Math.min(1, +(s + 0.125).toFixed(3)); this._fast = 0; this._applyRes(); }
   }
 
 

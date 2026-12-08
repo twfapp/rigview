@@ -24,8 +24,8 @@ export function initTopbar(el, actions) {
   const measureB = tb('ruler', 'Meten (M)', () => (actions.viewport().measure ? actions.viewport().endMeasure({ keep: false }) : actions.viewport().startMeasure()));
   const aimB = tb('target', 'Richten op klik (A) — selecteer eerst fixtures', () => actions.aimSelected());
   const modeB = {
-    stage: h('button', { class: 'tb', title: 'Stage: licht, haze en bundels (Tab wisselt)', onclick: () => setSetting('viewMode', 'stage') }, icon('bulb'), 'Stage'),
-    build: h('button', { class: 'tb', title: 'Bouwen: droog beeld met maten (Tab wisselt)', onclick: () => setSetting('viewMode', 'build') }, icon('grid'), 'Bouwen'),
+    stage: h('button', { class: 'tb', title: 'Stage: licht, haze en bundels (Tab wisselt)', onclick: () => setSetting('viewMode', 'stage') }, icon('bulb'), h('span', { class: 'lbl' }, 'Stage')),
+    build: h('button', { class: 'tb', title: 'Bouwen: droog beeld met maten (Tab wisselt)', onclick: () => setSetting('viewMode', 'build') }, icon('grid'), h('span', { class: 'lbl' }, 'Bouwen')),
   };
   // Menubalk: alle functies op een vaste plek (zelfde lijst als ⌘K en de Mac-menubalk)
   let openMenu = null;

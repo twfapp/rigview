@@ -474,3 +474,19 @@ body.panel-drag #sideL, body.panel-drag #sideR, body.panel-drag #bottom { box-sh
 .venue-form h5 { margin: 10px 0 2px; font-size: 12px; }
 .venue-form .row { display: grid; grid-template-columns: 1fr 110px auto; align-items: center; gap: 8px; }
 .vp-name { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* bovenbalk past zich aan de vensterbreedte aan (geen overlappende of afgesneden knoppen) */
+#topbar { min-width: 0; overflow: hidden; }
+@media (max-width: 1450px) {
+  .menubar .mb { padding: 0 6px; font-size: 12px; }
+  #topbar .pill .txt { display: none; }
+  #topbar .pill { padding: 0 8px; }
+}
+@media (max-width: 1320px) {
+  #topbar > .doc { display: none; }
+  #topbar .tb .lbl { display: none; }
+}
+@media (max-width: 1180px) {
+  .menubar .mb { padding: 0 4px; font-size: 11.5px; }
+  #topbar .brand span { display: none; }
+}

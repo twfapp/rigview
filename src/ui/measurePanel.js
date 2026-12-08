@@ -69,7 +69,10 @@ export function initMeasurePanel() {
     el.append(h('div', { class: 'toolbar' },
       h('span', { class: 'hint', style: { flex: '1 1 160px', whiteSpace: 'normal' } }, 'Alle maten uit je ontwerp. Vul bij “gemeten” in wat je op locatie echt meet.'),
       h('span', { style: { flex: 1 } }),
-      h('button', { class: 'btn sm', onclick: async () => { if (await exportText(`${state.doc.name || 'Ontwerp'} - maten.csv`, measureCsv(), [{ name: 'CSV', extensions: ['csv'] }])) toast('Maten geëxporteerd'); } }, 'Exporteren (CSV)')));
+      h('div', { class: 'btns' },
+        h('button', { class: 'btn sm primary', title: 'Maten + vooraanzicht per truss als PDF (A4)', onclick: () => import('../io/printPlan.js').then((m) => m.printPlan({ only: ['maten', 'truss'] })) }, 'Maten als PDF'),
+        h('button', { class: 'btn sm', title: 'Het hele bouwschema: plot, trussen, maten, fixturelijst en patch (⌘P)', onclick: () => import('../io/printPlan.js').then((m) => m.printPlan()) }, 'Hele bouwschema'),
+        h('button', { class: 'btn sm ghost', title: 'Tabel voor Excel/Numbers', onclick: async () => { if (await exportText(`${state.doc.name || 'Ontwerp'} - maten.csv`, measureCsv(), [{ name: 'CSV', extensions: ['csv'] }])) toast('Maten geëxporteerd'); } }, 'CSV'))));
 
     const line = (o, title, sub, extra = null, cls = '') => h('div', { class: `meas-row ${cls}`, onclick: (e) => { if (!e.target.closest('input, .tw')) select(o.id); } },
       h('div', { class: 'meas-main' }, extra, h('div', { class: 'meas-txt' }, h('div', { class: 'meas-title' }, title), sub ? h('div', { class: 'meas-sub' }, sub) : null)),

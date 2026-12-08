@@ -39,7 +39,8 @@ export function commands() {
     { menu: 'Bestand', label: 'Patch naar ChamSys MagicQ (CSV)…', run: actions.exportMagicQ, kw: 'export console lichttafel import heads' },
     { menu: 'Bestand', label: 'Patch naar Hog 4…', run: actions.hogPatch, kw: 'export console lichttafel hedgehog' },
     { menu: 'Bestand', label: 'Patchlijst exporteren (CSV)…', run: actions.exportPatch, kw: 'excel export' },
-    { menu: 'Bestand', label: 'Maten exporteren (CSV)…', run: () => import('../ui/measurePanel.js').then(async (m) => { const { exportText } = await import('../io/files.js'); exportText(`${state.doc.name || 'Ontwerp'} - maten.csv`, m.measureCsv(), [{ name: 'CSV', extensions: ['csv'] }]); }), kw: 'afmetingen hoogte trim excel' },
+    { menu: 'Bestand', label: 'Maten afdrukken (PDF, A4)…', run: () => import('../io/printPlan.js').then((m) => m.printPlan({ only: ['maten', 'truss'] })), kw: 'afmetingen hoogte trim pdf print' },
+    { menu: 'Bestand', label: 'Maten als tabel (CSV, voor Excel)…', run: () => import('../ui/measurePanel.js').then(async (m) => { const { exportText } = await import('../io/files.js'); exportText(`${state.doc.name || 'Ontwerp'} - maten.csv`, m.measureCsv(), [{ name: 'CSV', extensions: ['csv'] }]); }), kw: 'afmetingen hoogte trim excel' },
     { menu: 'Bestand', label: 'Instellingen…', key: `${M},`, run: () => actions.settings(), kw: 'voorkeuren opties', sep: true },
 
     // ---------- Bewerken ----------

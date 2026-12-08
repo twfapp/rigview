@@ -204,7 +204,8 @@ svg text { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; }
 .foot { position: fixed; bottom: 0; left: 0; right: 0; font-size: 7pt; color: #777; }
 `;
 
-export function buildPrintHtml() {
+export function buildPrintHtml({ only = null } = {}) {
+  const want = (k) => !only || only.includes(k);
   const d = collect();
   const name = state.doc.name || 'Ontwerp';
   const date = new Date().toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -214,7 +215,7 @@ export function buildPrintHtml() {
 
   // 1. voorblad
   const typesSorted = [...d.types.values()].sort((a, b) => b.n - a.n);
-  pages.push(`<section class="page cover">
+  if (want('cover')) pages.push(`<section class="page cover">
     <h1>${esc(name)}</h1><div class="sub">Bouwschema · ${esc(date)}</div>
     <div class="kpi">
       <div><b>${d.fx.length}</b><span>fixtures</span></div>
@@ -233,13 +234,13 @@ export function buildPrintHtml() {
   // 2. plot
   const plot = plotSvg(d);
   const legendKinds = [...new Set(d.fx.map((f) => getType(f.typeId)?.kind))];
-  pages.push(`<section class="page land"><div class="rot">${head('Plot – bovenaanzicht', `schaal 1:${plot.scale} op A4 (liggend)`)}
+  if (want('plot')) pages.push(`<section class="page land"><div class="rot">${head('Plot – bovenaanzicht', `schaal 1:${plot.scale} op A4 (liggend)`)}
     ${plot.svg}
     <div class="legend">${legendKinds.map((k) => `<span><svg viewBox="0 0 8 8" width="5mm" height="5mm">${symbol(k, 4, 4, 5.5)}</svg>${esc(KINDS[k] || k)}</span>`).join('')}<span>· nummer boven, universe.adres onder · ↑ = hoogte onderkant truss vanaf vloer</span></div>
   </div></section>`);
 
   // 3. per truss
-  d.rigs.filter((r) => r.fx.length).forEach((r) => {
+  if (want('truss')) d.rigs.filter((r) => r.fx.length).forEach((r) => {
     const above = d.stages.length ? r.bottom - d.stageTop : null;
     const fromFront = d.stageFront != null ? d.stageFront - r.p.z : null;
     const w = r.fx.reduce((a, f) => a + (getType(f.typeId)?.physical?.weight || 0), 0);
@@ -258,7 +259,7 @@ export function buildPrintHtml() {
 
   // 4. maten
   const others = d.objs.filter((o) => ['wall', 'screen', 'box'].includes(o.type));
-  pages.push(`<section class="page">${head('Maten')}
+  if (want('maten')) pages.push(`<section class="page">${head('Maten')}
     ${d.stages.length ? `<h3>Toneel</h3><table><thead><tr><th>Naam</th><th class="n">Breedte</th><th class="n">Diepte</th><th class="n">Hoogte vloer</th><th>Gemeten</th></tr></thead><tbody>${d.stages.map((s) => `<tr><td>${esc(s.name || 'Toneel')}</td><td class="n">${mm(s.width)} m</td><td class="n">${mm(s.depth)} m</td><td class="n">${mm((s.position?.[1] || 0) + (s.height || 0))} m</td><td>${s.measured ? esc(s.measured) : '<span class="write"></span>'}</td></tr>`).join('')}</tbody></table>` : ''}
     <h3>Rigging (van zaal naar achter)</h3>
     <table><thead><tr><th>Naam</th><th class="n">Lengte</th><th class="n">Onderkant</th><th class="n">Boven toneel</th><th class="n">Vanaf voorrand</th><th class="n">Tot volgende</th><th class="n">Fixtures</th><th>Gemeten</th></tr></thead><tbody>
@@ -269,7 +270,7 @@ export function buildPrintHtml() {
   </section>`);
 
   // 5. fixturelijst
-  pages.push(`<section class="page">${head('Fixturelijst', `${d.fx.length} fixtures`)}
+  if (want('fixtures')) pages.push(`<section class="page">${head('Fixturelijst', `${d.fx.length} fixtures`)}
     <table><thead><tr><th class="n">Nr</th><th>Lamp</th><th>Mode</th><th class="n">Kan.</th><th class="n">Adres</th><th>Hangt aan</th><th class="n">Positie</th><th class="n">Gewicht</th><th class="n">W</th></tr></thead><tbody>
     ${d.fx.map((f) => { const t = getType(f.typeId); const r = rigOf(f); return `<tr><td class="n"><b>${esc(f.fid ?? '')}</b></td><td>${esc(fullName(t))}</td><td>${esc(modeOf(t))}</td><td class="n">${footprint(f)}</td><td class="n">${f.universe && f.address ? `${f.universe}.${f.address}` : '—'}</td><td>${esc(r?.name || (r ? r.type : 'vloer'))}</td><td class="n">${r ? `${mm((f.position?.[0] || 0) + (r.length || 0) / 2)} m` : '—'}</td><td class="n">${t?.physical?.weight ? mm(t.physical.weight) : '—'}</td><td class="n">${t?.physical?.power || t?.power || '—'}</td></tr>`; }).join('')}
     </tbody></table>
@@ -277,16 +278,17 @@ export function buildPrintHtml() {
 
   // 6. patch per universe
   const unis = [...new Set(d.fx.filter((f) => f.universe && f.address).map((f) => f.universe))].sort((a, b) => a - b);
-  pages.push(`<section class="page">${head('Patch per universe')}
+  if (want('patch')) pages.push(`<section class="page">${head('Patch per universe')}
     ${unis.map((u) => { const list = d.fx.filter((f) => f.universe === u && f.address).sort((a, b) => a.address - b.address); const used = list.reduce((a, f) => a + footprint(f), 0); return `<h3>Universe ${u} <span style="font-weight:400;color:#666">· ${used}/512 kanalen</span></h3><table><thead><tr><th class="n">Adres</th><th class="n">t/m</th><th class="n">Nr</th><th>Lamp</th><th>Mode</th></tr></thead><tbody>${list.map((f) => { const t = getType(f.typeId); return `<tr><td class="n"><b>${f.address}</b></td><td class="n">${f.address + footprint(f) - 1}</td><td class="n">${esc(f.fid ?? '')}</td><td>${esc(fullName(t))}</td><td>${esc(modeOf(t))}</td></tr>`; }).join('')}</tbody></table>`; }).join('') || '<p>Nog niets gepatcht.</p>'}
   </section>`);
 
   return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>${esc(name)} – bouwschema</title><style>${CSS}</style></head><body>${pages.join('\n')}</body></html>`;
 }
 
-export async function printPlan() {
-  const html = buildPrintHtml();
-  const name = `${state.doc.name || 'Ontwerp'} - bouwschema.pdf`;
+// only: bv. ['maten', 'truss'] voor alleen de maten; leeg = het hele bouwschema
+export async function printPlan({ only = null } = {}) {
+  const html = buildPrintHtml({ only });
+  const name = `${state.doc.name || 'Ontwerp'} - ${only ? 'maten' : 'bouwschema'}.pdf`;
   if (window.rigview?.printPdf) return window.rigview.printPdf({ html, defaultName: name });
   // browser: printvenster
   const w = window.open('', '_blank');
