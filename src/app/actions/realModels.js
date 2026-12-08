@@ -1,0 +1,120 @@
+// RigView – echte 3D-modellen voor lampen uit de ingebouwde bibliotheek.
+// Een lamp uit de bibliotheek heeft de juiste DMX-modes maar een nagebouwd model. Als dezelfde lamp
+// in GDTF Share staat, halen we daar alleen het 3D-model (+ geometrieboom) van op en hangen dat aan
+// alle modes van die lamp in Mijn bibliotheek. De kanaalindeling blijft dus precies hetzelfde.
+import { state, rebuildTypes, emit, getType, fixtures } from '../../core/store.js';
+import { loadLibrary, addToLibrary } from '../../core/userLibrary.js';
+import { gsIndex, loadGsIndex } from '../../core/gdtfShareIndex.js';
+import { gsDownload, hasGdtfShare } from '../../io/sources.js';
+import { parseGdtf } from '../../io/gdtf.js';
+import { storeModels } from '../../three/gdtfModels.js';
+import { toast } from '../../ui/dom.js';
+
+const key = (s) => String(s || '').replace(/\([^)]*\)/g, ' ').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+  .replace(/\b(lighting|professional|pro lights|lights?|led|moving head|fixture)\b/g, (m) => (m === 'pro lights' ? 'prolights' : ''))
+  .replace(/[^a-z0-9]/g, '');
+const MAN = { adj: 'americandj', elationprofessional: 'elation', robelighting: 'robe', claypaky: 'claypaky', martinprofessional: 'martin', germanlightproducts: 'glp', prolights: 'prolights' };
+const manKey = (m) => { const k = key(m); return MAN[k] || k; };
+
+const busy = new Set();      // catalogus-ids die nu bezig zijn
+const noMatch = new Set();   // catalogus-ids zonder GDTF-model (deze sessie niet opnieuw proberen)
+
+export const modelBase = (t) => String(t?.name || '').split(' · ')[0];
+
+// Staat er al een echt model aan dit type?
+export const hasRealModel = (t) => !!t?.gdtfTree;
+
+// Zoek dezelfde lamp in de GDTF Share-lijst
+export function findGdtfMatch(t) {
+  const list = gsIndex();
+  if (!list || !t) return null;
+  const m = manKey(t.manufacturer), n = key(modelBase(t));
+  if (!n) return null;
+  const same = list.filter((f) => manKey(f.manufacturer) === m);
+  return same.find((f) => key(f.fixture) === n)
+    || same.find((f) => key(f.fixture).replace(/v\d+$/, '') === n || n.replace(/v\d+$/, '') === key(f.fixture))
+    || null;
+}
+
+// status voor de UI: 'ok' | 'busy' | 'available' | 'none' | 'login' | 'unsupported'
+export function realModelStatus(t) {
+  if (!t) return 'none';
+  if (hasRealModel(t)) return 'ok';
+  if (!t.catalog) return 'unsupported';
+  if (busy.has(t.catalog.id)) return 'busy';
+  if (!hasGdtfShare()) return 'unsupported';
+  if (!gsIndex()) return 'login';
+  if (noMatch.has(t.catalog.id)) return 'none';
+  return findGdtfMatch(t) ? 'available' : 'none';
+}
+
+// Haal het echte model op voor het type (en alle andere modes van dezelfde lamp)
+export async function fetchRealModel(typeId, { quiet = false } = {}) {
+  const t = getType(typeId);
+  if (!t || !t.catalog || hasRealModel(t)) return false;
+  const cid = t.catalog.id;
+  if (busy.has(cid) || noMatch.has(cid)) return false;
+  if (!gsIndex()) await loadGsIndex();
+  const match = findGdtfMatch(t);
+  if (!match) { noMatch.add(cid); if (!quiet) toast(`Geen GDTF-model gevonden voor ${modelBase(t)}`); emit('library'); return false; }
+  busy.add(cid); emit('real-model', cid);
+  try {
+    if (!quiet) toast(`Echt 3D-model van ${modelBase(t)} ophalen…`, 1800);
+    const data = await gsDownload(match.rid);
+    const parsed = parseGdtf(data, `${match.manufacturer} ${match.fixture}.gdtf`);
+    const withTree = parsed.find((p) => p.gdtfTree);
+    if (!withTree) { noMatch.add(cid); if (!quiet) toast(`${match.fixture} heeft in GDTF Share geen 3D-model`); return false; }
+    storeModels(parsed.modelFiles);
+    // alle modes van deze lamp in Mijn bibliotheek bijwerken (DMX blijft zoals het was)
+    const lib = loadLibrary().filter((x) => x.catalog?.id === cid);
+    const ph = withTree.physical || {};
+    const upd = lib.map((x) => ({
+      ...x,
+      gdtfTree: withTree.gdtfTree,
+      realModel: { rid: match.rid, name: `${match.manufacturer} ${match.fixture}` },
+      physical: { ...ph, ...x.physical },
+    }));
+    if (!upd.length) return false;
+    addToLibrary(upd);
+    rebuildTypes();
+    emit('doc', { reason: 'types' });
+    emit('library');
+    if (!quiet) toast(`${modelBase(t)} heeft nu het echte 3D-model van de fabrikant`);
+    return true;
+  } catch (e) {
+    if (!quiet) toast(`Model ophalen mislukt: ${e.message}`);
+    return false;
+  } finally {
+    busy.delete(cid); emit('real-model', cid);
+  }
+}
+
+// Alle lampen in het ontwerp die nog een nagebouwd model hebben
+export async function fetchAllRealModels() {
+  if (!hasGdtfShare()) return toast('Alleen in de Mac-app, met een GDTF Share-login');
+  if (!gsIndex()) await loadGsIndex();
+  if (!gsIndex()) return toast('Log eerst in bij GDTF Share (Instellingen → Bibliotheek)');
+  const seen = new Set();
+  const todo = [];
+  for (const f of fixtures()) {
+    const t = getType(f.typeId);
+    if (!t?.catalog || hasRealModel(t) || seen.has(t.catalog.id)) continue;
+    seen.add(t.catalog.id);
+    todo.push(t);
+  }
+  if (!todo.length) return toast('Alle lampen hebben al een echt model (of er is er geen te vinden)');
+  let ok = 0, none = 0;
+  toast(`${todo.length} lampen controleren in GDTF Share…`, 2000);
+  for (const t of todo) {
+    if (await fetchRealModel(t.id, { quiet: true })) ok++; else none++;
+  }
+  toast(`${ok} lamp${ok === 1 ? '' : 'en'} met echt 3D-model${none ? ` · ${none} niet gevonden in GDTF Share` : ''}`, 4000);
+}
+
+// Automatisch: zodra een bibliotheeklamp wordt geplaatst en je bent ingelogd
+export function autoRealModel(typeId) {
+  const t = getType(typeId);
+  if (!t?.catalog || hasRealModel(t) || !hasGdtfShare()) return;
+  if (state.autoRealModel === false) return;
+  setTimeout(() => fetchRealModel(typeId, { quiet: true }).then((ok) => { if (ok) toast(`Echt 3D-model geladen voor ${modelBase(t)}`); }), 300);
+}

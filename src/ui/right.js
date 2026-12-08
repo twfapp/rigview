@@ -2,6 +2,7 @@ import { h, icon, clear, numInput, row, toast } from './dom.js';
 import { state, on, getObj, getType, updateObject, updateMany, selectedObjs, footprint, findFreeAddress, autoPatch, patchConflicts, select, children } from '../core/store.js';
 import { KINDS, isMoving } from '../core/library.js';
 import { registerPanel, isPanelShown } from './docks.js';
+import { realModelStatus, fetchRealModel } from '../app/actions/realModels.js';
 
 const GELS = [
   ['#ffffff', 'Open wit'], ['#ffd9a8', 'L205 ½ CTO'], ['#ffc27a', 'L204 CTO'], ['#cfe3ff', 'L202 ½ CTB'], ['#9cc2ff', 'L201 CTB'],
@@ -20,6 +21,18 @@ const DIMS = {
   floor: [['width', 'Breedte', 'm', 1, 200], ['depth', 'Diepte', 'm', 1, 200]],
 };
 const TYPE_NAMES = { truss: 'Truss', pipe: 'Trekstang', stage: 'Toneel', box: 'Blok', wall: 'Wand', screen: 'LED-scherm', person: 'Persoon', floor: 'Vloer', fixture: 'Fixture' };
+
+// 3D-model: nagebouwd of echt (van de fabrikant, via GDTF Share)
+function modelRow(t) {
+  const st = realModelStatus(t);
+  const line = (txt, btn) => h('div', { class: 'model-row' }, h('span', { class: 'hint' }, txt), btn || null);
+  if (st === 'ok') return line(t.gdtf ? '3D-model: echt (uit het GDTF-bestand)' : `3D-model: echt (${t.realModel?.name || 'GDTF Share'})`);
+  if (st === 'busy') return line('3D-model: ophalen uit GDTF Share…');
+  if (st === 'available') return line('3D-model: nagebouwd. Het echte model staat in GDTF Share.', h('button', { class: 'btn sm primary', onclick: () => fetchRealModel(t.id) }, 'Echt model ophalen'));
+  if (st === 'login') return line('3D-model: nagebouwd. Log in bij GDTF Share voor het echte model.', h('button', { class: 'btn sm', onclick: () => window.__rvActions?.fixtureBrowser('gdtf') }, 'Inloggen'));
+  if (st === 'none') return line('3D-model: nagebouwd (niet gevonden in GDTF Share).');
+  return line('3D-model: nagebouwd op de echte afmetingen.');
+}
 
 export function initRight(actions) {
   let el = null;
@@ -156,7 +169,8 @@ export function initRight(actions) {
           sp('Bundel', `${t.beam.min}${t.beam.max !== t.beam.min ? '–' + t.beam.max : ''}°`),
           sp('Pan / tilt', isMoving(t) ? `${t.pan}° / ${t.tilt}°` : null),
           sp("Gobo's", t.gobo ? String(t.gobo.filter((g) => g.img).length) : null),
-          sp('Kleuren', t.wheel ? `${t.wheel.length} op het wiel` : (t.channels.some((c) => c.attr === 'red') ? 'RGB-menging' : t.channels.some((c) => c.attr === 'cyan') ? 'CMY-menging' : null)))));
+          sp('Kleuren', t.wheel ? `${t.wheel.length} op het wiel` : (t.channels.some((c) => c.attr === 'red') ? 'RGB-menging' : t.channels.some((c) => c.attr === 'cyan') ? 'CMY-menging' : null))),
+        modelRow(t)));
     }
 
     // Truss-acties
@@ -253,5 +267,5 @@ export function initRight(actions) {
   const soon = () => { if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; if (!el || !el.contains(document.activeElement) || document.activeElement === document.body) show(); else renderKeepFocus(); }); };
   // Bij focus in een veld: pas opnieuw tekenen na blur
   const renderKeepFocus = () => { const a = document.activeElement; a.addEventListener('blur', () => setTimeout(show, 0), { once: true }); };
-  ['selection', 'object', 'doc', 'changed'].forEach((e) => on(e, soon));
+  ['selection', 'object', 'doc', 'changed', 'real-model', 'library'].forEach((e) => on(e, soon));
 }

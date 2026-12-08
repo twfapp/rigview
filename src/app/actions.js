@@ -8,6 +8,7 @@ import { getPrefs, setPref } from '../core/prefs.js';
 import { addItem } from './actions/place.js';
 import { reparent, fillTruss } from './actions/rig.js';
 import { renumber, renumberDialog, autoPatchDialog, exportPatch } from './actions/patch.js';
+import { exportMagicQ, hogDialog } from './actions/consoleExport.js';
 import { aimSelected } from './actions/aim.js';
 import { distribute, alignAxis } from './actions/align.js';
 import { newDoc, confirmDiscard } from './document.js';
@@ -36,7 +37,7 @@ export const actions = {
   addItem, reparent, fillTruss, renumber, aimSelected, distribute, alignAxis,
   duplicate: () => { if (state.selection.length) duplicateObjects(state.selection, state.selection.some((id) => getObj(id)?.parent) ? [0.5, 0, 0] : [0.5, 0, 0.5]); },
   remove: () => { if (state.selection.length) removeObjects(state.selection); },
-  autoPatchDialog, exportPatch,
+  autoPatchDialog, exportPatch, exportMagicQ, hogPatch: hogDialog,
   contextMenu: (x, y) => showContext(x, y),
 };
 window.__rvActions = actions; // voor knoppen in het instellingenmenu

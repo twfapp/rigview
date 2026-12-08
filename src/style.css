@@ -375,3 +375,6 @@ body.panel-drag #sideL, body.panel-drag #sideR, body.panel-drag #bottom { box-sh
 @container (max-width: 640px) { .uni-grid { grid-template-columns: repeat(16, minmax(0, 1fr)); } }
 .set-ctl > .seg { width: fit-content; }
 .lib-row .kd { display: none; }
+.model-row { display: flex; align-items: center; gap: 8px; justify-content: space-between; padding: 8px 0 2px; }
+.model-row .hint { flex: 1; }
+.hog-pre { background: var(--input); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; font: 11.5px/1.55 var(--mono); max-height: 46vh; overflow: auto; white-space: pre; color: var(--text); user-select: text; }

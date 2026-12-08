@@ -60,6 +60,8 @@ function buildMenu() {
       { label: 'Opslaan', accelerator: 'CmdOrCtrl+S', click: cmd('save') },
       { label: 'Opslaan als…', accelerator: 'Shift+CmdOrCtrl+S', click: cmd('saveAs') },
       { type: 'separator' },
+      { label: 'Patch naar ChamSys MagicQ (CSV)…', click: cmd('exportMagicQ') },
+      { label: 'Patch naar Hog 4…', click: cmd('hogPatch') },
       { label: 'Patchlijst exporteren (CSV)…', click: cmd('exportPatch') },
       { label: 'Screenshot opslaan…', accelerator: 'CmdOrCtrl+P', click: cmd('screenshot') },
       { type: 'separator' },

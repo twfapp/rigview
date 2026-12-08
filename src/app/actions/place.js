@@ -1,4 +1,5 @@
 // RigView – Toevoegen vanuit de bibliotheek (fixtures automatisch genummerd, gepatcht en gericht).
+import { autoRealModel } from './realModels.js';
 import * as THREE from 'three';
 import {
   state, on, emit, loadDoc, getObj, getType, select, selectedObjs, addObject, addObjects, updateObject, updateMany,
@@ -42,6 +43,7 @@ export async function addItem(item, placement) {
     const { importCatalog } = await import('./importCatalog.js');
     const types = await importCatalog(item.id, { quiet: true });
     item = { kind: 'fixture', typeId: (item.mode && types.find((t) => t.catalog?.mode === item.mode)) ? types.find((t) => t.catalog.mode === item.mode).id : types[0].id };
+    autoRealModel(item.typeId);
   }
   // fixture uit GDTF Share: downloaden (paar seconden), in Mijn bibliotheek zetten, dan plaatsen
   if (item.kind === 'gdtfshare') {

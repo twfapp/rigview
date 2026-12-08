@@ -4,6 +4,7 @@ import { universes, isUniverseLive, liveUniverses, dmxStatus } from '../core/dmx
 import { isMoving, ATTRS } from '../core/library.js';
 import { testPattern } from '../core/testpattern.js';
 import { registerPanel, renderPanel, isPanelShown, showPanel } from './docks.js';
+import { contextMenu } from './dom.js';
 import { showContext } from '../app/contextmenu.js';
 
 // Vensters: Patch, Programmer, DMX-monitor, Netwerk (staan standaard onder, verplaatsbaar via docks.js)
@@ -71,7 +72,12 @@ export function initBottom(actions) {
     pane.append(
       h('div', { class: 'toolbar' },
         h('button', { class: 'btn sm primary', onclick: () => actions.autoPatchDialog() }, 'Automatisch patchen…'),
-        h('button', { class: 'btn sm', onclick: () => actions.exportPatch() }, 'Exporteer patchlijst (CSV)'),
+        h('button', { class: 'btn sm', title: 'Patch overzetten naar de lichttafel', onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); contextMenu(r.left, r.bottom + 4, [
+          { label: 'ChamSys MagicQ (Import Heads, CSV)…', onClick: () => actions.exportMagicQ() },
+          { label: 'Hog 4 (lijst + patchcommando\'s)…', onClick: () => actions.hogPatch() },
+          '-',
+          { label: 'Patchlijst (CSV, voor Excel)…', onClick: () => actions.exportPatch() },
+        ], { title: 'Patch exporteren' }); } }, 'Naar lichttafel ▾'),
         h('label', { class: 'check', style: { marginLeft: '8px' } }, h('input', { type: 'checkbox', checked: onlyUnpatched, onchange: (e) => { onlyUnpatched = e.target.checked; rp(); } }), 'Alleen niet-gepatcht'),
         h('span', { class: 'spacer', style: { flex: 1 } }),
         h('span', { class: 'hint' }, `${fixtures().length} fixtures · ${fixtures().reduce((s, f) => s + footprint(f), 0)} kanalen · ${conflicts.size ? `${conflicts.size} met conflict` : 'geen conflicten'} · tip: typ 2.101 in Universe voor universe 2 adres 101`)),

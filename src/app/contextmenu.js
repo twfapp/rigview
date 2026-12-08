@@ -13,6 +13,7 @@ import { aimSelected } from './actions/aim.js';
 import { autoPatchDialog } from './actions/patch.js';
 import { distribute, alignAxis } from './actions/align.js';
 import { copySel, cutSel, paste, hasClip } from './clipboard.js';
+import { realModelStatus, fetchRealModel, fetchAllRealModels } from './actions/realModels.js';
 
 const IS_MAC = /mac/i.test(navigator.platform || navigator.userAgent);
 const K = (mac, other) => (IS_MAC ? mac : other);
@@ -60,6 +61,7 @@ function emptyMenu(x, y, point) {
     '-',
     ...viewItems(),
     { label: 'Meten', key: 'M', onClick: () => ctx.viewport.startMeasure() },
+    { label: 'Echte 3D-modellen ophalen (alle lampen)', onClick: fetchAllRealModels },
     { label: 'Screenshot…', onClick: () => import('./viewbar.js').then((m) => m.screenshot()) },
     '-',
     { label: 'Instellingen…', key: K('⌘,', 'Ctrl+,'), onClick: () => actions.settings() },
@@ -93,6 +95,8 @@ export function showContext(x, y, { point = null } = {}) {
       { label: 'Zelfde type selecteren', onClick: () => { const ts = new Set(fx.map((f) => f.typeId)); select(fixtures().filter((f) => ts.has(f.typeId)).map((f) => f.id)); } },
     );
     if (one) items.push({ label: 'Fixturetype bewerken…', onClick: () => actions.fixtureEditor(one.typeId) });
+    const st = new Set(fx.map((f) => realModelStatus(getType(f.typeId))));
+    if (st.has('available') || st.has('login')) items.push({ label: 'Echt 3D-model ophalen (GDTF Share)', onClick: () => { const ids = [...new Set(fx.map((f) => f.typeId))]; ids.forEach((id) => fetchRealModel(id)); } });
   }
   if (one && rigs.length) items.push('-', { label: 'Vul met fixtures…', onClick: () => fillTruss(one.id) },
     { label: 'Fixtures op deze truss selecteren', onClick: () => select(state.doc.objects.filter((o) => o.parent === one.id).map((o) => o.id)) });

@@ -75,6 +75,8 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 | Sneltoetsen | `keyboard.js` |
 | Rechtsklikmenu's (3D-object, lege plek; ook Ctrl+klik/2 vingers) | `contextmenu.js` |
 | Kopiëren / knippen / plakken | `clipboard.js` |
+| Echte 3D-modellen voor bibliotheeklampen ophalen uit GDTF Share | `actions/realModels.js` |
+| Patch naar de lichttafel (MagicQ-CSV, Hog-patchlijst) | `actions/consoleExport.js` |
 | Slepen naar de 3D-weergave | `dragdrop.js` |
 | Knoppen in de 3D-weergave, screenshot | `viewbar.js` |
 | Koppeling met de Mac-app (DMX, menu, sluiten) | `electron.js` |

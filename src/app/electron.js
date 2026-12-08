@@ -36,6 +36,7 @@ export function initElectron() {
     if (c.startsWith('panel:')) { actions.togglePanel(c.slice(6)); return; }
     if (c.startsWith('preset:')) { import('../ui/layout.js').then((L) => L.applyPreset(c.slice(7))); return; }
     const m = {
+      exportMagicQ: actions.exportMagicQ, hogPatch: actions.hogPatch,
       cut: cutSel, copy: copySel, paste: () => paste(), delete: actions.remove, findFixture: () => actions.showPanel('lib'),
       new: newDoc, open: actions.open, save: () => saveDoc(), saveAs: () => saveDoc({ saveAs: true }), exportPatch, screenshot,
       undo, redo, duplicate: actions.duplicate, selectAll: () => select(fixtures().map((f) => f.id)),
