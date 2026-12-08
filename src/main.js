@@ -56,7 +56,7 @@ initPerformance(() => {
 // 3D-weergave
 ctx.viewport = new Viewport(document.getElementById('viewport'));
 ctx.center = document.getElementById('center');
-window.__rv = { viewport: ctx.viewport, state, ingestFrames, printHtml: () => import('./io/printPlan.js').then((m) => m.buildPrintHtml()) };
+window.__rv = { viewport: ctx.viewport, state, ingestFrames, printHtml: (o) => import('./io/printPlan.js').then((m) => m.buildPrintHtml(o)) };
 ctx.viewport.syncAll();
 ctx.viewport.onSettings(state.doc.settings);
 

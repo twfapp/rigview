@@ -490,3 +490,6 @@ body.panel-drag #sideL, body.panel-drag #sideR, body.panel-drag #bottom { box-sh
   .menubar .mb { padding: 0 4px; font-size: 11.5px; }
   #topbar .brand span { display: none; }
 }
+.print-form { display: flex; flex-direction: column; gap: 12px; min-width: 380px; }
+.print-form .row { display: flex; align-items: center; justify-content: space-between; }
+.print-secs { display: flex; flex-direction: column; gap: 7px; }

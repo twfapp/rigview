@@ -137,6 +137,62 @@ function plotSvg(d, W = 274, H = 150) {
   return { svg: `<svg viewBox="0 0 ${W} ${H}" width="${W}mm" height="${H}mm" class="plot">${out.join('')}</svg>`, scale };
 }
 
+// ---------- totaalplot: alleen trussen, lampen en de belangrijkste maten ----------
+function simplePlotSvg(d, W, H) {
+  const pts = [];
+  d.rigs.forEach((r) => { const L = r.o.length || 0; pts.push([r.p.x - L / 2, r.p.z], [r.p.x + L / 2, r.p.z]); });
+  d.fx.forEach((f) => { const { p } = world(f); pts.push([p.x, p.z]); });
+  d.stages.forEach((s) => { const x = s.position?.[0] || 0, z = s.position?.[2] || 0; pts.push([x - s.width / 2, z - s.depth / 2], [x + s.width / 2, z + s.depth / 2]); });
+  if (!pts.length) pts.push([0, 0]);
+  const x0 = Math.min(...pts.map((q) => q[0])) - 2.2, x1 = Math.max(...pts.map((q) => q[0])) + 3.2;
+  const z0 = Math.min(...pts.map((q) => q[1])) - 1, z1 = Math.max(...pts.map((q) => q[1])) + 1.2;
+  const need = Math.max((x1 - x0) / W, (z1 - z0) / H) * 1000;
+  const scale = [25, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500].find((s) => s >= need) || Math.ceil(need / 100) * 100;
+  const k = 1000 / scale;
+  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  const X = (x) => W / 2 + (x - cx) * k, Y = (z) => H / 2 + (z - cz) * k;
+  const out = [];
+  // toneelrand dun, voorrand als stippellijn met label
+  d.stages.forEach((s) => {
+    const x = s.position?.[0] || 0, z = s.position?.[2] || 0;
+    out.push(`<rect x="${X(x - s.width / 2)}" y="${Y(z - s.depth / 2)}" width="${s.width * k}" height="${s.depth * k}" class="stage-s"/>`);
+  });
+  const front = d.stageFront;
+  if (front != null) out.push(`<line x1="${X(x0 + 1.6)}" y1="${Y(front)}" x2="${X(x1 - 2.4)}" y2="${Y(front)}" class="front"/><text x="${X(x1 - 2.4) + 1}" y="${Y(front) + 0.8}" class="lbl s">voorrand toneel</text>`);
+  // maatketen links: afstanden tussen de trussen (van voor naar achter)
+  const rz = [...d.rigs].sort((a, b) => b.p.z - a.p.z);
+  const chainX = X(x0 + 1.2);
+  const stops = rz.map((r) => r.p.z);
+  if (front != null) stops.push(front);
+  const uniq = [...new Set(stops.map((z) => +z.toFixed(3)))].sort((a, b) => b - a);
+  if (uniq.length > 1) {
+    out.push(`<line x1="${chainX}" y1="${Y(uniq[0])}" x2="${chainX}" y2="${Y(uniq[uniq.length - 1])}" class="dim"/>`);
+    uniq.forEach((z) => out.push(`<line x1="${chainX - 1.2}" y1="${Y(z)}" x2="${chainX + 1.2}" y2="${Y(z)}" class="dim"/>`));
+    for (let i = 0; i < uniq.length - 1; i++) {
+      const m = (Y(uniq[i]) + Y(uniq[i + 1])) / 2;
+      out.push(`<text x="${chainX - 1.6}" y="${m + 0.9}" class="dimt r">${mm(uniq[i] - uniq[i + 1])}</text>`);
+    }
+  }
+  // trussen: omtrek, naam, lengte en hoogte
+  rz.forEach((r) => {
+    const L = (r.o.length || 0) * k, sz = Math.max(1, r.size * k);
+    out.push(`<g transform="translate(${X(r.p.x)} ${Y(r.p.z)}) rotate(${(-r.yaw * 180) / Math.PI})">${r.o.type === 'truss' ? `<rect x="${-L / 2}" y="${-sz / 2}" width="${L}" height="${sz}" class="truss-s"/>` : `<line x1="${-L / 2}" y1="0" x2="${L / 2}" y2="0" class="pipe"/>`}</g>`);
+    const xr = X(r.p.x) + (L / 2) * Math.cos(r.yaw) + 1.8;
+    out.push(`<text x="${xr}" y="${Y(r.p.z) - 0.2}" class="lbl b">${esc(r.o.name || '')}</text>`);
+    out.push(`<text x="${xr}" y="${Y(r.p.z) + 2.5}" class="lbl s">${mm(r.o.length)} m · onderkant ${mm(r.bottom)} m</text>`);
+  });
+  // lampen: symbool + nummer
+  const sz = Math.min(5, Math.max(3, 0.42 * k));
+  d.fx.forEach((f) => {
+    const t = getType(f.typeId);
+    const { p } = world(f);
+    out.push(symbol(t?.kind, X(p.x), Y(p.z), sz));
+    out.push(`<text x="${X(p.x)}" y="${Y(p.z) - sz / 2 - 0.8}" class="fid">${esc(f.fid ?? '')}</text>`);
+  });
+  out.push(`<text x="${W / 2}" y="${H - 1.5}" class="lbl c s">ZAAL ↓ · schaal 1:${scale}</text>`);
+  return { svg: `<svg viewBox="0 0 ${W} ${H}" width="${W}mm" height="${H}mm" class="plot">${out.join('')}</svg>`, scale };
+}
+
 // ---------- vooraanzicht per truss ----------
 function trussSvg(r, W = 274, H = 72) {
   const L = r.o.length || 1;
@@ -169,13 +225,11 @@ function trussSvg(r, W = 274, H = 72) {
 
 // ---------- HTML ----------
 const CSS = `
-@page { size: A4 portrait; margin: 10mm; }
+@page { size: A4 __ORIENT__; margin: 10mm; }
 * { box-sizing: border-box; }
 body { margin: 0; font: 9.5pt/1.35 -apple-system, "Helvetica Neue", Arial, sans-serif; color: #111; background: #fff; }
 .page { page-break-after: always; break-after: page; }
 .page:last-child { page-break-after: auto; break-after: auto; }
-.land { height: 276mm; overflow: hidden; position: relative; }
-.rot { position: absolute; top: 0; left: 0; width: 276mm; height: 189mm; transform-origin: top left; transform: translateX(189mm) rotate(90deg); }
 .hd { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1.2pt solid #111; padding-bottom: 2mm; margin-bottom: 4mm; }
 .hd h1 { font-size: 15pt; margin: 0; } .hd h2 { font-size: 12.5pt; margin: 0; } .hd .m { color: #555; font-size: 8.5pt; text-align: right; }
 .cover h1 { font-size: 26pt; margin: 30mm 0 2mm; } .cover .sub { font-size: 12pt; color: #444; margin-bottom: 12mm; }
@@ -201,10 +255,14 @@ svg text { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; }
 .lbl { font-size: 2.3px; fill: #111; } .lbl.c { text-anchor: middle; } .lbl.r { text-anchor: end; } .lbl.b { font-weight: 700; } .lbl.s { font-size: 1.9px; fill: #444; }
 .bar { fill: #111; } .dim { stroke: #111; stroke-width: .2; } .dimt { font-size: 1.9px; text-anchor: middle; fill: #111; } .hang { stroke: #999; stroke-width: .2; stroke-dasharray: .6 .5; }
 .plot, .elev { display: block; }
+.stage-s { fill: none; stroke: #999; stroke-width: .2; } .front { stroke: #111; stroke-width: .25; stroke-dasharray: 1.2 .8; } .truss-s { fill: #fff; stroke: #111; stroke-width: .35; }
 .foot { position: fixed; bottom: 0; left: 0; right: 0; font-size: 7pt; color: #777; }
 `;
 
-export function buildPrintHtml({ only = null } = {}) {
+export function buildPrintHtml({ only = null, orient = 'landscape' } = {}) {
+  const land = orient === 'landscape';
+  const PW = land ? 274 : 188;           // tekenbreedte (mm)
+  const PH = land ? 150 : 236;           // tekenhoogte plot (mm)
   const want = (k) => !only || only.includes(k);
   const d = collect();
   const name = state.doc.name || 'Ontwerp';
@@ -228,33 +286,35 @@ export function buildPrintHtml({ only = null } = {}) {
     ${typesSorted.map(({ t, n }) => `<tr><td class="n">${n}×</td><td><b>${esc(fullName(t))}</b> <span style="color:#666">${esc(KINDS[t?.kind] || '')}</span></td><td>${esc(modeOf(t))}</td><td class="n">${t?.channels?.length || ''}</td><td class="n">${t?.physical?.weight ? `${mm(t.physical.weight * n)} kg` : '—'}</td><td class="n">${t?.physical?.power || t?.power ? `${Math.round((t.physical?.power || t.power) * n)} W` : '—'}</td></tr>`).join('')}
     </tbody></table>
     <h3>Inhoud</h3>
-    <table><tbody><tr><td>Plot (bovenaanzicht)</td></tr>${d.rigs.filter((r) => r.fx.length).map((r) => `<tr><td>Vooraanzicht ${esc(r.o.name || '')}</td></tr>`).join('')}<tr><td>Maten</td></tr><tr><td>Fixturelijst</td></tr><tr><td>Patch per universe</td></tr></tbody></table>
+    <table><tbody>${want('simple') ? '<tr><td>Totaalplot (trussen, lampen, maten)</td></tr>' : ''}${want('plot') ? '<tr><td>Plot (bovenaanzicht, uitgebreid)</td></tr>' : ''}${want('truss') ? d.rigs.filter((r) => r.fx.length).map((r) => `<tr><td>Vooraanzicht ${esc(r.o.name || '')}</td></tr>`).join('') : ''}${want('maten') ? '<tr><td>Maten</td></tr>' : ''}${want('fixtures') ? '<tr><td>Fixturelijst</td></tr>' : ''}${want('patch') ? '<tr><td>Patch per universe</td></tr>' : ''}</tbody></table>
   </section>`);
 
   // 2. plot
-  const plot = plotSvg(d);
+  const plot = plotSvg(d, PW, PH);
   const legendKinds = [...new Set(d.fx.map((f) => getType(f.typeId)?.kind))];
-  if (want('plot')) pages.push(`<section class="page land"><div class="rot">${head('Plot – bovenaanzicht', `schaal 1:${plot.scale} op A4 (liggend)`)}
+  const legendHtml = `<div class="legend">${legendKinds.map((k) => `<span><svg viewBox="0 0 8 8" width="5mm" height="5mm">${symbol(k, 4, 4, 5.5)}</svg>${esc(KINDS[k] || k)}</span>`).join('')}</div>`;
+  if (want('simple')) { const sp = simplePlotSvg(d, PW, PH); pages.push(`<section class="page">${head('Totaalplot – trussen en lampen', `schaal 1:${sp.scale} op A4 · maten in meters`)}${sp.svg}${legendHtml}</section>`); }
+  if (want('plot')) pages.push(`<section class="page">${head('Plot – bovenaanzicht', `schaal 1:${plot.scale} op A4`)}
     ${plot.svg}
     <div class="legend">${legendKinds.map((k) => `<span><svg viewBox="0 0 8 8" width="5mm" height="5mm">${symbol(k, 4, 4, 5.5)}</svg>${esc(KINDS[k] || k)}</span>`).join('')}<span>· nummer boven, universe.adres onder · ↑ = hoogte onderkant truss vanaf vloer</span></div>
-  </div></section>`);
+  </section>`);
 
   // 3. per truss
   if (want('truss')) d.rigs.filter((r) => r.fx.length).forEach((r) => {
     const above = d.stages.length ? r.bottom - d.stageTop : null;
     const fromFront = d.stageFront != null ? d.stageFront - r.p.z : null;
     const w = r.fx.reduce((a, f) => a + (getType(f.typeId)?.physical?.weight || 0), 0);
-    pages.push(`<section class="page land"><div class="rot">${head(`${r.o.name || 'Truss'} – vooraanzicht`, 'gezien vanuit de zaal · maten vanaf links')}
+    pages.push(`<section class="page">${head(`${r.o.name || 'Truss'} – vooraanzicht`, 'gezien vanuit de zaal · maten vanaf links')}
       <div style="display:flex;gap:8mm;font-size:9pt;margin-bottom:2mm">
         <span>Lengte <b>${mm(r.o.length)} m</b></span><span>Onderkant <b>${mm(r.bottom)} m</b> vanaf vloer</span>
         ${above != null ? `<span>Boven toneel <b>${mm(above)} m</b></span>` : ''}${fromFront != null ? `<span>${fromFront >= 0 ? `${mm(fromFront)} m achter` : `${mm(-fromFront)} m vóór`} voorrand</span>` : ''}
         <span>${r.fx.length} fixtures${w ? ` · ${Math.round(w)} kg` : ""}</span><span>Gemeten: ${r.o.measured ? `<b>${esc(r.o.measured)}</b>` : '<span class="write"></span>'}</span>
       </div>
-      ${trussSvg(r)}
+      ${trussSvg(r, PW, land ? 72 : 80)}
       <table><thead><tr><th class="n">Nr</th><th>Lamp</th><th>Mode</th><th class="n">Adres</th><th class="n">Vanaf links</th><th class="n">Gewicht</th><th>Opmerking</th></tr></thead><tbody>
       ${r.fx.map((f) => { const t = getType(f.typeId); return `<tr><td class="n"><b>${esc(f.fid ?? '')}</b></td><td>${esc(fullName(t))}</td><td>${esc(modeOf(t))}</td><td class="n">${f.universe && f.address ? `${f.universe}.${f.address}` : '—'}</td><td class="n">${mm((f.position?.[0] || 0) + (r.o.length || 0) / 2)} m</td><td class="n">${t?.physical?.weight ? `${mm(t.physical.weight)} kg` : '—'}</td><td>${esc(f.measured || f.note || '')}</td></tr>`; }).join('')}
       </tbody></table>
-    </div></section>`);
+    </section>`);
   });
 
   // 4. maten
@@ -282,13 +342,43 @@ export function buildPrintHtml({ only = null } = {}) {
     ${unis.map((u) => { const list = d.fx.filter((f) => f.universe === u && f.address).sort((a, b) => a.address - b.address); const used = list.reduce((a, f) => a + footprint(f), 0); return `<h3>Universe ${u} <span style="font-weight:400;color:#666">· ${used}/512 kanalen</span></h3><table><thead><tr><th class="n">Adres</th><th class="n">t/m</th><th class="n">Nr</th><th>Lamp</th><th>Mode</th></tr></thead><tbody>${list.map((f) => { const t = getType(f.typeId); return `<tr><td class="n"><b>${f.address}</b></td><td class="n">${f.address + footprint(f) - 1}</td><td class="n">${esc(f.fid ?? '')}</td><td>${esc(fullName(t))}</td><td>${esc(modeOf(t))}</td></tr>`; }).join('')}</tbody></table>`; }).join('') || '<p>Nog niets gepatcht.</p>'}
   </section>`);
 
-  return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>${esc(name)} – bouwschema</title><style>${CSS}</style></head><body>${pages.join('\n')}</body></html>`;
+  return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>${esc(name)} – bouwschema</title><style>${CSS.replace('__ORIENT__', land ? 'landscape' : 'portrait')}</style></head><body>${pages.join('\n')}</body></html>`;
 }
 
-// only: bv. ['maten', 'truss'] voor alleen de maten; leeg = het hele bouwschema
+export const SECTIONS = [
+  ['cover', 'Voorblad met totalen'],
+  ['simple', 'Totaalplot (alleen trussen, lampen en maten)'],
+  ['plot', 'Plot uitgebreid (met decor, adressen, raster)'],
+  ['truss', 'Vooraanzicht per truss'],
+  ['maten', 'Maten'],
+  ['fixtures', 'Fixturelijst'],
+  ['patch', 'Patch per universe'],
+];
+
+// Keuzevenster: staand/liggend + welke pagina's. preset = vooraf aangevinkte onderdelen.
 export async function printPlan({ only = null } = {}) {
-  const html = buildPrintHtml({ only });
-  const name = `${state.doc.name || 'Ontwerp'} - ${only ? 'maten' : 'bouwschema'}.pdf`;
+  const { h, modal } = await import('../ui/dom.js');
+  const { getPrefs, setPref } = await import('../core/prefs.js');
+  const saved = getPrefs().print || {};
+  let orient = saved.orient || 'landscape';
+  const pick = new Set(only || saved.sections || SECTIONS.map((x) => x[0]));
+  const segBtn = (k, t) => h('button', { class: `tb ${orient === k ? 'on' : ''}`, onclick: (e) => { orient = k; e.currentTarget.parentNode.querySelectorAll('.tb').forEach((b) => b.classList.toggle('on', b === e.currentTarget)); } }, t);
+  modal({
+    title: 'Bouwschema afdrukken (PDF, A4)',
+    body: h('div', { class: 'print-form' },
+      h('div', { class: 'row' }, h('label', {}, 'Papier'), h('div', { class: 'seg' }, segBtn('portrait', 'Staand'), segBtn('landscape', 'Liggend'))),
+      h('div', { class: 'print-secs' }, ...SECTIONS.map(([k, t]) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: pick.has(k), onchange: (e) => (e.target.checked ? pick.add(k) : pick.delete(k)) }), t)))),
+    actions: [{ label: 'Annuleren' }, { label: 'PDF maken', primary: true, onClick: () => {
+      const sections = SECTIONS.map((x) => x[0]).filter((k) => pick.has(k));
+      if (!only) setPref('print', { orient, sections }); else setPref('print', { ...saved, orient });
+      makePdf({ only: sections, orient });
+    } }],
+  });
+}
+
+async function makePdf({ only, orient }) {
+  const html = buildPrintHtml({ only, orient });
+  const name = `${state.doc.name || 'Ontwerp'} - bouwschema.pdf`;
   if (window.rigview?.printPdf) return window.rigview.printPdf({ html, defaultName: name });
   // browser: printvenster
   const w = window.open('', '_blank');
