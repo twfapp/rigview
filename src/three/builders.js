@@ -172,6 +172,18 @@ export function buildFloor(o) {
 // De modellen zijn per soort uitgewerkt (voet met display en handgrepen, beugel, kop met koelribben,
 // lensring, LED-punten) en worden daarna geschaald naar de echte afmetingen uit de bibliotheek.
 const rbox = (w, h, d, r = 0.02) => new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.2, h / 2.2, d / 2.2));
+// Taps toelopen langs Y: onderkant (achterkant van de kop) smaller dan de voorkant
+function taper(geo, y0, y1, s0, s1) {
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const t = Math.max(0, Math.min(1, (p.getY(i) - y0) / (y1 - y0 || 1)));
+    const sc = s0 + (s1 - s0) * t;
+    p.setX(i, p.getX(i) * sc); p.setZ(i, p.getZ(i) * sc);
+  }
+  p.needsUpdate = true;
+  geo.computeVertexNormals();
+  return geo;
+}
 const METAL = () => stdMat('#2e3036', { rough: 0.35, metal: 0.8 });
 const GLASS = () => stdMat('#0a0c10', { rough: 0.08, metal: 0.2 });
 const DISPLAY = () => stdMat('#0d1a24', { rough: 0.2, metal: 0.1, emissive: '#0a2a3a' });
@@ -297,38 +309,50 @@ export function buildFixture(o, type) {
     yoke.position.y = pivotY;
     mount.add(yoke);
     // beugel: afgeronde armen die naar boven iets smaller worden
-    const armW = 0.055 * big, armH = 0.32 * big, span = 0.38 * big;
+    const armW = 0.055 * big, armH = 0.32 * big, span = (k === 'moving-wash' ? 0.46 : k === 'moving-beam' ? 0.34 : 0.4) * big;
     add(yoke, rbox(span + armW, 0.05, 0.16 * big, 0.015), body, [0, -pivotY + bh + 0.06, 0]);
     for (const sx of [-1, 1]) {
-      add(yoke, rbox(armW, armH, 0.15 * big, 0.018), body, [sx * span / 2, -armH / 2 + 0.07, 0]);
-      add(yoke, new THREE.CylinderGeometry(0.035 * big, 0.035 * big, 0.012, 24), METAL(), [sx * (span / 2 + armW / 2 + 0.002), 0, 0], [0, 0, Math.PI / 2]);
+      add(yoke, taper(rbox(armW, armH, 0.17 * big, 0.02), -armH / 2, armH / 2, 1.1, 0.8), body, [sx * span / 2, -armH / 2 + 0.07, 0]);
+      // handgreep-uitsparing en tilt-as
+      add(yoke, rbox(0.006, armH * 0.38, 0.05 * big, 0.003), dark, [sx * (span / 2 + armW / 2 + 0.001), -armH * 0.42, 0]);
+      add(yoke, new THREE.CylinderGeometry(0.045 * big, 0.045 * big, 0.014, 28), METAL(), [sx * (span / 2 + armW / 2 + 0.002), 0, 0], [0, 0, Math.PI / 2]);
     }
     yoke.add(head);
+    // Koppen zoals echte moving heads: hoekig met afgeronde randen, iets taps naar achter,
+    // een donkere achterkap met ventilatiesleuven, zijpanelen en een frontring met lens.
+    const vents = (w, d, y0, y1, n) => { for (let i = 0; i < n; i++) { const y = y0 + ((y1 - y0) * i) / Math.max(1, n - 1); for (const sz of [-1, 1]) add(head, new THREE.BoxGeometry(w * 0.62, 0.008, 0.006), dark, [0, y, sz * (d / 2 + 0.001)]); } };
     if (k === 'moving-wash') {
-      const hl = 0.3 * big, hr = 0.17 * big;
-      add(head, new THREE.CylinderGeometry(hr, hr * 0.82, hl, 40), body, [0, 0.02, 0]);
-      add(head, new THREE.SphereGeometry(hr * 0.82, 32, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), body, [0, 0.02 - hl / 2, 0]);
-      fins(add, head, hr * 0.84, -hl * 0.35, -hl * 0.1, 3, dark);
-      lensR = hr * 0.9; lensY = hl / 2 + 0.03;
-      add(head, new THREE.TorusGeometry(hr * 0.96, 0.012, 10, 48).rotateX(Math.PI / 2), METAL(), [0, lensY - 0.004, 0]);
-      add(head, new THREE.CylinderGeometry(lensR, lensR, 0.01, 40), GLASS(), [0, lensY - 0.004, 0]);
-      ledDots(head, lensMat, lensR * 0.92, lensY - 0.002, 3, add);
+      const hw = 0.36 * big, hl = 0.24 * big, hd = 0.34 * big;
+      add(head, taper(rbox(hw, hl, hd, 0.06 * big), -hl / 2, hl / 2, 0.8, 1), body, [0, 0, 0]);
+      add(head, taper(rbox(hw * 0.7, 0.07 * big, hd * 0.7, 0.03 * big), -0.035 * big, 0.035 * big, 0.85, 1), dark, [0, -hl / 2 - 0.02 * big, 0]);
+      vents(hw, hd * 0.86, -hl * 0.3, hl * 0.1, 4);
+      // front: afgeronde vierkante glasplaat met LED-raster en een metalen rand
+      lensR = hw * 0.42; lensY = hl / 2 + 0.012;
+      add(head, rbox(hw * 0.96, 0.02, hd * 0.96, 0.05 * big), METAL(), [0, hl / 2 + 0.004, 0]);
+      add(head, rbox(hw * 0.88, 0.012, hd * 0.88, 0.045 * big), GLASS(), [0, lensY - 0.002, 0]);
+      ledDots(head, lensMat, lensR, lensY + 0.002, 3, add);
     } else if (k === 'moving-beam') {
-      const hl = 0.36 * big, hr = 0.12 * big;
-      add(head, new THREE.CylinderGeometry(hr * 0.9, hr, hl, 32), body, [0, 0.02, 0]);
-      fins(add, head, hr * 1.02, -hl * 0.35, hl * 0.1, 5, dark);
-      add(head, new THREE.CylinderGeometry(hr * 0.75, hr * 0.85, 0.06, 32), dark, [0, hl / 2 + 0.05, 0]);
-      lensR = 0.065 * big; lensY = hl / 2 + 0.085;
-      add(head, new THREE.TorusGeometry(lensR * 1.25, 0.01, 8, 32).rotateX(Math.PI / 2), METAL(), [0, lensY - 0.004, 0]);
+      const hw = 0.24 * big, hl = 0.36 * big, hd = 0.22 * big;
+      add(head, taper(rbox(hw, hl, hd, 0.045 * big), -hl / 2, hl / 2, 0.72, 1), body, [0, 0.02, 0]);
+      add(head, taper(rbox(hw * 0.66, 0.08 * big, hd * 0.66, 0.025 * big), -0.04 * big, 0.04 * big, 0.8, 1), dark, [0, 0.02 - hl / 2 - 0.03 * big, 0]);
+      vents(hw, hd, -hl * 0.3, hl * 0.05, 5);
+      // grote frontlens in een diepe ring (typisch voor beams)
+      add(head, new THREE.CylinderGeometry(hw * 0.46, hw * 0.48, 0.06 * big, 36), dark, [0, hl / 2 + 0.05 * big, 0]);
+      lensR = 0.075 * big; lensY = hl / 2 + 0.085 * big;
+      add(head, new THREE.TorusGeometry(hw * 0.44, 0.012, 10, 40).rotateX(Math.PI / 2), METAL(), [0, lensY - 0.004, 0]);
+      add(head, new THREE.CylinderGeometry(hw * 0.42, hw * 0.42, 0.006, 36), GLASS(), [0, lensY - 0.006, 0]);
       add(head, new THREE.CylinderGeometry(lensR, lensR, 0.01, 32), lensMat, [0, lensY, 0]);
     } else {
-      const hl = 0.44 * big, hr = 0.14 * big;
-      add(head, new THREE.CylinderGeometry(hr, hr * 0.88, hl, 40), body, [0, 0.03, 0]);
-      add(head, new THREE.SphereGeometry(hr * 0.88, 32, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), body, [0, 0.03 - hl / 2, 0]);
-      fins(add, head, hr * 1.01, -hl * 0.3, 0, 4, dark);
-      add(head, new THREE.CylinderGeometry(hr * 0.78, hr * 0.92, 0.08, 40), dark, [0, hl / 2 + 0.065, 0]);
-      lensR = 0.1 * big; lensY = hl / 2 + 0.11;
-      add(head, new THREE.TorusGeometry(lensR * 1.12, 0.012, 10, 40).rotateX(Math.PI / 2), METAL(), [0, lensY - 0.004, 0]);
+      // spot/profiel: langwerpige kop met lenstubus aan de voorkant
+      const hw = 0.3 * big, hl = 0.46 * big, hd = 0.27 * big;
+      add(head, taper(rbox(hw, hl, hd, 0.055 * big), -hl / 2, hl / 2, 0.78, 1), body, [0, 0.02, 0]);
+      add(head, taper(rbox(hw * 0.7, 0.08 * big, hd * 0.7, 0.03 * big), -0.04 * big, 0.04 * big, 0.8, 1), dark, [0, 0.02 - hl / 2 - 0.035 * big, 0]);
+      vents(hw, hd, -hl * 0.32, -hl * 0.02, 5);
+      // frontring + lenstubus
+      add(head, new THREE.CylinderGeometry(hw * 0.44, hw * 0.47, 0.07 * big, 40), dark, [0, hl / 2 + 0.055 * big, 0]);
+      lensR = 0.1 * big; lensY = hl / 2 + 0.095 * big;
+      add(head, new THREE.TorusGeometry(hw * 0.43, 0.012, 10, 44).rotateX(Math.PI / 2), METAL(), [0, lensY - 0.004, 0]);
+      add(head, new THREE.CylinderGeometry(hw * 0.41, hw * 0.41, 0.006, 40), GLASS(), [0, lensY - 0.006, 0]);
       add(head, new THREE.CylinderGeometry(lensR, lensR, 0.01, 40), lensMat, [0, lensY, 0]);
     }
   } else {

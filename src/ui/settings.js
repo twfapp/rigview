@@ -109,6 +109,8 @@ const pages = {
         h('p', { class: 'hint' }, 'Zet elk venster links, rechts of onder (of verberg het). Je kunt ook een tabblad naar een andere kant slepen, of er met rechts op klikken.'),
         ...panelList().map((p) => row(p.title().replace(/ \(\d+\)$/, ''), seg(() => panelWhere(p.id), (v) => movePanel(p.id, v), [['left', 'Links'], ['right', 'Rechts'], ['bottom', 'Onder'], ['hidden', 'Uit']]))),
       ),
+      sec('Bouwen-modus',
+        row('Onderbalk', check(...pf('layout.hideDockInBuild'), 'Patch, Programmer enz. verbergen in Bouwen (met P of het menu Patch haal je hem toch even terug)'))),
       sec('Afmetingen',
         row('Breedte links', slider(...pf('layout.leftW'), 200, 560, 1, (v) => `${v}px`)),
         row('Breedte rechts', slider(...pf('layout.rightW'), 200, 560, 1, (v) => `${v}px`)),

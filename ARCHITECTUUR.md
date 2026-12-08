@@ -55,6 +55,7 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 | Venster Eigenschappen | `right.js` |
 | Vensters Patch, Programmer, DMX-monitor, Netwerk | `bottom.js` |
 | Venster Universes (512-kanalenraster, slepen = herpatchen) | `universePanel.js` |
+| Venster Maten (toneel, trussen, afstanden, gemeten maten, notities, CSV) | `measurePanel.js` |
 | Fixture-editor | `fixtureEditor.js` |
 | Instellingen (pagina's) | `settings.js` |
 | Thema's | `themes.js` |

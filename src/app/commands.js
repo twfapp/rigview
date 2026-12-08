@@ -38,6 +38,7 @@ export function commands() {
     { menu: 'Bestand', label: 'Patch naar ChamSys MagicQ (CSV)…', run: actions.exportMagicQ, kw: 'export console lichttafel import heads' },
     { menu: 'Bestand', label: 'Patch naar Hog 4…', run: actions.hogPatch, kw: 'export console lichttafel hedgehog' },
     { menu: 'Bestand', label: 'Patchlijst exporteren (CSV)…', run: actions.exportPatch, kw: 'excel export' },
+    { menu: 'Bestand', label: 'Maten exporteren (CSV)…', run: () => import('../ui/measurePanel.js').then(async (m) => { const { exportText } = await import('../io/files.js'); exportText(`${state.doc.name || 'Ontwerp'} - maten.csv`, m.measureCsv(), [{ name: 'CSV', extensions: ['csv'] }]); }), kw: 'afmetingen hoogte trim excel' },
     { menu: 'Bestand', label: 'Instellingen…', key: `${M},`, run: () => actions.settings(), kw: 'voorkeuren opties', sep: true },
 
     // ---------- Bewerken ----------
@@ -54,6 +55,7 @@ export function commands() {
     { menu: 'Bewerken', label: 'Verplaatsen', key: 'W', run: () => actions.setTool('move'), checked: () => state.tool === 'move', kw: 'gereedschap pijlen' },
     { menu: 'Bewerken', label: 'Draaien', key: 'E', run: () => actions.setTool('rotate'), checked: () => state.tool === 'rotate', kw: 'gereedschap roteren' },
     { menu: 'Bewerken', label: 'Meten', key: 'M', run: () => vp().startMeasure(), kw: 'afstand meetlat maat' },
+    { menu: 'Bewerken', label: 'Maten-overzicht (alle afmetingen)', run: () => actions.showPanel('maten'), kw: 'afmetingen hoogte trim truss afstand gemeten notities' },
     { menu: 'Bewerken', label: 'Richten op klik', key: 'A', run: actions.aimSelected, when: sel, kw: 'focus aim' },
     { menu: 'Bewerken', label: 'Alles ontgrendelen', run: () => updateMany(state.doc.objects.filter((o) => o.locked).map((o) => o.id), { locked: false }, { label: 'Ontgrendeld' }), when: () => state.doc.objects.some((o) => o.locked), sep: true },
     { menu: 'Bewerken', label: 'Alles tonen', run: () => updateMany(state.doc.objects.filter((o) => o.hidden).map((o) => o.id), { hidden: false }, { label: 'Getoond' }), when: () => state.doc.objects.some((o) => o.hidden) },

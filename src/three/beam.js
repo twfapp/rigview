@@ -1,5 +1,5 @@
-// Volumetrische lichtbundel: drie geneste kegels (buitenrand + twee binnenlagen) met een zachte,
-// additieve shader. Een gobo snijdt het patroon in alle lagen, zodat je in de haze echte
+// Volumetrische lichtbundel: één kegel waarvan de shader per pixel de dikte van de bundel langs de
+// kijkstraal uitrekent (rond en zacht, geen lagen). Een gobo snijdt het patroon in alle lagen, zodat je in de haze echte
 // 'breakups' ziet. Daarnaast een lichtvlek (pool) op het oppervlak waar de bundel landt, met
 // dezelfde gobo erin geprojecteerd — zonder dat daar een dure echte lamp voor nodig is.
 import * as THREE from 'three';
@@ -7,70 +7,33 @@ import * as THREE from 'three';
 let sharedGeo = null;
 function geo() {
   if (sharedGeo) return sharedGeo;
-  // Cilinders met as langs +Y van 0..1; de shader vormt ze om tot kegels.
-  const parts = [[1.0, 0.75, 56], [0.66, 0.4, 40], [0.33, 0.3, 28]];
-  const geos = parts.map(([ring, weight, seg]) => {
-    const g = new THREE.CylinderGeometry(1, 1, 1, seg, 20, true);
-    g.translate(0, 0.5, 0);
-    const n = g.attributes.position.count;
-    g.setAttribute('ring', new THREE.BufferAttribute(new Float32Array(n).fill(ring), 1));
-    g.setAttribute('weight', new THREE.BufferAttribute(new Float32Array(n).fill(weight), 1));
-    return g;
-  });
-  sharedGeo = mergeSimple(geos);
+  // Eén open kegelmantel (as langs +Y van 0..1); de shader rekent per pixel uit hoeveel 'licht in de
+  // haze' de kijkstraal door de kegel heen ziet. Zo krijg je één ronde, zachte bundel zonder lagen of lijnen.
+  const g = new THREE.CylinderGeometry(1, 1, 1, 72, 24, true);
+  g.translate(0, 0.5, 0);
+  sharedGeo = g;
   return sharedGeo;
 }
 
-// eenvoudige merge (zonder extra import) van geïndexeerde geometrieën met gelijke attributen
-function mergeSimple(list) {
-  const out = new THREE.BufferGeometry();
-  const names = ['position', 'normal', 'uv', 'ring', 'weight'];
-  let total = 0, idxTotal = 0;
-  list.forEach((g) => { total += g.attributes.position.count; idxTotal += g.index.count; });
-  for (const nm of names) {
-    const size = list[0].attributes[nm].itemSize;
-    const arr = new Float32Array(total * size);
-    let o = 0;
-    list.forEach((g) => { arr.set(g.attributes[nm].array, o); o += g.attributes[nm].array.length; });
-    out.setAttribute(nm, new THREE.BufferAttribute(arr, size));
-  }
-  const idx = new Uint32Array(idxTotal);
-  let io = 0, vo = 0;
-  list.forEach((g) => { for (let i = 0; i < g.index.count; i++) idx[io + i] = g.index.array[i] + vo; io += g.index.count; vo += g.attributes.position.count; });
-  out.setIndex(new THREE.BufferAttribute(idx, 1));
-  return out;
-}
-
 const vert = /* glsl */`
-  attribute float ring;
-  attribute float weight;
   uniform float uLen;
   uniform float uLens;
   uniform float uTan;
-  uniform float uGoboRot;
-  varying float vV;
-  varying vec3 vNormalV;
-  varying vec3 vPosV;
-  varying float vDist;
   varying vec3 vWorld;
-  varying vec2 vGoboUv;
-  varying float vWeight;
+  varying vec3 vOrigin;
+  varying vec3 vAxis;
+  varying float vScale;
   void main() {
     float v = position.y;
-    float r = (uLens + uTan * uLen * v) * ring;
+    float r = (uLens + uTan * uLen * v) * 1.02;
     vec3 p = vec3(position.x * r, v * uLen, position.z * r);
-    vec3 n = normalize(vec3(position.x, -uTan, position.z));
-    vec4 mv = modelViewMatrix * vec4(p, 1.0);
-    vWorld = (modelMatrix * vec4(p, 1.0)).xyz;
-    vPosV = mv.xyz;
-    vNormalV = normalize(normalMatrix * n);
-    vV = v;
-    vDist = v * uLen;
-    float c = cos(uGoboRot), s = sin(uGoboRot);
-    vec2 q = vec2(position.x, position.z) * ring * 0.96;
-    vGoboUv = 0.5 + 0.5 * vec2(c * q.x - s * q.y, s * q.x + c * q.y);
-    vWeight = weight;
-    gl_Position = projectionMatrix * mv;
+    vec4 wp = modelMatrix * vec4(p, 1.0);
+    vWorld = wp.xyz;
+    vOrigin = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+    vec3 ax = (modelMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+    vScale = length(ax);
+    vAxis = ax / max(vScale, 1e-6);
+    gl_Position = projectionMatrix * viewMatrix * wp;
   }
 `;
 
@@ -79,17 +42,18 @@ const frag = /* glsl */`
   uniform float uIntensity;
   uniform float uHaze;
   uniform float uEdge;
+  uniform float uLen;
+  uniform float uLens;
+  uniform float uTan;
   uniform vec4 uPlane;     // oppervlak waar de bundel op valt (normaal xyz, afstand w)
   uniform float uHasPlane;
   uniform sampler2D uGobo;
   uniform float uHasGobo;
-  varying float vV;
-  varying vec3 vNormalV;
-  varying vec3 vPosV;
-  varying float vDist;
+  uniform float uGoboRot;
   varying vec3 vWorld;
-  varying vec2 vGoboUv;
-  varying float vWeight;
+  varying vec3 vOrigin;
+  varying vec3 vAxis;
+  varying float vScale;
   void main() {
     // Bundel loopt zacht uit op het oppervlak i.p.v. recht afgeknipt te worden
     float surf = 1.0;
@@ -98,17 +62,43 @@ const frag = /* glsl */`
       if (sd < 0.0) discard;
       surf = smoothstep(0.0, 0.6, sd);
     }
-    float g = uHasGobo > 0.5 ? texture2D(uGobo, vGoboUv).r : 1.0;
-    vec3 viewDir = normalize(-vPosV);
-    float facing = abs(dot(normalize(vNormalV), viewDir));
-    float edgePow = mix(1.2, 3.0, uEdge);
-    float edge = pow(facing, edgePow);
-    float fall = 1.0 / (1.0 + vDist * vDist * 0.012);
-    float start = smoothstep(0.0, 0.015, vV);
-    float end = uHasPlane > 0.5 ? 1.0 : 1.0 - smoothstep(0.85, 1.0, vV);
-    float a = uIntensity * uHaze * edge * fall * start * end * surf * vWeight * g * 0.42;
-    float n = fract(sin(dot(vPosV.xy * 3.1 + vDist, vec2(12.9898, 78.233))) * 43758.5453);
-    a *= 0.94 + 0.06 * n;
+    // Kijkstraal camera → dit punt; dichtstbijzijnde punt van die straal tot de bundelas
+    vec3 rd = normalize(vWorld - cameraPosition);
+    vec3 w0 = cameraPosition - vOrigin;
+    float b = dot(rd, vAxis);
+    float d = dot(rd, w0), e = dot(vAxis, w0);
+    float den = max(1.0 - b * b, 1e-4);
+    float sRay = (b * e - d) / den;            // positie langs de kijkstraal
+    float tAx = (e - b * d) / den;             // positie langs de bundelas (wereld)
+    float lenW = uLen * vScale;
+    tAx = clamp(tAx, 0.0, lenW);
+    vec3 pRay = cameraPosition + rd * max(sRay, 0.0);
+    vec3 pAx = vOrigin + vAxis * tAx;
+    vec3 off = pRay - pAx;
+    float dist = length(off);
+    float R = (uLens + uTan * tAx / vScale) * vScale;
+    float ratio = clamp(dist / max(R, 1e-4), 0.0, 1.0);
+    // lengte van de koorde door de kegel → ronde, volle bundel; zachte rand tegen kartels
+    float chord = sqrt(max(0.0, 1.0 - ratio * ratio));
+    float prof = pow(chord, mix(0.45, 1.6, uEdge)) * (1.0 - smoothstep(0.9, 1.0, ratio));
+    // gobo: patroon in de doorsnede van de bundel
+    float g = 1.0;
+    if (uHasGobo > 0.5) {
+      vec3 ref = abs(vAxis.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+      vec3 ux = normalize(cross(vAxis, ref));
+      vec3 uy = cross(vAxis, ux);
+      vec2 q = vec2(dot(off, ux), dot(off, uy)) / max(R, 1e-4);
+      float c = cos(uGoboRot), sn = sin(uGoboRot);
+      q = vec2(c * q.x - sn * q.y, sn * q.x + c * q.y);
+      g = texture2D(uGobo, 0.5 + 0.5 * q * 0.96).r;
+    }
+    float v = tAx / max(lenW, 1e-4);
+    float fall = 1.0 / (1.0 + tAx * tAx * 0.012);
+    float start = smoothstep(0.0, 0.02, v);
+    float end = uHasPlane > 0.5 ? 1.0 : 1.0 - smoothstep(0.85, 1.0, v);
+    // dikkere bundel = meer haze in de kijkstraal, maar niet onbeperkt
+    float thick = clamp(R * 1.4, 0.35, 1.6);
+    float a = uIntensity * uHaze * prof * fall * start * end * surf * g * 0.5 * thick;
     gl_FragColor = vec4(uColor * a, 1.0);
   }
 `;
@@ -128,7 +118,7 @@ export function createBeam() {
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
+    side: THREE.BackSide, // alleen de binnenkant: elke pixel één keer, dus geen dubbele lagen
   });
   const mesh = new THREE.Mesh(geo(), mat);
   mesh.frustumCulled = false;

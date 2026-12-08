@@ -13,6 +13,7 @@ import { initTopbar } from './ui/topbar.js';
 import { initLibraryPanel } from './ui/libraryPanel.js';
 import { initScenePanel } from './ui/scenePanel.js';
 import { initUniversePanel } from './ui/universePanel.js';
+import { initMeasurePanel } from './ui/measurePanel.js';
 import { initDocks } from './ui/docks.js';
 import { initRight } from './ui/right.js';
 import { initBottom } from './ui/bottom.js';
@@ -67,6 +68,7 @@ initScenePanel(actions);
 initRight(actions);
 initBottom(actions);
 initUniversePanel();
+initMeasurePanel();
 initLayout();
 initMultiView(ctx.viewport);
 

@@ -419,3 +419,50 @@ body.panel-drag #sideL, body.panel-drag #sideR, body.panel-drag #bottom { box-sh
 .live-row b { font: 11px var(--mono); text-align: right; color: var(--text); }
 .live-row .sw { width: 16px; height: 16px; border-radius: 4px; border: 1px solid var(--line-2); }
 .live-row .gb { width: 18px; height: 18px; border-radius: 50%; background: #000; filter: invert(1); }
+.hogx { display: flex; flex-direction: column; gap: 10px; min-width: min(760px, 86vw); }
+.hogx-top { display: flex; align-items: center; gap: 16px; justify-content: space-between; }
+.hogx-dp { display: flex; align-items: center; gap: 8px; font-weight: 600; white-space: nowrap; }
+.hogx-dp .num-input, .hogx-dp input { width: 70px; }
+.hogx h5 { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 13px; }
+.hogx h5 small { color: var(--text-3); font-weight: 400; margin-left: auto; font-size: 11.5px; }
+.hogx .step { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 11px; }
+.hogx-t { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.hogx-t th { text-align: left; font: 600 10.5px var(--font); text-transform: uppercase; letter-spacing: .5px; color: var(--text-3); padding: 4px 8px; border-bottom: 1px solid var(--line); }
+.hogx-t td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.hogx-t .n { text-align: right; font-family: var(--mono); width: 50px; }
+.hogx-t .mono { font-family: var(--mono); color: var(--text-2); }
+.hogx-t.patch tbody tr { cursor: pointer; }
+.hogx-t.patch tbody tr:hover { background: var(--panel-3); }
+.hogx-t .cmd { font: 600 14px var(--mono); color: var(--accent); white-space: nowrap; }
+.hogx-t .ck { width: 22px; color: var(--ok); font-weight: 700; }
+.hogx-t tr.done td { opacity: .45; }
+.hogx-t tr.done .cmd { text-decoration: line-through; }
+.meas h5 { display: flex; align-items: baseline; gap: 8px; margin: 12px 12px 4px; font-size: 12px; }
+.meas h5 small { color: var(--text-3); font-weight: 400; font-size: 11px; }
+.meas-t { width: calc(100% - 16px); margin: 0 8px; border-collapse: collapse; font-size: 12px; }
+.meas-t th { text-align: left; font: 600 10px var(--font); text-transform: uppercase; letter-spacing: .4px; color: var(--text-3); padding: 3px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.meas-t td { padding: 4px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.meas-t td.nm { color: var(--text); font-weight: 500; }
+.meas-t tr.rig, .meas-t tr.sub { cursor: default; }
+.meas-t tr.rig:hover, .meas-t tr.sub:hover { background: var(--panel-3); }
+.meas-t tr.sub td { font-size: 11.5px; }
+.meas-t tr.sub td.nm { font-weight: 400; padding-left: 14px; }
+.meas-t tr.gap td { color: var(--accent); font-size: 11px; border-bottom: 1px dashed var(--line); padding: 2px 6px; }
+.meas-t td.tw { width: 14px; color: var(--text-3); cursor: pointer; }
+.meas-t td.mi { width: 110px; }
+.meas-in { height: 22px !important; font-size: 11.5px !important; width: 100%; }
+.meas-t.notes td { padding: 3px 4px; }
+.meas-t.notes .inp { height: 24px; width: 100%; }
+.meas-t.notes td.del { width: 28px; }
+.meas-row { display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-bottom: 1px solid var(--line); }
+.meas-row:hover { background: var(--panel-3); }
+.meas-main { flex: 1; min-width: 0; display: flex; gap: 6px; align-items: flex-start; }
+.meas-txt { min-width: 0; }
+.meas-title { color: var(--text); font-weight: 500; font-size: 12px; }
+.meas-sub { color: var(--text-3); font-size: 11px; line-height: 1.4; }
+.meas-row .tw { width: 12px; flex: none; color: var(--text-3); cursor: pointer; padding-top: 1px; }
+.meas-row .meas-in { width: 86px; flex: none; }
+.meas-row.sub { padding-left: 28px; }
+.meas-row.sub .meas-title { font-weight: 400; font-size: 11.5px; }
+.meas-gap { padding: 3px 10px 3px 28px; font-size: 11px; color: var(--accent); border-bottom: 1px dashed var(--line); }
+.meas .toolbar { flex-wrap: wrap; }

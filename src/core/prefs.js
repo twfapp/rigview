@@ -8,6 +8,7 @@ export const DEFAULT_PREFS = {
   accent: '',            // leeg = accent van het thema
   uiScale: 1,            // 0.9 – 1.2
   layout: {
+    hideDockInBuild: true,
     place: null,         // venster → left | right | bottom | hidden (zie src/ui/docks.js)
     active: null,        // actief tabblad per kant
     leftW: 280, rightW: 330, dockH: 250,

@@ -2,15 +2,16 @@
 // rechts of onder kunt zetten, of kunt verbergen. Tab slepen naar een andere kant = verplaatsen,
 // rechtsklik op een tab = menu. Wat waar staat wordt per Mac onthouden (prefs.layout.place).
 import { h, icon, clear, contextMenu } from './dom.js';
-import { on, emit } from '../core/store.js';
+import { on, emit, state } from '../core/store.js';
 import { getPrefs, setPref } from '../core/prefs.js';
 
+let forceBottom = false; // in Bouwen tóch een ondervenster tonen als je erom vraagt
 const panels = new Map(); // id -> { id, title, icon, body, render, badge }
 const docks = {};          // left | right | bottom -> { el, tabs, body }
 export const DOCK_NAMES = { left: 'Links', right: 'Rechts', bottom: 'Onder' };
 
 export const PANEL_DEFAULTS = {
-  lib: 'left', scene: 'left', props: 'right', patch: 'bottom', universe: 'bottom', prog: 'bottom', dmx: 'bottom', net: 'bottom',
+  lib: 'left', scene: 'left', props: 'right', maten: 'right', patch: 'bottom', universe: 'bottom', prog: 'bottom', dmx: 'bottom', net: 'bottom',
 };
 export const DEFAULT_ACTIVE = { left: 'lib', right: 'props', bottom: 'patch' };
 
@@ -43,6 +44,7 @@ export function isPanelShown(id) {
   const w = panelWhere(id);
   if (w === 'hidden') return false;
   if (w === 'bottom' && document.getElementById('app').classList.contains('bottom-collapsed')) return false;
+  if (w === 'bottom' && state.doc?.settings?.viewMode === 'build' && getPrefs().layout.hideDockInBuild !== false && !forceBottom) return false;
   return activeFor(w) === id;
 }
 
@@ -63,8 +65,9 @@ export function showPanel(id) {
   if (!panels.has(id)) return;
   let w = panelWhere(id);
   if (w === 'hidden') { w = PANEL_DEFAULTS[id] || 'right'; movePanel(id, w, { silent: true }); }
-  if (w === 'bottom') document.getElementById('app').classList.remove('bottom-collapsed');
+  if (w === 'bottom') { document.getElementById('app').classList.remove('bottom-collapsed'); forceBottom = true; }
   setPref('layout.active', { ...activeMap(), [w]: id });
+  layoutDocks();
 }
 
 export function hidePanel(id) { movePanel(id, 'hidden'); }
@@ -128,7 +131,9 @@ export function layoutDocks() {
   const L = getPrefs().layout;
   const app = document.getElementById('app');
   Object.keys(docks).forEach(drawDock);
-  const hasL = idsIn('left').length > 0, hasR = idsIn('right').length > 0, hasB = idsIn('bottom').length > 0;
+  // in Bouwen-modus de onderbalk (patch, programmer…) weg: meer ruimte voor het 3D-beeld
+  const buildHide = state.doc?.settings?.viewMode === 'build' && L.hideDockInBuild !== false && !forceBottom;
+  const hasL = idsIn('left').length > 0, hasR = idsIn('right').length > 0, hasB = idsIn('bottom').length > 0 && !buildHide;
   app.style.setProperty('--left-w', hasL ? `${L.leftW}px` : '0px');
   app.style.setProperty('--right-w', hasR ? `${L.rightW}px` : '0px');
   app.style.setProperty('--bottom-h', `${L.dockH}px`);
@@ -162,4 +167,7 @@ export function initDocks() {
   let pend = false;
   const tabsSoon = () => { if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; Object.keys(docks).forEach(drawTabs); }); };
   ['doc', 'changed'].forEach((e) => on(e, tabsSoon));
+  let lastMode = null;
+  on('settings', () => { const m = state.doc.settings.viewMode; if (m !== lastMode) { lastMode = m; forceBottom = false; layoutDocks(); } });
+  on('doc', ({ reason } = {}) => { if (reason === 'load') { lastMode = state.doc.settings.viewMode; forceBottom = false; layoutDocks(); } });
 }

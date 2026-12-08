@@ -112,21 +112,57 @@ function rangeText(nums) {
   return out.join(', ');
 }
 
+// Overzichtelijk venster: stap 1 = wat toevoegen, stap 2 = regels intikken (afvinken per regel)
 export function hogDialog() {
   if (!patched().length) return toast('Er zijn nog geen gepatchte fixtures');
   let dp = 1;
-  const pre = h('pre', { class: 'hog-pre' });
-  const draw = () => { pre.textContent = hogText(dp); };
+  const done = new Set();
+  const body = h('div', { class: 'hogx' });
+  const types = () => {
+    const byType = new Map();
+    for (const f of patched()) {
+      if (!byType.has(f.typeId)) byType.set(f.typeId, { t: getType(f.typeId), fids: [] });
+      byType.get(f.typeId).fids.push(f.fid);
+    }
+    return [...byType.values()];
+  };
+  const draw = () => {
+    const groups = hogGroups();
+    body.replaceChildren(
+      h('div', { class: 'hogx-top' },
+        h('div', { class: 'hint' }, 'Zet de lampen eerst op de Hog met dezelfde nummers en mode, en tik daarna de regels in. Klik op een regel als hij erin staat.'),
+        h('label', { class: 'hogx-dp' }, 'DP', numInput({ value: dp, decimals: 0, step: 1, min: 1, onChange: (v) => { dp = Math.max(1, Math.round(v)); draw(); } }))),
+      h('h5', {}, h('span', { class: 'step' }, '1'), 'Toevoegen op de Hog', h('small', {}, 'Fixture → Add Fixtures')),
+      h('table', { class: 'hogx-t' },
+        h('thead', {}, h('tr', {}, ...['Aantal', 'Lamp', 'Mode', 'Kan.', 'Nummers'].map((x) => h('th', {}, x)))),
+        h('tbody', {}, ...types().map(({ t, fids }) => h('tr', {},
+          h('td', { class: 'n' }, `${fids.length}×`),
+          h('td', {}, h('b', {}, isDimmer(t) ? 'Generic Dimmer' : `${manOf(t)} ${modelOf(t)}`)),
+          h('td', {}, isDimmer(t) ? '—' : modeOf(t)),
+          h('td', { class: 'n' }, t.channels.length),
+          h('td', { class: 'mono' }, rangeText(fids)))))),
+      h('h5', {}, h('span', { class: 'step' }, '2'), 'Patchen', h('small', {}, `${done.size} / ${groups.length} klaar`)),
+      h('table', { class: 'hogx-t patch' },
+        h('thead', {}, h('tr', {}, ...['', 'Intikken op de Hog', 'Lamp', 'Universe . adres'].map((x) => h('th', {}, x)))),
+        h('tbody', {}, ...groups.map((g, i) => {
+          const a = g.items[0].fid, b = g.last.fid;
+          const cmd = `${a}${b !== a ? ` Thru ${b}` : ''} @ ${dp}/${g.universe}/${g.items[0].address} Enter`;
+          const end = g.last.address + g.fp - 1;
+          const tr = h('tr', { class: done.has(i) ? 'done' : '', onclick: () => { done.has(i) ? done.delete(i) : done.add(i); draw(); } },
+            h('td', { class: 'ck' }, done.has(i) ? '✓' : ''),
+            h('td', { class: 'cmd' }, cmd),
+            h('td', {}, `${modelOf(getType(g.typeId))}${g.items.length > 1 ? ` (${g.items.length}×)` : ''}`),
+            h('td', { class: 'mono' }, `${g.universe}.${g.items[0].address}${end !== g.items[0].address ? `–${end}` : ''}`));
+          return tr;
+        }))));
+  };
   draw();
   modal({
     title: 'Patch naar de Hog 4',
-    body: h('div', {},
-      h('p', { class: 'hint' }, 'Voeg eerst de lampen toe met dezelfde fixturenummers. Tik daarna de patchregels in; een regel met Thru patcht een hele reeks achter elkaar.'),
-      h('div', { class: 'row' }, h('label', {}, 'DP-nummer (net)'), numInput({ value: dp, decimals: 0, step: 1, min: 1, onChange: (v) => { dp = Math.max(1, Math.round(v)); draw(); } })),
-      pre,
-      h('p', { class: 'hint' }, 'Let op: kies in de Hog dezelfde mode als in RigView (zelfde aantal kanalen), anders schuiven de adressen op.')),
+    wide: true,
+    body,
     actions: [
-      { label: 'Kopiëren', onClick: () => { navigator.clipboard?.writeText(hogText(dp)).then(() => toast('Gekopieerd'), () => toast('Kopiëren lukte niet')); return false; } },
+      { label: 'Kopiëren als tekst', onClick: () => { navigator.clipboard?.writeText(hogText(dp)).then(() => toast('Gekopieerd'), () => toast('Kopiëren lukte niet')); return false; } },
       { label: 'Opslaan als tekst…', onClick: () => { exportText(`${state.doc.name || 'Ontwerp'} - Hog patch.txt`, hogText(dp), [{ name: 'Tekst', extensions: ['txt'] }]); return false; } },
       { label: 'Sluiten', primary: true },
     ],

@@ -91,7 +91,7 @@ const undoStack = [];
 const redoStack = [];
 let lastSnap = null;
 
-function snap() { return JSON.stringify({ objects: state.doc.objects, customTypes: state.doc.customTypes, settings: state.doc.settings }); }
+function snap() { return JSON.stringify({ objects: state.doc.objects, customTypes: state.doc.customTypes, settings: state.doc.settings, notes: state.doc.notes || [] }); }
 
 export function resetHistory() {
   undoStack.length = 0; redoStack.length = 0; lastSnap = snap();
@@ -114,6 +114,7 @@ function restore(s) {
   state.doc.objects = d.objects;
   state.doc.customTypes = d.customTypes;
   state.doc.settings = { ...DEFAULT_SETTINGS, ...d.settings };
+  state.doc.notes = d.notes || [];
   rebuildTypes();
   state.selection = state.selection.filter((id) => getObj(id));
   lastSnap = s;
