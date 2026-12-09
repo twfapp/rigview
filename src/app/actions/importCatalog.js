@@ -31,16 +31,19 @@ export async function refreshCatalogTypes() {
   for (const t of lib) {
     const entry = cat.byId.get(t.catalog.id);
     if (!entry) continue;
-    const fresh = catalogTypes(entry).find((x) => x.id === t.id || x.catalog?.mode === t.catalog.mode);
+    const strip = (n) => String(n || '').replace(/\s*\(≈\)\s*$/, '');
+    const all = catalogTypes(entry);
+    const fresh = all.find((x) => x.id === t.id || x.catalog?.mode === t.catalog.mode) || all.find((x) => strip(x.catalog?.mode) === strip(t.catalog.mode));
     if (!fresh) continue;
-    const keys = t.gdtfWheels || t.wheelsEdited ? ['shutterMap'] : ['wheel', 'gobo', 'gobo2', 'shutterMap']; // GDTF-wielen niet overschrijven
+    const keys = t.gdtfWheels || t.wheelsEdited ? ['shutterMap', 'frostFrom'] : ['wheel', 'gobo', 'gobo2', 'shutterMap', 'prismMap', 'frostFrom', 'beam']; // GDTF-wielen niet overschrijven
     // kanaalfuncties ook verversen (betere herkenning), maar alleen als de indeling even lang is
     const sameLen = fresh.channels.length === t.channels.length;
     const chChanged = sameLen && JSON.stringify(fresh.channels) !== JSON.stringify(t.channels);
-    if (!chChanged && keys.every((k) => JSON.stringify(fresh[k] ?? null) === JSON.stringify(t[k] ?? null))) continue;
+    if (!chChanged && fresh.catalog?.mode === t.catalog.mode && keys.every((k) => JSON.stringify(fresh[k] ?? null) === JSON.stringify(t[k] ?? null))) continue;
     const n = { ...t };
     keys.forEach((k) => { if (fresh[k] !== undefined) n[k] = fresh[k]; else delete n[k]; });
     if (chChanged) n.channels = fresh.channels;
+    if (fresh.catalog?.mode !== t.catalog.mode) { n.name = fresh.name; n.catalog = { ...t.catalog, mode: fresh.catalog.mode }; }
     upd.push(n);
   }
   if (upd.length) { addToLibrary(upd); rebuildTypes(); emit('doc', { reason: 'types' }); emit('library'); }

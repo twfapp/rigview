@@ -120,11 +120,15 @@ export const fixtureRenderMethods = {
       const gTex = gEntry && gEntry.ready ? gEntry.tex : null;
       const g2Entry = out.gobo2 ? goboTexture(out.gobo2) : null;
       const g2Tex = g2Entry && g2Entry.ready ? g2Entry.tex : null;
-      v.goboAngle += (out.goboSpin || 0) * (this._frameDt || 0.016) * 2;
+      // gobo-rotatie: vaste stand (index) of draaien met de snelheid van de tafel
+      if (out.goboIndex != null) v.goboAngle = out.goboIndex;
+      else v.goboAngle += (out.goboSpin || 0) * (this._frameDt || 0.016);
       // prisma: meerdere beelden van dezelfde gobo, draaiend of op een vaste stand
-      v.prismAngle = (v.prismAngle || 0) + (out.prismSpin || 0) * (this._frameDt || 0.016);
+      // prisma: vaste stand (index) of draaien; 'stop' houdt de huidige stand vast
+      if (out.prismIndex != null) v.prismAngle = out.prismIndex;
+      else v.prismAngle = (v.prismAngle || 0) + (out.prismSpin || 0) * (this._frameDt || 0.016);
       const facets = out.prism ? out.prismFacets : 0;
-      const pAngle = v.prismAngle + (out.prismIndex || 0);
+      const pAngle = v.prismAngle;
       const env = setFacets(u, facets, out.prismLinear, pAngle);
       u.uEnv.value = env;
       u.uHasGobo.value = gTex ? 1 : 0;

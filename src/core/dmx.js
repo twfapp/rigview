@@ -47,6 +47,16 @@ function shutterState(type, v, t) {
   return 1;
 }
 
+// Rotatiekanaal (gobo/prisma): 0–127 index (vaste hoek), 128–189 draaien snel→langzaam,
+// 190–193 stop, 194–255 andere richting langzaam→snel. spin in rad/s.
+function rotChannel(val) {
+  const MAX = 7; // ±1 omwenteling per seconde op het snelst
+  if (val < 128) return { spin: 0, index: (val / 127) * Math.PI * 2 };
+  if (val <= 189) return { spin: MAX * (0.08 + 0.92 * (189 - val) / 61), index: null };
+  if (val <= 193) return { spin: 0, index: null };
+  return { spin: -MAX * (0.08 + 0.92 * (val - 194) / 61), index: null };
+}
+
 // hoe lang (s) staat de shutter van deze fixture al 'dicht' op dezelfde waarde
 const closedSince = new Map();
 function closedFor(obj, val, closed) {
@@ -90,7 +100,8 @@ export function fixtureOutput(obj, timeSec) {
     out.prismFacets = out.prism ? (p.prismFacets || 3) : 0;
     out.prismLinear = !!p.prismLinear;
     out.prismSpin = out.prism ? 0.25 : 0;
-    out.prismIndex = 0;
+    out.prismIndex = null;
+    out.goboIndex = null;
     out.iris = p.iris != null ? p.iris : 1;
     out.frost = p.frost || 0;
     out.focus = null;
@@ -190,7 +201,7 @@ export function fixtureOutput(obj, timeSec) {
 
   // Iris (0 = open, vol = klein) en frost (zachte rand, vage gobo). Focus alleen als dat aanstaat.
   out.iris = v.iris != null ? 1 - 0.82 * Math.min(1, n8(v.iris) * 1.05) : 1;
-  out.frost = v.frost != null ? n8(v.frost) : 0;
+  out.frost = v.frost != null ? (type.frostFrom ? Math.max(0, (v.frost - type.frostFrom) / (255 - type.frostFrom)) : n8(v.frost)) : 0;
   out.focus = v.focus != null && state.doc.settings.simFocus ? n8(v.focus) : null;
 
   // Gobo: beide gobowielen (bijv. draaiend + vast) – staan ze allebei in, dan zie je ze over elkaar
@@ -198,9 +209,11 @@ export function fixtureOutput(obj, timeSec) {
   const g1 = v.gobo != null ? wheelGobo(type, v.gobo) : null;
   const g2 = v.gobo2 != null && type.gobo2 ? wheelGobo(type, v.gobo2, type.gobo2) : null;
   out.gobo = g1 || g2; out.gobo2 = g1 && g2 ? g2 : null;
+  out.goboIndex = null;
   if (v.goboRot != null && out.gobo) {
-    // grof: 0–127 stand (index), 128–255 draaien; richting en snelheid uit de waarde
-    out.goboSpin = v.goboRot > 135 ? ((v.goboRot - 135) / 120) * (v.goboRot > 195 ? -3 : 3) : 0;
+    // gangbare indeling: 0–127 stand (index), 128–189 draaien snel→langzaam, 190–193 stop, 194–255 andere kant langzaam→snel
+    const r = rotChannel(v.goboRot);
+    out.goboSpin = r.spin; out.goboIndex = r.index;
   }
   // Prisma: aantal facetten uit de prismakaart (GDTF) of standaard 3-facet; 2e prismakanaal = lineair
   out.prism = false; out.prismFacets = 0; out.prismLinear = false; out.prismSpin = 0; out.prismIndex = 0;
@@ -210,8 +223,9 @@ export function fixtureOutput(obj, timeSec) {
   if (out.prism) {
     const r = v.prismRot != null ? v.prismRot : (v.prism > 128 && !type.prismMap ? v.prism : null);
     // 0–127 vaste stand, daarboven draaien (eerste helft rechtsom, tweede helft linksom)
-    out.prismSpin = r == null ? 0 : r < 128 ? 0 : r < 192 ? ((r - 128) / 63) * 2 : -((r - 192) / 63) * 2;
-    out.prismIndex = r != null && r < 128 ? (r / 127) * Math.PI * 2 : 0;
+    const pr = r == null ? { spin: 0.25, index: null } : rotChannel(r);
+    out.prismSpin = pr.spin * 0.6;
+    out.prismIndex = pr.index;
   }
 
   out.intensity = Math.max(0, Math.min(1, I));

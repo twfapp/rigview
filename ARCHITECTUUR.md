@@ -132,3 +132,7 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 
 ## 1.0.8
 - ChamSys/MagicQ uit de interface (code voor de CSV blijft in consoleExport.js, niet meer bereikbaar). Hog-instructies: processor → Output → Art-Net mapping.
+
+## 1.0.9
+- Gobo- en prismarotatie volgens de gangbare indeling (0–127 index, 128–189 draaien, 190–193 stop, 194–255 andere kant) in `dmx.js` → `rotChannel()`.
+- Ayra ERO 150BSW: 17-kanaals indeling exact uit de handleiding (`extraFixtures.js`), met shutter-, kleur-, gobo-, prisma- en frostbereiken. Oude "(≈)"-modes in Mijn bibliotheek worden automatisch bijgewerkt.
