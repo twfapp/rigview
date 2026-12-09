@@ -493,3 +493,5 @@ body.panel-drag #sideL, body.panel-drag #sideR, body.panel-drag #bottom { box-sh
 .print-form { display: flex; flex-direction: column; gap: 12px; min-width: 380px; }
 .print-form .row { display: flex; align-items: center; justify-content: space-between; }
 .print-secs { display: flex; flex-direction: column; gap: 7px; }
+.live-warn { background: rgba(245,197,24,.14); border: 1px solid rgba(245,197,24,.5); color: var(--text); padding: 6px 8px; border-radius: 4px; margin-bottom: 6px; font-size: 11px; line-height: 1.35; }
+.live-row .sh-closed { color: #ff6b6b; } .live-row .sh-strobe { color: #f5c518; }

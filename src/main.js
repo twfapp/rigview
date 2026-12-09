@@ -7,7 +7,7 @@
 // Zie ARCHITECTUUR.md voor “welk onderdeel staat in welk bestand”.
 import { ingestFrames } from './core/dmx.js';
 import { state, loadDoc } from './core/store.js';
-import { theaterDoc } from './core/templates.js';
+import { theaterDoc, DEMO_SPOT_CATALOG } from './core/templates.js';
 import { Viewport } from './three/viewport.js';
 import { initTopbar } from './ui/topbar.js';
 import { initLibraryPanel } from './ui/libraryPanel.js';
@@ -42,6 +42,8 @@ try {
   if (auto) { loadDoc(JSON.parse(auto), localStorage.getItem('rigview:autosave-path') || null); restored = true; }
 } catch (e) { /* negeren */ }
 if (!restored) loadDoc(theaterDoc());
+// demo-spot (echte lamp) in Mijn bibliotheek zetten als die er nog niet is
+import('./app/actions/importCatalog.js').then((m) => m.importCatalog(DEMO_SPOT_CATALOG, { quiet: true })).catch(() => {});
 
 // Kwaliteit voor deze Mac + veilige modus na crash (vóór de 3D-weergave, zodat er nooit te zwaar gestart wordt)
 initPerformance(() => {

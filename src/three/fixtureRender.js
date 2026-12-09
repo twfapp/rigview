@@ -135,7 +135,7 @@ export const fixtureRenderMethods = {
       // met gobo of prisma: alleen de scherpe gobo-stralen tekenen, geen volle bundel eromheen
       u.uMarch.value = gTex || g2Tex || facets > 1 ? 1 : 0;
       const ql = state.doc?.settings?.quality || 'medium';
-      u.uSteps.value = (ql === 'low' ? 20 : ql === 'high' || ql === 'ultra' ? 44 : 32) * (facets > 1 ? 0.8 : 1);
+      u.uSteps.value = (ql === 'low' ? 14 : ql === 'high' || ql === 'ultra' ? 32 : 22) * (facets > 1 ? 0.8 : 1);
       v.fx = { gTex, g2Tex, facets, linear: out.prismLinear, pAngle };
 
       // lichtvlek op het oppervlak

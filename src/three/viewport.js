@@ -221,12 +221,12 @@ export class Viewport {
   _adapt(fps) {
     if (getPrefs?.().perf?.adaptive === false) return;
     const q = QUALITY[state.doc?.settings?.quality] || QUALITY.medium;
-    if (document.hidden || !document.hasFocus() || this._interacting) return;
+    if (document.hidden || this._interacting) return;
     this._slow = fps < q.fps * 0.7 ? (this._slow || 0) + 1 : 0;
     this._fast = fps >= q.fps * 0.92 ? (this._fast || 0) + 1 : 0;
     const s = this._dynScale || 1;
-    // rustig bijsturen (pas na een paar seconden), kleine stappen, niet lager dan 75 %: geen flikkeren
-    if (this._slow >= 6 && s > 0.75) { this._dynScale = Math.max(0.75, +(s - 0.125).toFixed(3)); this._slow = 0; this._fast = 0; this._applyRes(); }
+    // rustig bijsturen (pas na een paar seconden), kleine stappen, niet lager dan 60 %: geen flikkeren
+    if (this._slow >= 5 && s > 0.6) { this._dynScale = Math.max(0.6, +(s - 0.125).toFixed(3)); this._slow = 0; this._fast = 0; this._applyRes(); }
     else if (this._fast >= 30 && s < 1) { this._dynScale = Math.min(1, +(s + 0.125).toFixed(3)); this._fast = 0; this._applyRes(); }
   }
 

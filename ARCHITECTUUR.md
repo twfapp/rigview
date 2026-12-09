@@ -112,3 +112,9 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 - `three/beam.js`: open bundel = analytisch (snel). Met gobo of prisma marcheert de shader door de kegel (`uMarch`, `uSteps` per kwaliteit), zodat alleen de scherpe gobo-stralen zichtbaar zijn. Prisma = tot 8 beelden (`setFacets`, rond of lineair); de lichtvlek gebruikt dezelfde `pattern()`.
 - `io/gdtf.js`: leest 2e kleur- en gobowiel, gobo-afbeeldingen tot 400 kB, prismawiel met facetten (`prismMap`).
 - `actions/realModels.js`: bij het ophalen van het echte model worden ook de wielen van de fabrikant overgenomen (`gdtfWheels`).
+
+## Intensiteit en shutter (1.0.4)
+- `scripts/build-catalog.mjs`: shutter-indeling volgt eerst de QLC-presets (ShutterOpen/Close/Strobe…), los "Off"/"No strobe" = open. "Rotating gobo wheel" is een gobokanaal, niet de rotatie.
+- `core/dmx.js`: meerdere dimmers = master × felste cel. Shutter-vangnet (`settings.shutterGuard`, standaard aan): dimmer open + shutter >1,2 s 'dicht' volgens profiel → toch licht, gemeld in Live DMX.
+- `actions/importCatalog.js`: ververst ook kanaalfuncties van lampen in Mijn bibliotheek (alleen bij gelijke lengte).
+- Demo: 3× Martin MAC Quantum Profile (Basic, 19 kan.) op universe 2, adres 1/21/41.

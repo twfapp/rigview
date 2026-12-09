@@ -2,7 +2,7 @@ import { h, icon, clear, numInput, row, toast } from './dom.js';
 import { state, on, getObj, getType, updateObject, updateMany, selectedObjs, footprint, findFreeAddress, autoPatch, patchConflicts, select, children } from '../core/store.js';
 import { KINDS, isMoving } from '../core/library.js';
 import { registerPanel, isPanelShown } from './docks.js';
-import { universes, isUniverseLive } from '../core/dmx.js';
+import { universes, isUniverseLive, fixtureOutput } from '../core/dmx.js';
 import { wheelColor, wheelGobo } from '../core/wheels.js';
 import { realModelStatus, fetchRealModel } from '../app/actions/realModels.js';
 
@@ -38,6 +38,11 @@ function modelRow(t) {
 }
 
 // Live DMX van deze lamp: per kanaal de waarde en wat RigView ervan maakt (kleur, gobo)
+function shutterKind(t, v) {
+  for (const [a, b, k] of t.shutterMap || [[0, 255, 'open']]) if (v >= a && v <= b) return k;
+  return 'open';
+}
+
 function liveBox(o, t) {
   const body = h('div', { class: 'live-ch' });
   const box = h('div', { class: 'sec' }, h('h4', {}, 'Live DMX'), body);
@@ -50,18 +55,22 @@ function liveBox(o, t) {
     const rows = [];
     let gIdx = 0, cIdx = 0;
     t.channels.forEach((c, i) => {
-      if (c.attr === 'none' || !LBL[c.attr] && !/Fine$/.test(c.attr)) return;
-      if (/Fine$/.test(c.attr)) return;
       const val = uni.data[o.address - 1 + i] || 0;
       let extra = null;
+      if (c.attr === 'shutter') { const sh = shutterKind(t, val); extra = h('span', { class: `hint sh-${sh}` }, sh === 'open' ? 'open' : sh === 'closed' ? 'dicht' : 'strobe'); }
       if (c.attr === 'colorWheel') { const col = cIdx++ === 0 ? wheelColor(t, val) : (t.wheel2 ? wheelColor(t, val, t.wheel2) : null); extra = col ? h('span', { class: 'sw', style: { background: col } }) : h('span', { class: 'hint' }, 'open'); }
       if (c.attr === 'gobo') { const list = gIdx++ === 0 ? t.gobo : t.gobo2; const g = wheelGobo(t, val, list); extra = g ? h('img', { class: 'gb', src: g.startsWith('data:') ? g : `./gobos/${g}` }) : h('span', { class: 'hint' }, 'open'); }
-      rows.push([`${i + 1}. ${LBL[c.attr]}${c.label ? ` · ${c.label}` : ''}`, val, extra, `${c.attr}:${val}`]);
+      const name = LBL[c.attr] || c.label || (/Fine$/.test(c.attr) ? 'fijn' : '—');
+      rows.push([`${i + 1}. ${name}${LBL[c.attr] && c.label ? ` · ${c.label}` : ''}`, val, extra, `${c.attr}:${val}`]);
     });
-    const key = rows.map((r) => r[3]).join('|');
+    const ign = fixtureOutput(o, performance.now() / 1000).shutterIgnored;
+    const key = rows.map((r) => r[3]).join('|') + ign;
     if (key === last) return;
     last = key;
-    clear(body).append(...rows.map(([l, v, x]) => h('div', { class: 'live-row' }, h('span', { class: 'l' }, l), h('b', {}, String(v)), x || h('span', {}))));
+    clear(body).append(
+      ...(ign ? [h('div', { class: 'live-warn' }, 'Shutter staat volgens het profiel dicht terwijl de dimmer open is. RigView geeft toch licht. Klopt het profiel/de mode met je tafel?')] : []),
+      h('div', { class: 'hint' }, 'Beweeg op je tafel één functie: het kanaal dat verandert hoort bij die functie. Klopt het niet, dan is de mode anders dan op je tafel.'),
+      ...rows.map(([l, v, x]) => h('div', { class: 'live-row' }, h('span', { class: 'l' }, l), h('b', {}, String(v)), x || h('span', {}))));
   };
   const timer = setInterval(draw, 300);
   setTimeout(draw, 0);

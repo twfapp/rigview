@@ -156,6 +156,7 @@ const pages = {
         row('sACN / E1.31', check(...[() => S().sacnEnabled, (v) => { setSetting('sacnEnabled', v); applyNetwork(); }], 'Ontvangen via multicast (universes uit je patch)')),
         row('Netwerkkaart', ifSel, 'Kies de kaart die op hetzelfde netwerk zit als je MagicQ of Hog.'),
         row('Universe-telling', check(...ds('artnetZeroBased'), 'Art-Net universe 0 = universe 1 (zoals MagicQ en de Hog)')),
+        row('Shutter-vangnet', check(() => S().shutterGuard !== false, (v) => setSetting('shutterGuard', v), 'Dimmer open maar shutter volgens profiel dicht → toch licht geven'), 'Voorkomt donkere lampen als het profiel net anders is dan op je tafel. Live DMX laat zien wanneer dit gebeurt.'),
         row('Status', live)),
       sec('Console koppelen',
         h('p', { class: 'hint' }, 'ChamSys MagicQ: Setup → View DMX I/O → per universe Out Type “Art-Net” (of sACN), Out Uni = universenummer, Status “Enabled”. Zet MagicQ en je Mac in hetzelfde IP-bereik (bv. 2.0.0.10 en 2.0.0.20, subnet 255.0.0.0).'),

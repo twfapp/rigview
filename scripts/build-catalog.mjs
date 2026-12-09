@@ -58,7 +58,13 @@ function qlcAttr(ch) {
       return byte === '1' ? 'none' : 'colorWheel';
     case 'Gobo':
       if (/time|speed|fine|function|mode\b/.test(name)) return 'none';
-      return /rot|index|spin/.test(name) && !arr(ch.Capability).some((c) => c.Preset === 'GoboMacro') ? 'goboRot' : (byte === '1' ? 'none' : 'gobo');
+    {
+      // selectiewiel ("Rotating gobo wheel" kiest óók gobo's) vs. rotatie/indexering
+      const caps = arr(ch.Capability);
+      const goboLike = caps.filter((c) => /^Gobo(Shake)?Macro$/.test(c.Preset || '') || /\.(svg|png|jpe?g)$/i.test(c.Res1 || c.Res || '') || /^\s*(gobo|static|image|pattern)\s*\d+|^\s*(open|hole)\b/i.test(String(c['#text'] ?? ''))).length;
+      if (goboLike >= 2 || /wheel|select/.test(name)) return byte === '1' ? 'none' : 'gobo';
+      return /rot|index|spin/.test(name) ? 'goboRot' : (byte === '1' ? 'none' : 'gobo');
+    }
     case 'Shutter': return /iris/.test(name) ? 'iris' : 'shutter';
     case 'Beam':
       if (/zoom/.test(name)) return 'zoom';
@@ -67,7 +73,7 @@ function qlcAttr(ch) {
       if (/frost/.test(name)) return 'frost';
       return 'none';
     case 'Prism': return 'prism';
-    case 'Speed': return 'speed';
+    case 'Speed': return /gobo/.test(name) && /rot|index/.test(name) && !/fine/.test(name) ? 'goboRot' : /prism/.test(name) && /rot|index/.test(name) ? 'prism' : 'speed';
     case 'Maintenance': return 'control';
     default: return 'none';
   }
@@ -83,10 +89,16 @@ function shutterMapOf(ch) {
   const caps = capsOf(ch);
   if (!caps.length) return null;
   const out = caps.map((c) => {
-    const t = (c.preset + ' ' + c.text).toLowerCase();
+    const p = c.preset, t = c.text.toLowerCase();
     let kind = 'open';
-    if (/close|blackout|closed|off\b/.test(t) && !/strobe/.test(t)) kind = 'closed';
-    else if (/strobe|pulse|ramp|random|flash/.test(t)) kind = 'strobe';
+    if (p === 'ShutterOpen') kind = 'open';
+    else if (p === 'ShutterClose') kind = 'closed';
+    else if (/Strobe|Pulse|Ramp/.test(p)) kind = 'strobe';
+    // tekst: eerst 'open'-varianten ("No strobe", "Strobe off", "Shutter open") – die bevatten vaak ook 'strobe'
+    // los "Off" op een strobekanaal = strobe uit = licht aan
+    else if (/no strobe|strobe off|strobe open|without strobe|no function|not used|shutter open|\bopen\b|\bon\b|full|^\s*(off|none|no effect|default)\s*$/.test(t)) kind = 'open';
+    else if (/close|blackout|black out|(shutter|lamp|led|light|output) off/.test(t)) kind = 'closed';
+    else if (/strobe|pulse|ramp|random|flash|lightning|burst|thunder/.test(t)) kind = 'strobe';
     return [c.min, c.max, kind];
   });
   if (out.length === 1 && out[0][2] === 'strobe') return [[0, 9, 'open'], [10, 255, 'strobe']];

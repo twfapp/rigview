@@ -47,6 +47,16 @@ function shutterState(type, v, t) {
   return 1;
 }
 
+// hoe lang (s) staat de shutter van deze fixture al 'dicht' op dezelfde waarde
+const closedSince = new Map();
+function closedFor(obj, val, closed) {
+  const now = performance.now() / 1000;
+  if (!closed) { closedSince.delete(obj.id); return 0; }
+  const c = closedSince.get(obj.id);
+  if (!c || c.val !== val) { closedSince.set(obj.id, { val, t: now }); return 0; }
+  return now - c.t;
+}
+
 // Basiskleur voor een fixture zonder kleurkanalen (gel / kleurtemperatuur)
 function baseColor(type, obj) {
   if (obj.gel && obj.gel !== '#ffffff') return hexToRgb(obj.gel);
@@ -88,6 +98,7 @@ export function fixtureOutput(obj, timeSec) {
   const base = obj.address - 1;
   const chs = type.channels;
   const v = {};
+  let dims = null; // alle dimmerkanalen (master + per cel)
   for (let i = 0; i < chs.length; i++) {
     let a = chs[i].attr;
     const lbl = String(chs[i].label || '');
@@ -96,6 +107,7 @@ export function fixtureOutput(obj, timeSec) {
     else if (a === 'prism' && v.prism != null && v.prism2 == null) a = 'prism2';
     else if (a === 'gobo' && v.gobo != null && v.gobo2 == null) a = 'gobo2';
     else if (a === 'colorWheel' && v.colorWheel != null && v.colorWheel2 == null) a = 'colorWheel2';
+    if (a === 'intensity') { (dims || (dims = [])).push([/master/i.test(lbl), d[base + i] || 0]); }
     if (a === 'none' || v[a] != null) continue;
     v[a] = d[base + i] || 0;
   }
@@ -105,7 +117,22 @@ export function fixtureOutput(obj, timeSec) {
 
   // Intensiteit
   let I = v.intensity != null ? (v.intensityFine != null ? n16(v.intensity, v.intensityFine) : n8(v.intensity)) : 1;
-  if (v.shutter != null) I *= shutterState(type, v.shutter, timeSec);
+  if (dims && dims.length > 1) {
+    // meerdere dimmers (master + cellen, of RGB- en W-dimmer): master × felste cel
+    const m = dims.filter((x) => x[0]), cells = dims.filter((x) => !x[0]);
+    const mv = m.length ? n8(m[0][1]) : 1;
+    const cv = cells.length ? Math.max(...cells.map((x) => n8(x[1]))) : 1;
+    I = mv * cv;
+  }
+  out.shutterIgnored = false;
+  if (v.shutter != null) {
+    let sh = shutterState(type, v.shutter, timeSec);
+    // Vangnet: dimmer staat open maar het profiel zegt 'shutter dicht' en dat blijft zo → bijna altijd
+    // een verschil tussen profiel en console (andere mode/versie). Dan toch licht geven en het melden.
+    if (sh === 0 && I > 0.02 && state.doc.settings.shutterGuard !== false && closedFor(obj, v.shutter, true) > 1.2) { sh = 1; out.shutterIgnored = true; }
+    else if (sh !== 0) closedFor(obj, v.shutter, false);
+    I *= sh;
+  }
 
   // Kleur
   let c;

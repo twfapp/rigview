@@ -9,7 +9,7 @@ import {
 import { isMoving } from '../core/library.js';
 import { h, icon, modal, numInput, toast, contextMenu } from '../ui/dom.js';
 import { saveDoc, serialize, isElectron, writeAutosave } from '../io/files.js';
-import { theaterDoc, blankDoc } from '../core/templates.js';
+import { theaterDoc, blankDoc, DEMO_SPOT_CATALOG } from '../core/templates.js';
 
 export async function confirmDiscard() {
   if (!state.dirty) return true;
@@ -29,7 +29,7 @@ export async function newDoc() {
     h('b', {}, title), h('span', { class: 'hint' }, sub));
   const m = modal({ title: 'Nieuw ontwerp', body: h('div', { style: { display: 'grid', gap: '8px' } },
     card('Leeg', 'Alleen een zaalvloer. Bouw je eigen toneel en rig op.', () => { loadDoc(blankDoc()); afterLoad(); }),
-    card('Theater (demo)', 'Toneel, cyclorama, FOH-brug en drie trekken met fixtures.', () => { loadDoc(theaterDoc()); afterLoad(); })) });
+    card('Theater (demo)', 'Toneel, cyclorama, FOH-brug en drie trekken. Met 3× Martin MAC Quantum Profile (Basic) op universe 2, adres 1 / 21 / 41.', async () => { try { const { importCatalog } = await import('./actions/importCatalog.js'); await importCatalog(DEMO_SPOT_CATALOG, { quiet: true }); } catch (e) { /* dan generiek */ } loadDoc(theaterDoc()); afterLoad(); })) });
 }
 
 export function afterLoad() {

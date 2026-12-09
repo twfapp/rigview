@@ -9,6 +9,10 @@ export function blankDoc() {
   return d;
 }
 
+// Demo-spot: echte lamp uit de bibliotheek, zodat je hem op de Hog met hetzelfde type kunt patchen
+export const DEMO_SPOT_CATALOG = 'qlc-martin-macquantumprofile';
+export const DEMO_SPOT = 'cat-qlc-martin-macquantumprofile-Basic';
+
 export function theaterDoc() {
   const d = emptyDoc();
   d.name = 'Theater – demo';
@@ -38,7 +42,7 @@ export function theaterDoc() {
   // FOH: profielen naar het toneel
   [-4.5, -2.7, -0.9, 0.9, 2.7, 4.5].forEach((x, i) => fx(foh, x, 'gen-profile-1530', { focus: [x * 0.7, 1.0, -3.5 - (i % 2)], preview: { intensity: 0.85 } }));
   // Trek 1: wash + spots
-  [-5, -3, -1, 1, 3, 5].forEach((x, i) => fx(t1, x, i % 2 ? 'gen-spot-18' : 'gen-wash-14', {
+  [-5, -3, -1, 1, 3, 5].forEach((x, i) => fx(t1, x, i % 2 ? DEMO_SPOT : 'gen-wash-14', {
     preview: i % 2 ? { intensity: 1, color: '#ffffff', tilt: -(14 + i * 2), pan: x > 0 ? 14 : -14, zoom: 0.35, gobo: i % 3 } : { intensity: 0.75, color: '#2a5bff', tilt: -10, pan: x > 0 ? 8 : -8, zoom: 0.6 },
   }));
   // Trek 2: wash
@@ -54,8 +58,11 @@ export function theaterDoc() {
   // adressen
   const fixtures = O.filter((o) => o.type === 'fixture');
   const types = { 'gen-profile-1530': 1, 'gen-spot-18': 18, 'gen-wash-14': 14, 'gen-beam-16': 16, 'gen-ledbar-rgbw4': 4 };
+  // de merk-spots apart en makkelijk in te toetsen: universe 2, adres 1 / 21 / 41
+  let sAddr = 1;
+  for (const f of fixtures.filter((o) => o.typeId === DEMO_SPOT)) { f.universe = 2; f.address = sAddr; sAddr += 20; }
   let uni = 1;
-  for (const f of fixtures) {
+  for (const f of fixtures.filter((o) => o.typeId !== DEMO_SPOT)) {
     const n = types[f.typeId] || 1;
     if (addr + n - 1 > 512) { uni++; addr = 1; }
     f.universe = uni; f.address = addr; addr += n;
