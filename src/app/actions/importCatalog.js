@@ -24,7 +24,7 @@ export async function importCatalog(id, { quiet = false } = {}) {
 // (bv. na een update met betere kleuren/gobo's). DMX-kanalen, 3D-model en eigen wijzigingen blijven staan.
 export async function refreshCatalogTypes() {
   const { loadLibrary } = await import('../../core/userLibrary.js');
-  const lib = loadLibrary().filter((t) => t.catalog?.id && !t.edited);
+  const lib = loadLibrary().filter((t) => t.catalog?.id && !t.edited && !t.realModel); // GDTF-wielen niet overschrijven
   if (!lib.length) return 0;
   const cat = await loadFixtureCatalog();
   const upd = [];

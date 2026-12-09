@@ -1,5 +1,5 @@
 // DMX-engine in het venster: houdt universes bij en vertaalt DMX naar lichtstatus per fixture.
-import { wheelColor, wheelGobo, goboChoices } from './wheels.js';
+import { wheelColor, wheelGobo, goboChoices, prismState } from './wheels.js';
 import { state, getType, emit } from './store.js';
 import { cctToRgb, isMoving } from './library.js';
 
@@ -53,7 +53,7 @@ function baseColor(type, obj) {
   return cctToRgb(type.cct || 5600);
 }
 
-const out = { intensity: 0, color: [1, 1, 1], pan: 0, tilt: 0, beam: 20, live: false, gobo: null, goboSpin: 0, prism: false };
+const out = { intensity: 0, color: [1, 1, 1], pan: 0, tilt: 0, beam: 20, live: false, gobo: null, gobo2: null, goboSpin: 0, prism: false, prismFacets: 0, prismLinear: false, prismSpin: 0 };
 
 // Geeft een (hergebruikt) object terug: intensity 0..1, color rgb 0..1, pan/tilt in graden, beam in graden
 export function fixtureOutput(obj, timeSec) {
@@ -75,7 +75,12 @@ export function fixtureOutput(obj, timeSec) {
     // preview-gobo: index in de gobolijst van het type (Programmer)
     out.gobo = p.gobo != null ? (goboChoices(type)[p.gobo] || null) : null;
     out.goboSpin = p.goboSpin || 0;
+    out.gobo2 = null;
     out.prism = !!p.prism && type.channels.some((c) => c.attr === 'prism');
+    out.prismFacets = out.prism ? (p.prismFacets || 3) : 0;
+    out.prismLinear = !!p.prismLinear;
+    out.prismSpin = out.prism ? 0.25 : 0;
+    out.prismIndex = 0;
     return out;
   }
 
@@ -84,11 +89,17 @@ export function fixtureOutput(obj, timeSec) {
   const chs = type.channels;
   const v = {};
   for (let i = 0; i < chs.length; i++) {
-    const a = chs[i].attr;
-    if (a === 'gobo' && v.gobo != null && v.gobo2 == null) { v.gobo2 = d[base + i] || 0; continue; }
+    let a = chs[i].attr;
+    const lbl = String(chs[i].label || '');
+    // kanalen die dezelfde functie delen uit elkaar houden (2e wiel, prismarotatie, lineair prisma)
+    if (a === 'prism' && /rot|spin|index/i.test(lbl)) a = 'prismRot';
+    else if (a === 'prism' && v.prism != null && v.prism2 == null) a = 'prism2';
+    else if (a === 'gobo' && v.gobo != null && v.gobo2 == null) a = 'gobo2';
+    else if (a === 'colorWheel' && v.colorWheel != null && v.colorWheel2 == null) a = 'colorWheel2';
     if (a === 'none' || v[a] != null) continue;
     v[a] = d[base + i] || 0;
   }
+  if (v.prism == null && v.prismRot != null) v.prism = v.prismRot; // één gecombineerd prismakanaal
   const n8 = (x) => x / 255;
   const n16 = (hi, lo) => ((hi << 8) | (lo || 0)) / 65535;
 
@@ -122,6 +133,12 @@ export function fixtureOutput(obj, timeSec) {
     const wcol = wheelColor(type, v.colorWheel);
     if (wcol) { const wc = hexToRgb(wcol); c = c.map((x, i) => x * wc[i]); }
   }
+  if (v.colorWheel2 != null && type.wheel2) {
+    const wcol = wheelColor(type, v.colorWheel2, type.wheel2);
+    if (wcol) { const wc = hexToRgb(wcol); c = c.map((x, i) => x * wc[i]); }
+  }
+  // twee filters na elkaar kunnen heel donker worden: weer op volle kleur brengen (intensiteit blijft)
+  { const m = Math.max(c[0], c[1], c[2]); if (m > 0 && m < 1) c = c.map((x) => x / m); }
   if (v.ctc != null && v.ctc > 0 && (v.red == null)) {
     const warm = cctToRgb(3000); const k = n8(v.ctc);
     c = c.map((x, i) => x * (1 - k + k * warm[i]));
@@ -141,15 +158,26 @@ export function fixtureOutput(obj, timeSec) {
   if (type.zoomInvert) z = 1 - z;
   out.beam = type.beam.min + (type.beam.max - type.beam.min) * z;
 
-  // Gobo (vaste of roterende gobo-wielkeuze) + rotatiesnelheid + prisma
-  out.gobo = null; out.goboSpin = 0; out.prism = false;
-  // twee gobowielen (vast + draaiend): het draaiende wiel (2e) gaat voor als dat niet open staat
-  if (v.gobo != null) out.gobo = (v.gobo2 != null && type.gobo2 ? wheelGobo(type, v.gobo2, type.gobo2) : null) || wheelGobo(type, v.gobo);
+  // Gobo: beide gobowielen (bijv. draaiend + vast) – staan ze allebei in, dan zie je ze over elkaar
+  out.gobo = null; out.gobo2 = null; out.goboSpin = 0;
+  const g1 = v.gobo != null ? wheelGobo(type, v.gobo) : null;
+  const g2 = v.gobo2 != null && type.gobo2 ? wheelGobo(type, v.gobo2, type.gobo2) : null;
+  out.gobo = g1 || g2; out.gobo2 = g1 && g2 ? g2 : null;
   if (v.goboRot != null && out.gobo) {
     // grof: 0–127 stand (index), 128–255 draaien; richting en snelheid uit de waarde
     out.goboSpin = v.goboRot > 135 ? ((v.goboRot - 135) / 120) * (v.goboRot > 195 ? -3 : 3) : 0;
   }
-  if (v.prism != null) out.prism = v.prism > 20;
+  // Prisma: aantal facetten uit de prismakaart (GDTF) of standaard 3-facet; 2e prismakanaal = lineair
+  out.prism = false; out.prismFacets = 0; out.prismLinear = false; out.prismSpin = 0; out.prismIndex = 0;
+  if (v.prism != null) { const ps = prismState(type, v.prism); out.prismFacets = ps.facets; out.prismLinear = ps.linear; }
+  if (!out.prismFacets && v.prism2 != null && v.prism2 > 20) { out.prismFacets = 4; out.prismLinear = true; }
+  out.prism = out.prismFacets > 1;
+  if (out.prism) {
+    const r = v.prismRot != null ? v.prismRot : (v.prism > 128 && !type.prismMap ? v.prism : null);
+    // 0–127 vaste stand, daarboven draaien (eerste helft rechtsom, tweede helft linksom)
+    out.prismSpin = r == null ? 0 : r < 128 ? 0 : r < 192 ? ((r - 128) / 63) * 2 : -((r - 192) / 63) * 2;
+    out.prismIndex = r != null && r < 128 ? (r / 127) * Math.PI * 2 : 0;
+  }
 
   out.intensity = Math.max(0, Math.min(1, I));
   out.color = c;

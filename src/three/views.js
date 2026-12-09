@@ -72,7 +72,6 @@ export const viewsMethods = {
     v.root.parent && v.root.parent.remove(v.root);
     v.root.traverse((m) => { if (m.isMesh && m.geometry && !m.userData.isBeam && m.geometry !== v.sharedGeo) m.geometry.dispose?.(); });
     if (v.beam) v.beam.material.dispose();
-    if (v.prismBeams) v.prismBeams.forEach((b) => b.material.dispose());
     if (v.pool) { this.scene.remove(v.pool); v.pool.geometry.dispose(); v.pool.material.dispose(); }
     if (v.glow) v.glow.material.dispose();
     if (v.lensMat) v.lensMat.dispose();

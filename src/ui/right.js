@@ -48,13 +48,13 @@ function liveBox(o, t) {
     const uni = universes.get(o.universe);
     if (!uni || !isUniverseLive(o.universe)) { if (last !== 'off') { clear(body).append(h('div', { class: 'hint' }, `Geen live data op universe ${o.universe}. De waarden verschijnen hier zodra je tafel stuurt.`)); last = 'off'; } return; }
     const rows = [];
-    let gIdx = 0;
+    let gIdx = 0, cIdx = 0;
     t.channels.forEach((c, i) => {
       if (c.attr === 'none' || !LBL[c.attr] && !/Fine$/.test(c.attr)) return;
       if (/Fine$/.test(c.attr)) return;
       const val = uni.data[o.address - 1 + i] || 0;
       let extra = null;
-      if (c.attr === 'colorWheel') { const col = wheelColor(t, val); extra = col ? h('span', { class: 'sw', style: { background: col } }) : h('span', { class: 'hint' }, 'open'); }
+      if (c.attr === 'colorWheel') { const col = cIdx++ === 0 ? wheelColor(t, val) : (t.wheel2 ? wheelColor(t, val, t.wheel2) : null); extra = col ? h('span', { class: 'sw', style: { background: col } }) : h('span', { class: 'hint' }, 'open'); }
       if (c.attr === 'gobo') { const list = gIdx++ === 0 ? t.gobo : t.gobo2; const g = wheelGobo(t, val, list); extra = g ? h('img', { class: 'gb', src: g.startsWith('data:') ? g : `./gobos/${g}` }) : h('span', { class: 'hint' }, 'open'); }
       rows.push([`${i + 1}. ${LBL[c.attr]}${c.label ? ` · ${c.label}` : ''}`, val, extra, `${c.attr}:${val}`]);
     });

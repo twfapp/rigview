@@ -14,8 +14,8 @@ const ATTR_MAP = [
   [/^(CTO|CTC|CTB|ColorMixMSpeed)$/, 'ctc'],
   [/^Color\d+$/, 'colorWheel'],
   [/^Zoom$/, 'zoom'], [/^Focus\d*$/, 'focus'], [/^Iris$/, 'iris'],
-  [/^Gobo\d+$/, 'gobo'], [/^Gobo\d+(Pos|PosRotate|SelectSpin)$/, 'goboRot'],
-  [/^Prism\d*$/, 'prism'], [/^Frost\d*$/, 'frost'],
+  [/^Gobo\d+$/, 'gobo'], [/^Gobo\d+(Pos|PosRotate|SelectSpin|WheelSpin)$/, 'goboRot'],
+  [/^Prism\d*$/, 'prism'], [/^Prism\d+(Pos|PosRotate)$/, 'prismRot'], [/^Frost\d*$/, 'frost'],
   [/^(PanTiltSpeed|PanTiltTime|Speed|EffectsRate)$/, 'speed'],
   [/^(Control\d*|Reset|LampControl|DisplayIntensity|Function)$/, 'control'],
 ];
@@ -74,17 +74,21 @@ export function parseGdtf(arrayBuffer, fileName = '') {
   // Kleurwielen
   const wheels = {};
   xml.querySelectorAll('Wheels > Wheel').forEach((w) => {
-    wheels[w.getAttribute('Name')] = kids(w, 'Slot').map((s) => ({ name: s.getAttribute('Name') || '', color: xyYToHex(s.getAttribute('Color')), media: s.getAttribute('MediaFileName') || '' }));
+    wheels[w.getAttribute('Name')] = kids(w, 'Slot').map((s) => ({ name: s.getAttribute('Name') || '', color: xyYToHex(s.getAttribute('Color')), media: s.getAttribute('MediaFileName') || '', facets: kids(s, 'Facet').length }));
   });
 
   // gobo-afbeelding uit het GDTF-bestand halen (als data-URL, alleen kleine bestanden)
+  const stem = (k) => k.split('/').pop().replace(/\.(png|svg|jpe?g|bmp)$/i, '').toLowerCase();
   const mediaUrl = (name) => {
     if (!name) return null;
-    const key = Object.keys(files).find((k) => /wheels\//i.test(k) && k.split('/').pop().replace(/\.(png|svg|jpg)$/i, '').toLowerCase() === name.toLowerCase());
-    if (!key || files[key].length > 90000) return null;
+    const want = stem(name);
+    const keys = Object.keys(files).filter((k) => /\.(png|svg|jpe?g)$/i.test(k));
+    const key = keys.find((k) => /wheels\//i.test(k) && stem(k) === want) || keys.find((k) => stem(k) === want);
+    if (!key || files[key].length > 400000) return null;
     const ext = key.split('.').pop().toLowerCase();
-    let bin = ''; files[key].forEach((b) => (bin += String.fromCharCode(b)));
-    return `data:image/${ext === 'svg' ? 'svg+xml' : ext === 'jpg' ? 'jpeg' : 'png'};base64,${btoa(bin)}`;
+    let bin = ''; const f = files[key];
+    for (let i = 0; i < f.length; i += 8192) bin += String.fromCharCode.apply(null, f.subarray(i, i + 8192));
+    return `data:image/${ext === 'svg' ? 'svg+xml' : /jpe?g/.test(ext) ? 'jpeg' : 'png'};base64,${btoa(bin)}`;
   };
 
   // Beam (eerste)
@@ -159,7 +163,7 @@ export function parseGdtf(arrayBuffer, fileName = '') {
     const modeName = mode.getAttribute('Name') || 'Mode';
     const slots = [];
     let panRange = 540, tiltRange = 270, zoomMin = null, zoomMax = null, zoomInvert = false;
-    let shutterMap = null, wheel = null, gobo = null;
+    let shutterMap = null, wheel = null, wheel2 = null, gobo = null, gobo2 = null, prismMap = null;
     const labels = [];
 
     for (const ch of mode.querySelectorAll('DMXChannels > DMXChannel')) {
@@ -200,31 +204,69 @@ export function parseGdtf(arrayBuffer, fileName = '') {
         const uniq = []; items.sort((a, b) => a.from - b.from).forEach((it) => { if (!uniq.length || uniq[uniq.length - 1].from !== it.from) uniq.push(it); else uniq[uniq.length - 1] = it; });
         if (uniq.length) shutterMap = ranges(uniq).map((r) => [r.from, r.to, r.kind]);
       }
-      if (attr === 'gobo' && !gobo) {
+      if (attr === 'gobo' && !gobo2) {
         const items = [];
         for (const f of funcs) {
           const wSlots = wheels[f.getAttribute('Wheel')];
-          for (const s of kids(f, 'ChannelSet')) {
+          const sets = kids(f, 'ChannelSet');
+          for (const s of sets) {
             const idx = parseInt(s.getAttribute('WheelSlotIndex') || '0', 10);
             const slot = wSlots && idx ? wSlots[idx - 1] : null;
-            if (!slot) continue;
-            items.push({ from: dmx8(s.getAttribute('DMXFrom')), img: mediaUrl(slot.media), name: s.getAttribute('Name') || slot.name });
+            const nm = s.getAttribute('Name') || slot?.name || '';
+            if (!slot) { if (/open|empty|no ?gobo/i.test(nm)) items.push({ from: dmx8(s.getAttribute('DMXFrom')), img: null, name: 'Open' }); continue; }
+            items.push({ from: dmx8(s.getAttribute('DMXFrom')), img: mediaUrl(slot.media), name: slot.media ? nm : (slot.name || nm) });
           }
+          // functie zonder sets, bv. 'Gobo1WheelSpin' of 'NoFeature'
+          if (!sets.length) items.push({ from: dmx8(f.getAttribute('DMXFrom')), img: null, name: f.getAttribute('Attribute') === 'NoFeature' ? 'Open' : (f.getAttribute('Name') || 'rotation') });
         }
-        if (items.length) gobo = ranges(items).map((r) => ({ from: r.from, to: r.to, img: r.img, name: r.name }));
+        if (items.length) {
+          const list = ranges(items).map((r) => ({ from: r.from, to: r.to, img: r.img, name: r.name }));
+          if (!gobo) gobo = list; else gobo2 = list;
+        }
       }
-      if (attr === 'colorWheel' && !wheel) {
+      if (attr === 'colorWheel' && !wheel2) {
         const items = [];
         for (const f of funcs) {
           const wName = f.getAttribute('Wheel');
           const wSlots = wName && wheels[wName];
-          for (const s of kids(f, 'ChannelSet')) {
+          const sets = kids(f, 'ChannelSet');
+          for (const s of sets) {
             const idx = parseInt(s.getAttribute('WheelSlotIndex') || '0', 10);
             if (!idx || !wSlots || !wSlots[idx - 1]) continue;
             items.push({ from: dmx8(s.getAttribute('DMXFrom')), color: wSlots[idx - 1].color, name: s.getAttribute('Name') || wSlots[idx - 1].name });
           }
+          if (!sets.length) items.push({ from: dmx8(f.getAttribute('DMXFrom')), name: f.getAttribute('Name') || 'rotation' });
         }
-        if (items.length) wheel = ranges(items).map((r) => ({ from: r.from, to: r.to, color: r.color, name: r.name }));
+        if (items.length) {
+          const list = ranges(items).map((r) => ({ from: r.from, to: r.to, color: r.color, name: r.name }));
+          if (!wheel) wheel = list; else wheel2 = list;
+        }
+      }
+      if (attr === 'prism' && !prismMap) {
+        const items = [];
+        for (const f of funcs) {
+          const fa = f.getAttribute('Attribute') || '';
+          const wSlots = wheels[f.getAttribute('Wheel')];
+          const sets = kids(f, 'ChannelSet');
+          let any = false;
+          for (const s of sets) {
+            const idx = parseInt(s.getAttribute('WheelSlotIndex') || '0', 10);
+            const slot = wSlots && idx ? wSlots[idx - 1] : null;
+            const nm = `${s.getAttribute('Name') || ''} ${slot?.name || ''}`;
+            const facets = slot ? (slot.facets || (/open/i.test(nm) ? 0 : 3)) : (/open|off|no/i.test(nm) ? 0 : null);
+            if (facets == null) continue;
+            items.push({ from: dmx8(s.getAttribute('DMXFrom')), facets, linear: /linear|lin\b/i.test(nm) });
+            any = true;
+          }
+          if (!any) {
+            const nm = `${f.getAttribute('Name') || ''} ${fa}`;
+            items.push({ from: dmx8(f.getAttribute('DMXFrom')), facets: /NoFeature|open|off/i.test(nm) ? 0 : (/linear/i.test(nm) ? 4 : 3), linear: /linear/i.test(nm) });
+          }
+        }
+        if (items.length) {
+          const uniq = []; items.sort((a, b) => a.from - b.from).forEach((it) => { if (!uniq.length || uniq[uniq.length - 1].from !== it.from) uniq.push(it); });
+          prismMap = ranges(uniq);
+        }
       }
     }
 
@@ -262,7 +304,10 @@ export function parseGdtf(arrayBuffer, fileName = '') {
       edge: beamType === 'Spot' ? 0.08 : beamType === 'Beam' ? 0.03 : 0.6,
       shutterMap: shutterMap || undefined,
       wheel: wheel || undefined,
+      wheel2: wheel2 || undefined,
       gobo: gobo || undefined,
+      gobo2: gobo2 || undefined,
+      prismMap: prismMap || undefined,
       physical,
       gdtfTree: hasModelFiles ? gdtfTree : undefined,
       channels,

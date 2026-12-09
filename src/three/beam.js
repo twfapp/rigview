@@ -15,17 +15,21 @@ function geo() {
   return sharedGeo;
 }
 
+// Prisma: tot 8 beelden, middelpunten in eenheden van de straal van één beeld
+export const MAX_FACETS = 8;
+
 const vert = /* glsl */`
   uniform float uLen;
   uniform float uLens;
   uniform float uTan;
+  uniform float uEnv;
   varying vec3 vWorld;
   varying vec3 vOrigin;
   varying vec3 vAxis;
   varying float vScale;
   void main() {
     float v = position.y;
-    float r = (uLens + uTan * uLen * v) * 1.02;
+    float r = (uLens + uTan * uLen * v) * 1.02 * uEnv;
     vec3 p = vec3(position.x * r, v * uLen, position.z * r);
     vec4 wp = modelMatrix * vec4(p, 1.0);
     vWorld = wp.xyz;
@@ -37,88 +41,198 @@ const vert = /* glsl */`
   }
 `;
 
+// Gedeeld stuk: één beeld (rond, met gobo 1 en 2) op doorsnedecoördinaat q (1 = rand)
+const imageFn = /* glsl */`
+  uniform sampler2D uGobo;
+  uniform float uHasGobo;
+  uniform float uGoboRot;
+  uniform sampler2D uGobo2;
+  uniform float uHasGobo2;
+  uniform float uEdge;
+  uniform vec2 uFacets[${MAX_FACETS}];
+  uniform int uNFacets;
+  uniform float uFacetW;
+  float goboAt(sampler2D tex, vec2 q, float rot) {
+    float c = cos(rot), sn = sin(rot);
+    vec2 r = vec2(c * q.x - sn * q.y, sn * q.x + c * q.y);
+    return textureLod(tex, 0.5 + 0.5 * r * 0.96, 0.6).r;
+  }
+  float image(vec2 q) {
+    float rr = length(q);
+    if (rr > 1.0) return 0.0;
+    float w = mix(0.025, 0.6, uEdge);
+    float a = 1.0 - smoothstep(1.0 - w, 1.0, rr);
+    if (uHasGobo > 0.5) a *= goboAt(uGobo, q, uGoboRot);
+    if (uHasGobo2 > 0.5) a *= goboAt(uGobo2, q, 0.0);
+    return a;
+  }
+  float pattern(vec2 q) {
+    if (uNFacets <= 1) return image(q);
+    float s = 0.0;
+    for (int k = 0; k < ${MAX_FACETS}; k++) {
+      if (k >= uNFacets) break;
+      s += image(q - uFacets[k]);
+    }
+    return s * uFacetW;
+  }
+`;
+
 const frag = /* glsl */`
   uniform vec3 uColor;
   uniform float uIntensity;
   uniform float uHaze;
-  uniform float uEdge;
   uniform float uLen;
   uniform float uLens;
   uniform float uTan;
+  uniform float uEnv;
+  uniform float uSteps;    // stappen door de bundel (kwaliteit)
+  uniform float uMarch;    // 1 = gobo/prisma: echt door de bundel heen samplen
   uniform vec4 uPlane;     // oppervlak waar de bundel op valt (normaal xyz, afstand w)
   uniform float uHasPlane;
-  uniform sampler2D uGobo;
-  uniform float uHasGobo;
-  uniform float uGoboRot;
   varying vec3 vWorld;
   varying vec3 vOrigin;
   varying vec3 vAxis;
   varying float vScale;
+  ${imageFn}
+
+  float hash(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+
   void main() {
-    // Kijkstraal camera → dit punt; dichtstbijzijnde punt van die straal tot de bundelas
     vec3 rd = normalize(vWorld - cameraPosition);
     vec3 w0 = cameraPosition - vOrigin;
-    float b = dot(rd, vAxis);
-    float d = dot(rd, w0), e = dot(vAxis, w0);
-    float den = max(1.0 - b * b, 1e-4);
-    float sRay = (b * e - d) / den;            // positie langs de kijkstraal
-    float tAx = (e - b * d) / den;             // positie langs de bundelas (wereld)
     float lenW = uLen * vScale;
+    float L1 = uLens * vScale;            // straal van één beeld bij de lens (wereld)
+    float L = L1 * uEnv, T = uTan * uEnv; // omhullende kegel (met prisma breder)
     // Camera binnen de bundel? Dan de binnenkant tekenen, anders alleen de buitenkant
-    // (de achterkant verdwijnt achter het oppervlak waar de bundel op valt → dat gaf een harde lijn).
-    float tCam = clamp(dot(cameraPosition - vOrigin, vAxis), 0.0, lenW);
-    float rCam = (uLens + uTan * tCam / vScale) * vScale;
-    bool camInside = length((cameraPosition - vOrigin) - vAxis * tCam) < rCam;
+    float tCam = clamp(dot(w0, vAxis), 0.0, lenW);
+    bool camInside = length(w0 - vAxis * tCam) < L + T * tCam;
     if (gl_FrontFacing == camInside) discard;
-    tAx = clamp(tAx, 0.0, lenW);
-    vec3 pRay = cameraPosition + rd * max(sRay, 0.0);
-    vec3 pAx = vOrigin + vAxis * tAx;
-    vec3 off = pRay - pAx;
-    float dist = length(off);
-    float R = (uLens + uTan * tAx / vScale) * vScale;
-    float ratio = clamp(dist / max(R, 1e-4), 0.0, 1.0);
-    // lengte van de koorde door de kegel → ronde, volle bundel; zachte rand tegen kartels
-    float chord = sqrt(max(0.0, 1.0 - ratio * ratio));
-    float prof = pow(chord, mix(0.45, 1.6, uEdge)) * (1.0 - smoothstep(0.9, 1.0, ratio));
-    // gobo: patroon in de doorsnede van de bundel
-    float g = 1.0;
-    if (uHasGobo > 0.5) {
-      vec3 ref = abs(vAxis.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
-      vec3 ux = normalize(cross(vAxis, ref));
-      vec3 uy = cross(vAxis, ux);
-      vec2 q = vec2(dot(off, ux), dot(off, uy)) / max(R, 1e-4);
-      float c = cos(uGoboRot), sn = sin(uGoboRot);
-      q = vec2(c * q.x - sn * q.y, sn * q.x + c * q.y);
-      g = texture2D(uGobo, 0.5 + 0.5 * q * 0.96).r;
+    if (uHasPlane > 0.5 && dot(uPlane.xyz, vWorld) + uPlane.w < -0.02) discard;
+
+    vec3 ref = abs(vAxis.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+    vec3 ux = normalize(cross(vAxis, ref));
+    vec3 uy = cross(vAxis, ux);
+    float b = dot(rd, vAxis), d = dot(rd, w0), e = dot(vAxis, w0);
+
+    if (uMarch < 0.5) {
+      // ---- open bundel: analytisch (snel, rond en zacht) ----
+      float den = max(1.0 - b * b, 1e-4);
+      float sRay = (b * e - d) / den;
+      float tAx = clamp((e - b * d) / den, 0.0, lenW);
+      vec3 pRay = cameraPosition + rd * max(sRay, 0.0);
+      vec3 off = pRay - (vOrigin + vAxis * tAx);
+      float R = L1 + uTan * tAx;
+      float ratio = clamp(length(off) / max(R, 1e-4), 0.0, 1.0);
+      float chord = sqrt(max(0.0, 1.0 - ratio * ratio));
+      float prof = pow(chord, mix(0.45, 1.6, uEdge)) * (1.0 - smoothstep(0.9, 1.0, ratio));
+      float surf = 1.0;
+      if (uHasPlane > 0.5) {
+        float sdF = dot(uPlane.xyz, vWorld) + uPlane.w;
+        float sdP = dot(uPlane.xyz, pRay) + uPlane.w;
+        surf = smoothstep(0.0, 0.9, 0.5 * (max(sdP, 0.0) + max(sdF, 0.0)));
+      }
+      float v = tAx / max(lenW, 1e-4);
+      float fall = 1.0 / (1.0 + tAx * tAx * 0.012);
+      float start = smoothstep(0.0, 0.02, v);
+      float end = uHasPlane > 0.5 ? 1.0 : 1.0 - smoothstep(0.85, 1.0, v);
+      float thick = clamp(R * 1.1, 0.35, 1.1);
+      float a = uIntensity * uHaze * prof * fall * start * end * surf * 0.34 * thick;
+      gl_FragColor = vec4(uColor * a, 1.0);
+      return;
     }
-    // Zacht uitlopen op het oppervlak waar de bundel op valt (geen naad)
-    float surf = 1.0;
+
+    // ---- gobo / prisma: stukje kijkstraal binnen de kegel bepalen en erdoorheen samplen ----
+    // kegel: |w|^2 - t^2 - (L + T t)^2 < 0, met w = w0 + s rd, t = e + b s
+    float k = L + T * e;
+    float A2 = 1.0 - b * b - T * T * b * b;
+    float A1 = 2.0 * (d - e * b - k * T * b);
+    float A0 = dot(w0, w0) - e * e - k * k;
+    float sIn = camInside ? 0.0 : length(vWorld - cameraPosition);
+    float s0 = sIn, s1 = sIn + 200.0;
+    float disc = A1 * A1 - 4.0 * A2 * A0;
+    if (disc > 0.0 && abs(A2) > 1e-6) {
+      float sq = sqrt(disc);
+      float r1 = (-A1 - sq) / (2.0 * A2), r2 = (-A1 + sq) / (2.0 * A2);
+      float lo = min(r1, r2), hi = max(r1, r2);
+      if (A2 > 0.0) { s0 = max(s0, lo); s1 = min(s1, hi); }
+      else if (sIn + 0.01 < lo) { s1 = min(s1, lo); }
+    }
+    // binnen 0..lengte langs de as
+    if (abs(b) > 1e-5) {
+      float sa = (0.0 - e) / b, sb = (lenW - e) / b;
+      s0 = max(s0, min(sa, sb)); s1 = min(s1, max(sa, sb));
+    }
+    // vóór het oppervlak
     if (uHasPlane > 0.5) {
-      float sdF = dot(uPlane.xyz, vWorld) + uPlane.w;
-      if (sdF < -0.02) discard;
-      float sdP = dot(uPlane.xyz, pRay) + uPlane.w;
-      surf = smoothstep(0.0, 0.9, 0.5 * (max(sdP, 0.0) + max(sdF, 0.0)));
+      float pn = dot(uPlane.xyz, rd), p0 = dot(uPlane.xyz, cameraPosition) + uPlane.w;
+      if (abs(pn) > 1e-5) { float sp = -p0 / pn; if (pn < 0.0) s1 = min(s1, sp); else s0 = max(s0, sp); }
     }
-    float v = tAx / max(lenW, 1e-4);
-    float fall = 1.0 / (1.0 + tAx * tAx * 0.012);
-    float start = smoothstep(0.0, 0.02, v);
-    float end = uHasPlane > 0.5 ? 1.0 : 1.0 - smoothstep(0.85, 1.0, v);
-    // dikkere bundel = meer haze in de kijkstraal, maar niet onbeperkt
-    float thick = clamp(R * 1.1, 0.35, 1.1);
-    float a = uIntensity * uHaze * prof * fall * start * end * surf * g * 0.34 * thick;
+    s0 = max(s0, 0.0);
+    if (s1 <= s0 + 1e-4) discard;
+    float N = uSteps;
+    float ds = (s1 - s0) / N;
+    float j = hash(gl_FragCoord.xy);
+    float acc = 0.0;
+    for (int i = 0; i < 48; i++) {
+      if (float(i) >= N) break;
+      float s = s0 + (float(i) + j) * ds;
+      vec3 w = w0 + rd * s;
+      float t = dot(w, vAxis);
+      vec3 off = w - vAxis * t;
+      float R1 = L1 + uTan * t;
+      vec2 q = vec2(dot(off, ux), dot(off, uy)) / max(R1, 1e-4);
+      float dens = pattern(q);
+      if (dens <= 0.0) continue;
+      float fall = 1.0 / (1.0 + t * t * 0.012);
+      float start = smoothstep(0.0, 0.02 * lenW, t);
+      float end = uHasPlane > 0.5 ? 1.0 : 1.0 - smoothstep(0.85 * lenW, lenW, t);
+      float surf = 1.0;
+      if (uHasPlane > 0.5) surf = smoothstep(0.0, 0.25, dot(uPlane.xyz, cameraPosition + rd * s) + uPlane.w);
+      acc += dens * fall * start * end * surf;
+    }
+    float pathLen = s1 - s0;
+    // zelfde helderheid als de open bundel: gemiddelde dichtheid × (begrensde) dikte
+    float a = uIntensity * uHaze * (acc / N) * 0.42 * clamp(pathLen * 0.55, 0.25, 1.1);
     gl_FragColor = vec4(uColor * a, 1.0);
   }
 `;
 
 const whiteTex = (() => { const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.needsUpdate = true; return t; })();
 
+function facetUniforms() {
+  return {
+    uGobo: { value: whiteTex }, uHasGobo: { value: 0 }, uGoboRot: { value: 0 },
+    uGobo2: { value: whiteTex }, uHasGobo2: { value: 0 },
+    uFacets: { value: Array.from({ length: MAX_FACETS }, () => new THREE.Vector2()) }, uNFacets: { value: 0 }, uFacetW: { value: 1 },
+  };
+}
+
+// Middelpunten van de prismabeelden (in eenheden van één beeld). Geeft de omhullende factor terug.
+export function setFacets(u, n, linear, angle) {
+  u.uNFacets.value = n > 1 ? Math.min(MAX_FACETS, n) : 0;
+  if (n <= 1) { u.uFacetW.value = 1; return 1; }
+  n = Math.min(MAX_FACETS, n);
+  let maxR = 0;
+  const c = Math.cos(angle), s = Math.sin(angle);
+  for (let k = 0; k < n; k++) {
+    let x, y;
+    if (linear) { x = (k - (n - 1) / 2) * 0.95; y = 0; }
+    else { const r = n <= 3 ? 0.78 : n <= 5 ? 0.95 : 1.15; const a = (k / n) * Math.PI * 2; x = Math.cos(a) * r; y = Math.sin(a) * r; }
+    u.uFacets.value[k].set(c * x - s * y, s * x + c * y);
+    maxR = Math.max(maxR, Math.hypot(x, y));
+  }
+  // licht wordt over de beelden verdeeld, maar in de haze blijft een prisma fel
+  u.uFacetW.value = Math.min(1, 1.7 / n);
+  return 1 + maxR;
+}
+
 export function createBeam() {
   const mat = new THREE.ShaderMaterial({
     uniforms: {
-      uLen: { value: 10 }, uLens: { value: 0.08 }, uTan: { value: 0.2 },
+      uLen: { value: 10 }, uLens: { value: 0.08 }, uTan: { value: 0.2 }, uEnv: { value: 1 }, uMarch: { value: 0 }, uSteps: { value: 40 },
       uColor: { value: new THREE.Color(1, 1, 1) }, uIntensity: { value: 1 }, uHaze: { value: 0.5 }, uEdge: { value: 0.3 },
       uPlane: { value: new THREE.Vector4(0, 1, 0, 0) }, uHasPlane: { value: 0 },
-      uGobo: { value: whiteTex }, uHasGobo: { value: 0 }, uGoboRot: { value: 0 },
+      ...facetUniforms(),
     },
     vertexShader: vert,
     fragmentShader: frag,
@@ -149,17 +263,15 @@ const poolFrag = /* glsl */`
   uniform vec3 uRight;
   uniform vec3 uUp;
   uniform float uTan;
+  uniform float uLensR;
   uniform vec3 uColor;
   uniform float uIntensity;
-  uniform float uEdge;
-  uniform sampler2D uGobo;
-  uniform float uHasGobo;
-  uniform float uGoboRot;
   uniform mat4 uClipInv;   // wereld → lokaal van het geraakte object
   uniform vec3 uClipMin;
   uniform vec3 uClipMax;
   uniform float uHasClip;
   varying vec3 vWorld;
+  ${imageFn}
   void main() {
     // alleen licht waar het geraakte oppervlak echt is (niet in de lucht naast de rand van het toneel)
     if (uHasClip > 0.5) {
@@ -170,17 +282,11 @@ const poolFrag = /* glsl */`
     vec3 d = vWorld - uEmit;
     float z = dot(d, uDir);
     if (z <= 0.01) discard;
-    vec2 q = vec2(dot(d, uRight), dot(d, uUp)) / (z * uTan);
-    float r = length(q);
-    if (r > 1.0) discard;
-    float w = mix(0.04, 0.65, uEdge);
-    float soft = 1.0 - smoothstep(1.0 - w, 1.0, r);
-    float c = cos(uGoboRot), s = sin(uGoboRot);
-    vec2 uv = 0.5 + 0.5 * vec2(c * q.x - s * q.y, s * q.x + c * q.y) * 0.96;
-    float g = uHasGobo > 0.5 ? texture2D(uGobo, uv).r : 1.0;
+    vec2 q = vec2(dot(d, uRight), dot(d, uUp)) / (uLensR + z * uTan);
+    float g = pattern(q);
+    if (g <= 0.0) discard;
     float fall = 1.0 / (1.0 + z * z * 0.015);
-    float a = uIntensity * soft * g * fall;
-    gl_FragColor = vec4(uColor * a, 1.0);
+    gl_FragColor = vec4(uColor * (uIntensity * g * fall), 1.0);
   }
 `;
 
@@ -188,9 +294,9 @@ export function createPool() {
   const mat = new THREE.ShaderMaterial({
     uniforms: {
       uEmit: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(0, -1, 0) }, uRight: { value: new THREE.Vector3(1, 0, 0) }, uUp: { value: new THREE.Vector3(0, 0, 1) },
-      uTan: { value: 0.2 }, uColor: { value: new THREE.Color(1, 1, 1) }, uIntensity: { value: 1 }, uEdge: { value: 0.3 },
-      uGobo: { value: whiteTex }, uHasGobo: { value: 0 }, uGoboRot: { value: 0 },
+      uTan: { value: 0.2 }, uLensR: { value: 0 }, uColor: { value: new THREE.Color(1, 1, 1) }, uIntensity: { value: 1 }, uEdge: { value: 0.3 },
       uClipInv: { value: new THREE.Matrix4() }, uClipMin: { value: new THREE.Vector3() }, uClipMax: { value: new THREE.Vector3() }, uHasClip: { value: 0 },
+      ...facetUniforms(),
     },
     vertexShader: poolVert, fragmentShader: poolFrag,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,

@@ -6,7 +6,7 @@ import { state, on, emit, getObj, getType, select, commit, patchConflicts } from
 import { fixtureOutput } from '../core/dmx.js';
 import { isMoving } from '../core/library.js';
 import { builders, buildFixture } from './builders.js';
-import { createBeam, glowTexture } from './beam.js';
+import { createBeam, glowTexture, setFacets } from './beam.js';
 import { DEG, QUALITY } from './constants.js';
 import { goboTexture } from './gobos.js';
 
@@ -115,23 +115,37 @@ export const fixtureRenderMethods = {
       u.uEdge.value = v.type.edge ?? 0.3;
       v.beam.visible = I > 0.003 && haze > 0.001;
 
-      // gobo (textuur laden zodra nodig) + rotatie
+      // gobo's (textuur laden zodra nodig) + rotatie
       const gEntry = out.gobo ? goboTexture(out.gobo) : null;
       const gTex = gEntry && gEntry.ready ? gEntry.tex : null;
+      const g2Entry = out.gobo2 ? goboTexture(out.gobo2) : null;
+      const g2Tex = g2Entry && g2Entry.ready ? g2Entry.tex : null;
       v.goboAngle += (out.goboSpin || 0) * (this._frameDt || 0.016) * 2;
+      // prisma: meerdere beelden van dezelfde gobo, draaiend of op een vaste stand
+      v.prismAngle = (v.prismAngle || 0) + (out.prismSpin || 0) * (this._frameDt || 0.016);
+      const facets = out.prism ? out.prismFacets : 0;
+      const pAngle = v.prismAngle + (out.prismIndex || 0);
+      const env = setFacets(u, facets, out.prismLinear, pAngle);
+      u.uEnv.value = env;
       u.uHasGobo.value = gTex ? 1 : 0;
       if (gTex) u.uGobo.value = gTex;
+      u.uHasGobo2.value = g2Tex ? 1 : 0;
+      if (g2Tex) u.uGobo2.value = g2Tex;
       u.uGoboRot.value = v.goboAngle;
-
-      // prisma: drie bundels rond de as (de middenbundel verdwijnt, zoals bij een echt 3-facet prisma)
-      this._updatePrism(v, out, u, I, haze, half);
+      // met gobo of prisma: alleen de scherpe gobo-stralen tekenen, geen volle bundel eromheen
+      u.uMarch.value = gTex || g2Tex || facets > 1 ? 1 : 0;
+      const ql = state.doc?.settings?.quality || 'medium';
+      u.uSteps.value = (ql === 'low' ? 20 : ql === 'high' || ql === 'ultra' ? 44 : 32) * (facets > 1 ? 0.8 : 1);
+      v.fx = { gTex, g2Tex, facets, linear: out.prismLinear, pAngle };
 
       // lichtvlek op het oppervlak
-      this._updatePool(v, I * (out.prism ? 0.35 : 1), out, half, pos, tmpDir, gTex, build);
+      this._updatePool(v, I, out, half, pos, tmpDir, gTex, build);
 
       if (build) { this._updateFocusLine(v, pos, tmpDir); continue; }
       if (v.focusLine) v.focusLine.visible = false;
-      if (I > 0.003) candidates.push({ v, score: I * (v.type.lumens || 5000), pos: pos.clone(), dir: tmpDir.clone(), half });
+      // bij gobo/prisma doet de lichtvlek het patroon; de echte lamp alleen nog als zacht strooilicht
+      const dim = v.fx && (v.fx.gTex || v.fx.g2Tex || v.fx.facets > 1) ? 0.22 : 1;
+      if (I > 0.003) candidates.push({ v, score: I * (v.type.lumens || 5000), pos: pos.clone(), dir: tmpDir.clone(), half, dim });
     }
 
     // lichtpool toewijzen
@@ -150,7 +164,7 @@ export const fixtureRenderMethods = {
       const lumens = c.v.type.lumens || 5000;
       const solid = 2 * Math.PI * (1 - Math.cos(Math.max(0.02, c.half)));
       const cd = (lumens / solid) * 0.0016; // de lichtvlek (pool) doet de rest
-      l.intensity = Math.min(6000, cd) * c.v.out.intensity;
+      l.intensity = Math.min(6000, cd) * c.v.out.intensity * c.dim;
     }
   },
 
@@ -173,6 +187,7 @@ export const fixtureRenderMethods = {
     u.uRight.value.set(e[0], e[1], e[2]).normalize();
     u.uUp.value.set(e[8], e[9], e[10]).normalize();
     u.uTan.value = Math.tan(half);
+    u.uLensR.value = v.beam.material.uniforms.uLens.value * v.emitter.matrixWorld.getMaxScaleOnAxis();
     u.uColor.value.copy(v.out.color);
     // helderheid: lichtstroom verdeeld over de bundel, begrensd zodat het niet uitbrandt
     const lumens = v.type.lumens || 5000;
@@ -180,8 +195,13 @@ export const fixtureRenderMethods = {
     const k = Math.min(1.1, Math.sqrt((lumens / 8000) * (0.2 / solid)) * 0.22);
     u.uIntensity.value = I * k;
     u.uEdge.value = v.type.edge ?? 0.3;
-    u.uHasGobo.value = gTex ? 1 : 0;
-    if (gTex) u.uGobo.value = gTex;
+    const fx = v.fx || {};
+    const env = setFacets(u, fx.facets || 0, fx.linear, fx.pAngle || 0);
+    pool.scale.multiplyScalar(env);
+    u.uHasGobo.value = fx.gTex ? 1 : 0;
+    if (fx.gTex) u.uGobo.value = fx.gTex;
+    u.uHasGobo2.value = fx.g2Tex ? 1 : 0;
+    if (fx.g2Tex) u.uGobo2.value = fx.g2Tex;
     u.uGoboRot.value = v.goboAngle;
     // lichtvlek afsnijden op de randen van het geraakte object
     const ho = v.hitObj;
@@ -195,40 +215,5 @@ export const fixtureRenderMethods = {
     pool.visible = true;
   },
 
-  _updatePrism(v, out, u, I, haze, half) {
-    const on = !!out.prism && I > 0.003 && haze > 0.001;
-    if (!on) { if (v.prism) v.prism.visible = false; return; }
-    if (!v.prism) {
-      const g = new THREE.Group();
-      g.scale.setScalar(1 / (v.modelScale || 1));
-      v.prismBeams = [];
-      for (let k = 0; k < 3; k++) {
-        const pivot = new THREE.Group();
-        pivot.rotation.y = (k * Math.PI * 2) / 3;
-        const b = createBeam();
-        b.userData.objId = v.obj.id;
-        b.raycast = () => {};
-        pivot.add(b);
-        g.add(pivot);
-        v.prismBeams.push(b);
-      }
-      v.emitter.add(g);
-      v.prism = g;
-      v.prismAngle = 0;
-    }
-    v.prism.visible = true;
-    v.beam.visible = false;
-    v.prismAngle += (out.prismSpin || 0.15) * (this._frameDt || 0.016);
-    v.prism.rotation.y = v.prismAngle;
-    const spread = Math.min(0.5, half * 1.15 + 0.035);
-    for (const b of v.prismBeams) {
-      b.rotation.x = spread;
-      const bu = b.material.uniforms;
-      for (const key of ['uLen', 'uLens', 'uTan', 'uHaze', 'uEdge', 'uHasGobo', 'uGoboRot', 'uHasPlane']) bu[key].value = u[key].value;
-      bu.uGobo.value = u.uGobo.value;
-      bu.uPlane.value.copy(u.uPlane.value);
-      bu.uColor.value.copy(u.uColor.value);
-      bu.uIntensity.value = u.uIntensity.value * 0.55;
-    }
-  },
+
 };

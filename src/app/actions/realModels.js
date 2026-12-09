@@ -49,9 +49,9 @@ export function realModelStatus(t) {
 }
 
 // Haal het echte model op voor het type (en alle andere modes van dezelfde lamp)
-export async function fetchRealModel(typeId, { quiet = false } = {}) {
+export async function fetchRealModel(typeId, { quiet = false, wheelsOnly = false } = {}) {
   const t = getType(typeId);
-  if (!t || !t.catalog || hasRealModel(t)) return false;
+  if (!t || !t.catalog || (hasRealModel(t) && !wheelsOnly)) return false;
   const cid = t.catalog.id;
   if (busy.has(cid) || noMatch.has(cid)) return false;
   if (!gsIndex()) await loadGsIndex();
@@ -63,13 +63,34 @@ export async function fetchRealModel(typeId, { quiet = false } = {}) {
     const data = await gsDownload(match.rid);
     const parsed = parseGdtf(data, `${match.manufacturer} ${match.fixture}.gdtf`);
     const withTree = parsed.find((p) => p.gdtfTree);
-    if (!withTree) { noMatch.add(cid); if (!quiet) toast(`${match.fixture} heeft in GDTF Share geen 3D-model`); return false; }
+    const lib = loadLibrary().filter((x) => x.catalog?.id === cid);
+    // Kleur-/gobowielen en prisma van de fabrikant overnemen voor de mode met dezelfde kanalen
+    // (echte gobo-afbeeldingen, juiste DMX-waarden). DMX-indeling blijft zoals hij was.
+    const wheelsFor = (x) => {
+      const n = x.channels.length;
+      let best = null, bs = 0;
+      for (const p of parsed) {
+        if (p.channels.length !== n) continue;
+        let same = 0; for (let i = 0; i < n; i++) if (p.channels[i].attr === x.channels[i].attr) same++;
+        const sc = same / n; if (sc > bs) { bs = sc; best = p; }
+      }
+      if (!best || bs < 0.7) return {};
+      const o = {};
+      for (const k of ['wheel', 'wheel2', 'gobo', 'gobo2', 'prismMap']) if (best[k]?.length) o[k] = best[k];
+      return o;
+    };
+    if (!withTree) {
+      const upd0 = lib.map((x) => ({ ...x, ...wheelsFor(x), gdtfWheels: true }));
+      if (upd0.length) { addToLibrary(upd0); rebuildTypes(); emit('doc', { reason: 'types' }); }
+      noMatch.add(cid); if (!quiet) toast(`${match.fixture} heeft in GDTF Share geen 3D-model (gobo's en kleuren wel bijgewerkt)`); return false;
+    }
     storeModels(parsed.modelFiles);
     // alle modes van deze lamp in Mijn bibliotheek bijwerken (DMX blijft zoals het was)
-    const lib = loadLibrary().filter((x) => x.catalog?.id === cid);
     const ph = withTree.physical || {};
     const upd = lib.map((x) => ({
       ...x,
+      ...wheelsFor(x),
+      gdtfWheels: true,
       gdtfTree: withTree.gdtfTree,
       realModel: { rid: match.rid, name: `${match.manufacturer} ${match.fixture}` },
       physical: { ...ph, ...x.physical },
@@ -117,4 +138,16 @@ export function autoRealModel(typeId) {
   if (!t?.catalog || hasRealModel(t) || !hasGdtfShare()) return;
   if (state.autoRealModel === false) return;
   setTimeout(() => fetchRealModel(typeId, { quiet: true }).then((ok) => { if (ok) toast(`Echt 3D-model geladen voor ${modelBase(t)}`); }), 300);
+}
+
+// Lampen die al een echt model hebben maar nog niet de wielen van de fabrikant: die stil bijwerken
+export async function upgradeRealModelWheels() {
+  if (!hasGdtfShare()) return;
+  const { loadLibrary } = await import('../../core/userLibrary.js');
+  const todo = new Map();
+  for (const t of loadLibrary()) if (t.realModel && !t.gdtfWheels && t.catalog?.id && !todo.has(t.catalog.id)) todo.set(t.catalog.id, t.id);
+  if (!todo.size) return;
+  if (!gsIndex()) await loadGsIndex();
+  if (!gsIndex()) return;
+  for (const id of todo.values()) { try { await fetchRealModel(id, { quiet: true, wheelsOnly: true }); } catch (e) { /* volgende keer */ } }
 }

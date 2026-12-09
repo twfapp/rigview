@@ -1,22 +1,22 @@
 // RigView – gobo-afbeeldingen laden als textuur (SVG/PNG uit de bibliotheek, of data-URL uit GDTF).
-// Wit = licht door, zwart = tegengehouden. Alles wordt naar 256×256 grijswaarden omgezet.
+// Wit = licht door, zwart = tegengehouden. Alles wordt naar 512×512 grijswaarden omgezet.
 import * as THREE from 'three';
 
 const cache = new Map();
 
 function toTexture(img) {
   const c = document.createElement('canvas');
-  c.width = c.height = 256;
+  c.width = c.height = 512;
   const g = c.getContext('2d');
   g.fillStyle = '#000';
-  g.fillRect(0, 0, 256, 256);
+  g.fillRect(0, 0, 512, 512);
   // gobo's zijn rond: cirkelvormig masker
   g.save();
-  g.beginPath(); g.arc(128, 128, 126, 0, Math.PI * 2); g.clip();
-  g.drawImage(img, 0, 0, 256, 256);
+  g.beginPath(); g.arc(256, 256, 252, 0, Math.PI * 2); g.clip();
+  g.drawImage(img, 0, 0, 512, 512);
   g.restore();
   // SVG's uit QLC+ zijn zwart op transparant → omzetten naar wit-is-licht
-  const d = g.getImageData(0, 0, 256, 256);
+  const d = g.getImageData(0, 0, 512, 512);
   let sum = 0;
   for (let i = 0; i < d.data.length; i += 4) sum += d.data[i];
   const avg = sum / (d.data.length / 4);
@@ -33,15 +33,15 @@ function toTexture(img) {
 // van de cirkel, dan is het metaal en is transparant = licht; anders zijn de vormen zelf het licht.
 function drawQlc(img) {
   const c = document.createElement('canvas');
-  c.width = c.height = 256;
+  c.width = c.height = 512;
   const g = c.getContext('2d');
-  g.drawImage(img, 0, 0, 256, 256);
-  const d = g.getImageData(0, 0, 256, 256);
+  g.drawImage(img, 0, 0, 512, 512);
+  const d = g.getImageData(0, 0, 512, 512);
   let cover = 0, inside = 0;
-  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
-    if ((x - 128) ** 2 + (y - 128) ** 2 > 120 ** 2) continue;
+  for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) {
+    if ((x - 256) ** 2 + (y - 256) ** 2 > 240 ** 2) continue;
     inside++;
-    if (d.data[(y * 256 + x) * 4 + 3] > 128) cover++;
+    if (d.data[(y * 512 + x) * 4 + 3] > 128) cover++;
   }
   const shapesAreMetal = cover / Math.max(1, inside) > 0.5;
   for (let i = 0; i < d.data.length; i += 4) {
@@ -63,7 +63,7 @@ export function goboTexture(src) {
   const img = new Image();
   img.onload = () => {
     const isData = src.startsWith('data:');
-    entry.tex = toTexture(isData ? img : drawQlc(img));
+    entry.tex = toTexture(drawQlc(img)); // ook GDTF: wit op zwart, of zwart metaal op transparant
     entry.ready = true;
   };
   img.onerror = () => { entry.failed = true; };

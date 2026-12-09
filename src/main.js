@@ -82,6 +82,7 @@ initKeyboard();
 initAutosave();
 // lampen in Mijn bibliotheek de nieuwste kleur- en gobodata geven
 setTimeout(() => import('./app/actions/importCatalog.js').then((m) => m.refreshCatalogTypes()).catch(() => {}), 2500);
+setTimeout(() => import('./app/actions/realModels.js').then((m) => m.upgradeRealModelWheels()).catch(() => {}), 6000);
 if (isElectron) initElectron();
 ctx.viewport.setTool('move');
 

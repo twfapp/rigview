@@ -16,7 +16,7 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 |---|---|
 | Ontwerp, selectie, ongedaan maken, patch-hulpfuncties | `store.js` |
 | Generieke fixtures (incl. zaal- en werklicht), kanaalfuncties, objectenlijst | `library.js` |
-| Kleur- en gobowielen uitlezen (naam → kleur, dichtstbijzijnde slot, standaardwiel) | `wheels.js` |
+| Kleur- en gobowielen uitlezen (naam/Kelvin → kleur, gobonaam → passende gobo via `data/goboWords.json`, 2e wiel, prismakaart) | `wheels.js` |
 | DMX → lichtstand (dimmer, kleur, pan/tilt, zoom, strobe) | `dmx.js` |
 | Testpatroon zonder console | `testpattern.js` |
 | Netwerkinstellingen naar de Mac-app sturen | `network.js` |
@@ -106,3 +106,9 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 - `npm run web` – draait de app in de browser (zonder netwerk-DMX)
 - `npm start` – draait de Mac-app
 - `npm run test:artnet` – stuurt een test-Art-Net-signaal
+
+
+## Gobo's en prisma in beeld (1.0.3)
+- `three/beam.js`: open bundel = analytisch (snel). Met gobo of prisma marcheert de shader door de kegel (`uMarch`, `uSteps` per kwaliteit), zodat alleen de scherpe gobo-stralen zichtbaar zijn. Prisma = tot 8 beelden (`setFacets`, rond of lineair); de lichtvlek gebruikt dezelfde `pattern()`.
+- `io/gdtf.js`: leest 2e kleur- en gobowiel, gobo-afbeeldingen tot 400 kB, prismawiel met facetten (`prismMap`).
+- `actions/realModels.js`: bij het ophalen van het echte model worden ook de wielen van de fabrikant overgenomen (`gdtfWheels`).
