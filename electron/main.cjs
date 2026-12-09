@@ -62,7 +62,6 @@ function buildMenu() {
       { label: 'Opslaan als…', accelerator: 'Shift+CmdOrCtrl+S', click: cmd('saveAs') },
       { label: 'Back-ups openen…', click: () => { fs.mkdirSync(BACKUP_DIR, { recursive: true }); shell.openPath(BACKUP_DIR); } },
       { type: 'separator' },
-      { label: 'Patch naar ChamSys MagicQ (CSV)…', click: cmd('exportMagicQ') },
       { label: 'Patch naar Hog 4…', click: cmd('hogPatch') },
       { label: 'Patchlijst exporteren (CSV)…', click: cmd('exportPatch') },
       { label: 'Bouwschema afdrukken (PDF, A4)…', accelerator: 'CmdOrCtrl+P', click: cmd('printPlan') },

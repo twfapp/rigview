@@ -129,3 +129,6 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 ## 1.0.7
 - `actions/hangMany.js`: lampen met aantal op een truss hangen (nieuw uit bibliotheek, of geselecteerde), verdelen: gelijk (halve ruimte aan uiteinden), rand tot rand, vaste afstand; bestaande lampen meeverdelen; afwisselen met tweede type. Truss-menu: "Lampen op deze truss gelijk verdelen".
 - Zaalvideo als achtergrond (`viewpoints.js`, VideoTexture, opgeslagen in de modelopslag). CSP `media-src blob:`.
+
+## 1.0.8
+- ChamSys/MagicQ uit de interface (code voor de CSV blijft in consoleExport.js, niet meer bereikbaar). Hog-instructies: processor → Output → Art-Net mapping.

@@ -36,7 +36,6 @@ export function commands() {
     { menu: 'Bestand', label: 'Opslaan als…', key: `⇧${M}S`, run: () => saveDoc({ saveAs: true }) },
     { menu: 'Bestand', label: 'Bouwschema afdrukken (PDF, A4)…', key: `${M}P`, run: () => import('../io/printPlan.js').then((m) => m.printPlan()), kw: 'print plot pdf bouwtekening fixturelijst maten', sep: true },
     { menu: 'Bestand', label: 'Screenshot opslaan…', key: `⇧${M}P`, run: () => import('./viewbar.js').then((m) => m.screenshot()), kw: 'afbeelding png foto' },
-    { menu: 'Bestand', label: 'Patch naar ChamSys MagicQ (CSV)…', run: actions.exportMagicQ, kw: 'export console lichttafel import heads' },
     { menu: 'Bestand', label: 'Patch naar Hog 4…', run: actions.hogPatch, kw: 'export console lichttafel hedgehog' },
     { menu: 'Bestand', label: 'Patchlijst exporteren (CSV)…', run: actions.exportPatch, kw: 'excel export' },
     { menu: 'Bestand', label: 'Maten afdrukken (PDF, A4)…', run: () => import('../io/printPlan.js').then((m) => m.printPlan({ only: ['maten', 'truss'] })), kw: 'afmetingen hoogte trim pdf print' },
@@ -79,10 +78,9 @@ export function commands() {
     { menu: 'Patch', label: 'Automatisch patchen…', run: actions.autoPatchDialog, kw: 'adressen dmx', sep: true },
     { menu: 'Patch', label: 'Hernummeren…', run: actions.renumberDialog, when: sel, kw: 'fixturenummers' },
     { menu: 'Patch', label: 'Patch wissen van selectie', run: () => updateMany(state.selection, { address: null }, { label: 'Patch gewist' }), when: sel },
-    { menu: 'Patch', label: 'Naar ChamSys MagicQ (CSV)…', run: actions.exportMagicQ, kw: 'console lichttafel export', sep: true },
     { menu: 'Patch', label: 'Naar Hog 4…', run: actions.hogPatch, kw: 'console lichttafel export hedgehog' },
     { menu: 'Patch', label: 'Patchlijst (CSV, voor Excel)…', run: actions.exportPatch },
-    { menu: 'Patch', label: 'Console koppelen (Art-Net / sACN)…', run: () => actions.showPanel('net'), kw: 'netwerk ip dmx ingang magicq hog', sep: true },
+    { menu: 'Patch', label: 'Console koppelen (Art-Net / sACN)…', run: () => actions.showPanel('net'), kw: 'netwerk ip dmx ingang hog', sep: true },
     { menu: 'Patch', label: 'DMX-monitor', run: () => actions.showPanel('dmx'), kw: 'kanalen waarden live' },
     { menu: 'Patch', label: 'Programmer (testen zonder tafel)', run: () => actions.showPanel('prog'), kw: 'testpatroon kleur gobo' },
 
@@ -122,7 +120,7 @@ export function commands() {
     { menu: 'Help', label: 'Zoek een functie…', key: `${M}K`, run: () => import('../ui/palette.js').then((m) => m.openPalette()), kw: 'zoeken commando' },
     { menu: 'Help', label: 'Snel op weg', run: showHelp, kw: 'handleiding uitleg' },
     { menu: 'Help', label: 'Sneltoetsen', run: () => actions.settings('toetsen'), kw: 'toetsenbord shortcuts' },
-    { menu: 'Help', label: 'Console koppelen (MagicQ / Hog)', run: () => actions.showPanel('net'), kw: 'netwerk art-net' },
+    { menu: 'Help', label: 'Hog koppelen (Art-Net)', run: () => actions.showPanel('net'), kw: 'netwerk art-net' },
     { menu: 'Help', label: 'Over RigView & updates', run: () => actions.settings('over'), kw: 'versie update', sep: true },
   ];
 }

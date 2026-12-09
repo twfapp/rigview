@@ -13,7 +13,6 @@ export function initBottom(actions) {
   let sortKey = 'fid', sortDir = 1;
   let onlyUnpatched = false;
   let monUni = 1;
-  let netConsole = 'magicq';
   const rp = () => renderPanel('patch'), rprog = () => renderPanel('prog'), rdmx = () => renderPanel('dmx');
 
   // ---------- PATCH ----------
@@ -74,7 +73,6 @@ export function initBottom(actions) {
       h('div', { class: 'toolbar' },
         h('button', { class: 'btn sm primary', onclick: () => actions.autoPatchDialog() }, 'Automatisch patchen…'),
         h('button', { class: 'btn sm', title: 'Patch overzetten naar de lichttafel', onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); contextMenu(r.left, r.bottom + 4, [
-          { label: 'ChamSys MagicQ (Import Heads, CSV)…', onClick: () => actions.exportMagicQ() },
           { label: 'Hog 4 (lijst + patchcommando\'s)…', onClick: () => actions.hogPatch() },
           '-',
           { label: 'Patchlijst (CSV, voor Excel)…', onClick: () => actions.exportPatch() },
@@ -214,26 +212,17 @@ export function initBottom(actions) {
         h('div', { style: { height: '10px' } }),
         h('div', { class: 'row' }, h('label', {}, 'Netwerkkaart'), ifSel),
         h('div', { style: { height: '6px' } }),
-        h('label', { class: 'check', title: 'MagicQ en de Hog tellen Art-Net vanaf universe 0. Met dit aan is Art-Net 0 in RigView universe 1.' },
+        h('label', { class: 'check', title: 'De Hog telt Art-Net vanaf universe 0 (poort 0/0). Met dit aan is dat in RigView universe 1.' },
           h('input', { type: 'checkbox', checked: s.artnetZeroBased, onchange: (e) => setSetting('artnetZeroBased', e.target.checked) }), 'Art-Net universe 0 = universe 1')),
       h('div', {},
         h('div', { class: 'group-h', style: { padding: '0 0 8px' } }, 'Ontvangen'),
         h('div', { class: 'hint', id: 'net-live' }, '…')),
       h('div', {},
-        h('div', { class: 'group-h', style: { padding: '0 0 8px' } }, 'Console koppelen'),
-        h('div', { class: 'seg', style: { marginBottom: '8px' } },
-          ...[['magicq', 'ChamSys MagicQ'], ['hog', 'Hog 4']].map(([k, n]) => h('button', { class: `tb ${netConsole === k ? 'on' : ''}`, onclick: () => { netConsole = k; renderPanel('net'); } }, n))),
-        netConsole === 'magicq'
-          ? h('ol', { class: 'hint', style: { margin: 0, paddingLeft: '18px' } },
-            h('li', {}, 'Kabel van de netwerkpoort van de MagicQ (of je MagicQ-pc) naar je Mac, of beide op dezelfde switch.'),
-            h('li', {}, 'Zet beide in hetzelfde IP-bereik, bv. MagicQ 2.0.0.10 en je Mac 2.0.0.20 (subnet 255.0.0.0).'),
-            h('li', {}, 'In MagicQ: Setup → View DMX I/O. Zet per universe Out Type op Art-Net (of sACN), Out Uni op het nummer en Status op Enabled.'),
-            h('li', {}, 'MagicQ telt Art-Net vanaf 0. Laat “Art-Net universe 0 = universe 1” aan, dan is Out Uni 0 hier universe 1.'),
-            h('li', {}, 'Patch in RigView dezelfde universe/adressen als in MagicQ. De pil rechtsboven wordt groen zodra er data binnenkomt.'))
-          : h('ol', { class: 'hint', style: { margin: 0, paddingLeft: '18px' } },
-            h('li', {}, 'Netwerkkabel van de FixtureNet-poort van de HedgeHog naar je Mac (of via een switch).'),
-            h('li', {}, 'Geef je Mac een vast IP in hetzelfde bereik, bv. 10.0.0.20 / 255.0.0.0 (of 2.x.x.x zoals op de Hog).'),
-            h('li', {}, 'Op de Hog: Setup → Network → kies de DP8000 → Settings → tab Art-Net Outputs: zet de universes aan (broadcast, of unicast naar het IP van je Mac).'),
+        h('div', { class: 'group-h', style: { padding: '0 0 8px' } }, 'Hog koppelen'),
+        h('ol', { class: 'hint', style: { margin: 0, paddingLeft: '18px' } },
+            h('li', {}, 'Netwerkkabel van de FixtureNet-poort van de Hog naar je Mac (bv. via een USB-netwerkadapter, dan blijft je wifi vrij).'),
+            h('li', {}, 'Geef die adapter op je Mac een vast IP in hetzelfde bereik als de Hog (bv. Hog 192.168.1.228 → Mac 192.168.1.50, subnet 255.255.255.0).'),
+            h('li', {}, 'Op de Hog: Setup → Network → de processor (bv. "Processor 1") → Settings → tab Output → Add Mapping → Art-Net. Port 0/0 = universe 1, 0/1 = universe 2. Druk op OK.'),
             h('li', {}, 'Patch in RigView dezelfde universe/adressen als op de Hog. De pil rechtsboven wordt groen zodra er data binnenkomt.'))));
     const live = () => {
       const box = document.getElementById('net-live');

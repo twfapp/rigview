@@ -9,7 +9,7 @@ const SETTINGS = [
   ['weergave', 'Instellingen › Rendering', 'kwaliteit haze bloom schaduwen fps snelheid mac traag'],
   ['vensters', 'Instellingen › Vensters & indeling', 'panelen layout breedte'],
   ['thema', 'Instellingen › Uiterlijk', 'thema kleuren accent grootte interface'],
-  ['koppelingen', 'Instellingen › Console & DMX', 'art-net sacn netwerkkaart universe magicq hog'],
+  ['koppelingen', 'Instellingen › Console & DMX', 'art-net sacn netwerkkaart universe hog'],
   ['bibliotheek', 'Instellingen › Bibliotheek', 'gdtf share open fixture library bronnen account'],
   ['bewerken', 'Instellingen › Bewerken', 'raster snap stappen'],
   ['toetsen', 'Instellingen › Sneltoetsen', 'toetsenbord shortcuts'],
