@@ -136,3 +136,6 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 ## 1.0.9
 - Gobo- en prismarotatie volgens de gangbare indeling (0–127 index, 128–189 draaien, 190–193 stop, 194–255 andere kant) in `dmx.js` → `rotChannel()`.
 - Ayra ERO 150BSW: 17-kanaals indeling exact uit de handleiding (`extraFixtures.js`), met shutter-, kleur-, gobo-, prisma- en frostbereiken. Oude "(≈)"-modes in Mijn bibliotheek worden automatisch bijgewerkt.
+
+## 1.0.10
+- Ophangen: keuze voor lampen die er al hangen (laten hangen / meeverdelen / vervangen; standaard laten hangen), voorbeeldbalk met klikbare lampen om plekken te wisselen, `swapFixtures()` in rechtsklikmenu ("Plekken wisselen" bij 2 lampen).

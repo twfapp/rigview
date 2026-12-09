@@ -508,3 +508,11 @@ body.panel-drag #sideL, body.panel-drag #sideR, body.panel-drag #bottom { box-sh
 .hang-form .row { display: grid; grid-template-columns: 150px 1fr; gap: 8px; align-items: center; margin: 6px 0; }
 .hang-preview { background: var(--bg-2, #1b1c1f); border-radius: 6px; padding: 8px 10px; margin: 8px 0; }
 .hang-preview .warn { color: #ff8a65; font-size: 12px; }
+.hp-bar { position: relative; height: 58px; margin: 6px 14px 4px; }
+.hp-bar::before { content: ''; position: absolute; left: 0; right: 0; top: 6px; height: 8px; background: #888; border-radius: 2px; }
+.hp-dot { position: absolute; top: 20px; width: 26px; height: 26px; margin-left: -13px; border-radius: 50%; border: 2px solid transparent; background: #f5c518; color: #111; font-size: 9px; font-weight: 700; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.hp-dot span { pointer-events: none; }
+.hp-dot.old { background: #7aa7ff; }
+.hp-dot.sel { background: #f5c518; }
+.hp-dot.stay { background: #555; color: #ddd; cursor: default; top: 22px; width: 22px; height: 22px; margin-left: -11px; }
+.hp-dot.picked { border-color: #fff; box-shadow: 0 0 0 2px #f5c518; transform: scale(1.15); }

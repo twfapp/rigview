@@ -90,6 +90,7 @@ export function showContext(x, y, { point = null } = {}) {
   if (fx.length) {
     items.push('-',
       { label: 'Op truss hangen en verdelen…', onClick: () => import('./actions/hangMany.js').then((m) => m.hangDialog({ ids: fx.map((f) => f.id) })) },
+      { label: 'Plekken wisselen', disabled: fx.length !== 2, onClick: () => import('./actions/hangMany.js').then((m) => m.swapFixtures(fx[0].id, fx[1].id)) },
       { label: 'Richten op klik', key: 'A', onClick: aimSelected },
       { label: 'Patchen…', onClick: autoPatchDialog },
       { label: 'Patch wissen', disabled: !fx.some((f) => f.address), onClick: () => updateMany(fx.map((f) => f.id), { address: null }, { label: 'Patch gewist' }) },

@@ -4,7 +4,7 @@
 // Verdeling: "gelijk" (gelijke ruimte tussen alle lampen, halve ruimte aan de uiteinden – ziet er
 // altijd netjes uit, of je er nu 2, 4 of 6 hangt), "rand tot rand" of "vaste afstand".
 import {
-  state, getObj, getType, select, selectedObjs, addObjects, updateMany, commit, emit, nextFid,
+  state, getObj, getType, select, selectedObjs, addObjects, updateMany, commit, emit, nextFid, removeObjects,
   findFreeAddress, autoPatch, children,
 } from '../../core/store.js';
 import { isMoving } from '../../core/library.js';
@@ -67,16 +67,18 @@ export async function hangDialog(opts = {}) {
   let rigId = (selRig || allRigs.find((r) => r.id === state.lastHangRig) || allRigs[0]).id;
   let count = isNew ? 4 : existing.length;
   let mode = 'even', margin = 0, gap = 1.5;
-  let withExisting = true;
+  let exMode = 'keep'; // lampen die er al hangen: keep = laten hangen, spread = meeverdelen, replace = vervangen
   let alt = '';
   let fid = isNew ? nextFid() : null;
   let doPatch = true;
   const au = typeId ? autoAddress(typeId) : { universe: 1 };
   let uni = au.universe || 1, addr = typeId ? (findFreeAddress(uni, getType(typeId).channels.length, 1) || 1) : 1;
+  let swaps = [], swapKey = '', picked = null;
 
   const r = (l, c, hint) => h('div', { class: 'row' }, h('label', {}, l), h('div', {}, c, hint ? h('div', { class: 'hint' }, hint) : null));
   const preview = h('div', { class: 'hang-preview' });
   const valBox = h('div', {});
+  const exBox = h('div', {});
 
   const typeOpts = () => [...state.types.values()].sort((a, b) => String(a.name).localeCompare(String(b.name)));
   const typeSel = h('select', { class: 'inp', onchange: (e) => { typeId = e.target.value; draw(); } }, ...typeOpts().map((t) => h('option', { value: t.id, selected: t.id === typeId }, t.name)));
@@ -85,28 +87,60 @@ export async function hangDialog(opts = {}) {
   const modeBox = h('div', { class: 'seg' });
   const drawMode = () => modeBox.replaceChildren(...[['even', 'Gelijk verdeeld'], ['ends', 'Rand tot rand'], ['fixed', 'Vaste afstand']].map(([k, t]) => h('button', { class: `tb ${mode === k ? 'on' : ''}`, onclick: () => { mode = k; drawMode(); draw(); } }, t)));
   drawMode();
-  const exCheck = h('input', { type: 'checkbox', checked: withExisting, onchange: (e) => { withExisting = e.target.checked; draw(); } });
 
-  // tekening van de truss met de posities
-  function draw() {
+  const short = (id) => String(getType(id)?.name || '').replace(/·.*$/, '').trim().split(/\s+/).slice(-2).join(' ');
+
+  // Het plan: welke lamp op welke plek. Bestaande lampen (bij meeverdelen) naar de dichtstbijzijnde
+  // plek, de nieuwe/geselecteerde vullen de rest van links naar rechts. Daarna de wissels van de gebruiker.
+  function plan() {
     const rig = getObj(rigId);
     const L = rig.length || 6;
-    const others = children(rigId).filter((o) => o.type === 'fixture' && !existing.includes(o));
-    const nNew = isNew ? count : existing.length;
-    const n = nNew + (withExisting ? others.length : 0);
+    const others = children(rigId).filter((o) => o.type === 'fixture' && !existing.includes(o)).sort((a, b) => a.position[0] - b.position[0]);
+    const movers = isNew
+      ? Array.from({ length: count }, (_, k) => ({ kind: 'new', k, typeId: alt && k % 2 ? alt : typeId }))
+      : [...existing].sort((a, b) => (ctx.viewport.worldPosition(a.id)?.x ?? 0) - (ctx.viewport.worldPosition(b.id)?.x ?? 0)).map((o) => ({ kind: 'sel', o }));
+    const olds = exMode === 'spread' ? others : [];
+    const n = movers.length + olds.length;
     const xs = spread(n, L, mode, mode === 'fixed' ? gap : margin);
-    const { used } = assign(xs, withExisting ? [...others].sort((a, b) => a.position[0] - b.position[0]) : []);
+    const { taken } = assign(xs, olds);
+    const slots = new Array(n).fill(null);
+    olds.forEach((o) => { slots[taken.get(o.id)] = { kind: 'old', o }; });
+    let m = 0;
+    for (let i = 0; i < n; i++) if (!slots[i]) slots[i] = movers[m++];
+    const key = `${rigId}|${n}|${mode}|${exMode}`;
+    if (key !== swapKey) { swaps = []; swapKey = key; picked = null; }
+    for (const [a, b] of swaps) if (slots[a] && slots[b]) [slots[a], slots[b]] = [slots[b], slots[a]];
+    // lampen die blijven hangen (laten hangen) en waar we op landen
+    const staying = exMode === 'keep' ? others : [];
+    const clash = staying.filter((o) => xs.some((x) => Math.abs(x - o.position[0]) < 0.3));
+    return { rig, L, xs, slots, others, staying, clash, n };
+  }
+
+  function draw() {
+    const { L, xs, slots, others, staying, clash, n } = plan();
+    exBox.replaceChildren(others.length ? r(`Er hangen al ${others.length}`, h('div', { class: 'seg' }, ...[['keep', 'Laten hangen'], ['spread', 'Meeverdelen'], ['replace', 'Vervangen']].map(([k, t]) => h('button', { class: `tb ${exMode === k ? 'on' : ''}`, onclick: () => { exMode = k; draw(); } }, t))),
+      exMode === 'keep' ? 'Ze blijven waar ze zijn; de nieuwe komen ertussen/ernaast.' : exMode === 'spread' ? 'Alles samen opnieuw gelijk verdeeld.' : 'De lampen die er nu hangen worden verwijderd.') : null);
     valBox.replaceChildren(mode === 'fixed'
       ? r('Afstand tussen lampen', numInput({ value: gap, unit: 'm', min: 0.1, max: 10, step: 0.05, onChange: (v) => { gap = v; draw(); } }))
       : r('Vrij aan de uiteinden', numInput({ value: margin, unit: 'm', min: 0, max: L / 2 - 0.05, step: 0.05, onChange: (v) => { margin = v; draw(); } }), mode === 'even' ? 'Bij 0 m: halve tussenruimte aan elke kant – altijd symmetrisch.' : null));
-    const W = 460, pad = 14, sc = (W - pad * 2) / L;
     const overflow = xs.some((x) => Math.abs(x) > L / 2 + 0.001);
     const between = n > 1 ? xs[1] - xs[0] : 0;
-    preview.replaceChildren(
-      h('div', { html: `<svg viewBox="0 0 ${W} 54" width="100%"><rect x="${pad}" y="14" width="${W - pad * 2}" height="8" fill="#888" rx="2"/>${xs.map((x, i) => `<circle cx="${pad + (x + L / 2) * sc}" cy="34" r="7" fill="${used.has(i) ? '#7aa7ff' : '#f5c518'}"/>`).join('')}</svg>` }),
-      h('div', { class: overflow ? 'warn' : 'hint' }, overflow
+    const pct = (x) => `${((x + L / 2) / L) * 100}%`;
+    const bar = h('div', { class: 'hp-bar' });
+    // lampen die blijven hangen (grijs, niet aanklikbaar)
+    staying.forEach((o) => bar.append(h('div', { class: 'hp-dot stay', style: { left: pct(o.position[0]) }, title: `${o.fid} hangt er al` }, h('span', {}, String(o.fid ?? '')))));
+    slots.forEach((sl, i) => {
+      const lbl = sl.kind === 'new' ? (alt ? (sl.typeId === alt ? 'B' : 'A') : String((fid || 0) + sl.k)) : String(sl.o.fid ?? '');
+      const tip = sl.kind === 'new' ? `nieuw: ${short(sl.typeId)}` : sl.kind === 'old' ? `${sl.o.fid} hangt er al (meeverdeeld)` : `${sl.o.fid}`;
+      bar.append(h('button', { class: `hp-dot ${sl.kind} ${picked === i ? 'picked' : ''}`, style: { left: pct(xs[i]) }, title: `${tip} – klik twee lampen om ze te wisselen`,
+        onclick: () => { if (picked == null) picked = i; else { if (picked !== i) swaps.push([picked, i]); picked = null; } draw(); } }, h('span', {}, lbl)));
+    });
+    preview.replaceChildren(bar,
+      h('div', { class: overflow || clash.length ? 'warn' : 'hint' }, overflow
         ? `Past niet: ${n} lampen met ${fmt(gap)} m ertussen is ${fmt(between * (n - 1))} m, de truss is ${fmt(L)} m.`
-        : `${n} lamp${n === 1 ? '' : 'en'} op ${fmt(L)} m${n > 1 ? ` · ${fmt(between)} m hart-op-hart` : ''}${withExisting && others.length ? ` · blauw = hangt er al` : ''}`));
+        : clash.length ? `Let op: ${clash.length} nieuwe plek(ken) vallen op een lamp die er al hangt (grijs). Kies "Meeverdelen" of "Vervangen".`
+          : `${n} lamp${n === 1 ? '' : 'en'} ${exMode === 'keep' && staying.length ? `erbij (+${staying.length} die blijven hangen) ` : ''}op ${fmt(L)} m${n > 1 ? ` · ${fmt(between)} m hart-op-hart` : ''}`),
+      h('div', { class: 'hint' }, alt ? 'A = eerste lamp, B = afwisselend type. ' : '', 'Klik op twee lampen om ze van plek te wisselen.'));
   }
 
   const body = h('div', { class: 'hang-form' },
@@ -114,12 +148,12 @@ export async function hangDialog(opts = {}) {
     isNew ? r('Aantal', numInput({ value: count, decimals: 0, step: 1, min: 1, max: 80, onChange: (v) => { count = Math.max(1, Math.round(v)); draw(); } })) : null,
     isNew ? r('Afwisselen met', altSel, 'Bijv. spot / wash / spot / wash') : null,
     r('Op', rigSel),
+    exBox,
     r('Verdeling', modeBox),
     valBox,
-    h('label', { class: 'check' }, exCheck, 'Lampen die er al hangen meeverdelen'),
     preview,
     isNew ? h('div', {},
-      r('Nummer vanaf', numInput({ value: fid, decimals: 0, step: 1, min: 1, onChange: (v) => (fid = Math.round(v)) })),
+      r('Nummer vanaf', numInput({ value: fid, decimals: 0, step: 1, min: 1, onChange: (v) => { fid = Math.round(v); draw(); } })),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: doPatch, onchange: (e) => (doPatch = e.target.checked) }), 'Meteen patchen'),
       r('Universe / adres', h('div', { style: { display: 'flex', gap: '6px' } },
         numInput({ value: uni, decimals: 0, step: 1, min: 1, onChange: (v) => (uni = Math.round(v)) }),
@@ -129,31 +163,25 @@ export async function hangDialog(opts = {}) {
   modal({
     title: isNew ? 'Lampen op een truss hangen' : 'Op truss hangen en verdelen',
     body,
+    wide: true,
     actions: [{ label: 'Annuleren' }, { label: 'Ophangen', primary: true, onClick: () => {
-      const rig = getObj(rigId);
-      const L = rig.length || 6;
+      const { rig, xs, slots, others } = plan();
       const hangY = ctx.viewport.views.get(rigId)?.root.userData.hangY ?? -0.15;
       state.lastHangRig = rigId;
       if (isNew) state.lastFillType = typeId;
-      const others = withExisting ? children(rigId).filter((o) => o.type === 'fixture' && !existing.includes(o)).sort((a, b) => a.position[0] - b.position[0]) : [];
-      const nNew = isNew ? count : existing.length;
-      const n = nNew + others.length;
-      const xs = spread(n, L, mode, mode === 'fixed' ? gap : margin);
-      // nieuwe/geselecteerde lampen en de bestaande samen van links naar rechts; bestaande houden hun volgorde
-      // bestaande lampen naar het dichtstbijzijnde slot, de rest is voor de nieuwe
-      const { taken: tk, used: taken } = assign(xs, others);
-      const otherPos = new Map(others.map((o) => [o.id, xs[tk.get(o.id)]]));
-      const freeX = xs.filter((_, i) => !taken.has(i));
-      if (others.length) updateMany(others.map((o) => o.id), (o) => ({ position: [+otherPos.get(o.id).toFixed(3), o.position[1], o.position[2]] }), { label: 'Verdeeld' });
+      if (exMode === 'replace' && others.length) removeObjects(others.map((o) => o.id));
+      const oldMoves = slots.map((sl, i) => [sl, xs[i]]).filter(([sl]) => sl.kind === 'old');
+      if (oldMoves.length) updateMany(oldMoves.map(([sl]) => sl.o.id), (o) => ({ position: [+oldMoves.find(([sl]) => sl.o.id === o.id)[1].toFixed(3), o.position[1], o.position[2]] }), { label: 'Verdeeld' });
       let made;
       if (isNew) {
-        const list = freeX.map((x, i) => ({ type: 'fixture', typeId: alt && i % 2 ? alt : typeId, name: '', fid: fid + i, parent: rigId, hang: true, position: [+x.toFixed(3), hangY, 0] }));
+        // nummers van links naar rechts in de volgorde van de nieuwe lampen
+        const list = slots.map((sl, i) => [sl, xs[i]]).filter(([sl]) => sl.kind === 'new').sort((a, b) => a[0].k - b[0].k)
+          .map(([sl, x]) => ({ type: 'fixture', typeId: sl.typeId, name: '', fid: fid + sl.k, parent: rigId, hang: true, position: [+x.toFixed(3), hangY, 0] }));
         made = addObjects(list, { record: false });
       } else {
-        const sorted = [...existing].sort((a, b) => (ctx.viewport.worldPosition(a.id)?.x ?? 0) - (ctx.viewport.worldPosition(b.id)?.x ?? 0));
-        sorted.forEach((o, i) => { o.parent = rigId; o.hang = true; o.position = [+freeX[i].toFixed(3), hangY, 0]; o.rotation = [0, 0, 0]; });
+        made = [];
+        slots.forEach((sl, i) => { if (sl.kind !== 'sel') return; const o = sl.o; o.parent = rigId; o.hang = true; o.position = [+xs[i].toFixed(3), hangY, 0]; o.rotation = [0, 0, 0]; made.push(o); });
         emit('doc', { reason: 'reparent' });
-        made = sorted;
       }
       // richtpunt voor vaste (niet-bewegende) lampen
       made.forEach((o) => {
@@ -164,7 +192,19 @@ export async function hangDialog(opts = {}) {
       if (isNew && doPatch) autoPatch(made.map((m) => m.id), uni, addr);
       else commit(isNew ? `${made.length} lampen opgehangen` : 'Opgehangen en verdeeld');
       select(made.map((m) => m.id));
-      toast(`${made.length} lamp${made.length === 1 ? '' : 'en'} op ${rig.name || 'truss'}${others.length ? ` (samen met ${others.length} die er al hingen)` : ''}`);
+      toast(`${made.length} lamp${made.length === 1 ? '' : 'en'} op ${rig.name || 'truss'}`);
     } }],
   });
+}
+
+// Twee lampen van plek wisselen (ook tussen twee trussen)
+export function swapFixtures(a, b) {
+  const A = getObj(a), B = getObj(b);
+  if (!A || !B) return;
+  const pa = { parent: A.parent, position: [...A.position], rotation: [...(A.rotation || [0, 0, 0])], hang: A.hang };
+  const pb = { parent: B.parent, position: [...B.position], rotation: [...(B.rotation || [0, 0, 0])], hang: B.hang };
+  Object.assign(A, pb); Object.assign(B, pa);
+  emit('doc', { reason: 'reparent' });
+  commit('Plekken gewisseld');
+  toast(`${A.fid ?? ''} en ${B.fid ?? ''} van plek gewisseld`);
 }
