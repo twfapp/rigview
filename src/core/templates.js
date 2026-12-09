@@ -58,9 +58,9 @@ export function theaterDoc() {
   // adressen
   const fixtures = O.filter((o) => o.type === 'fixture');
   const types = { 'gen-profile-1530': 1, 'gen-spot-18': 18, 'gen-wash-14': 14, 'gen-beam-16': 16, 'gen-ledbar-rgbw4': 4 };
-  // de merk-spots apart en makkelijk in te toetsen: universe 2, adres 1 / 21 / 41
-  let sAddr = 1;
-  for (const f of fixtures.filter((o) => o.typeId === DEMO_SPOT)) { f.universe = 2; f.address = sAddr; sAddr += 20; }
+  // de merk-spots apart en makkelijk in te toetsen: universe 1, adres 301 / 321 / 341
+  let sAddr = 301;
+  for (const f of fixtures.filter((o) => o.typeId === DEMO_SPOT)) { f.universe = 1; f.address = sAddr; sAddr += 20; }
   let uni = 1;
   for (const f of fixtures.filter((o) => o.typeId !== DEMO_SPOT)) {
     const n = types[f.typeId] || 1;

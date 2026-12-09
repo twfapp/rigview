@@ -117,4 +117,4 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 - `scripts/build-catalog.mjs`: shutter-indeling volgt eerst de QLC-presets (ShutterOpen/Close/Strobe…), los "Off"/"No strobe" = open. "Rotating gobo wheel" is een gobokanaal, niet de rotatie.
 - `core/dmx.js`: meerdere dimmers = master × felste cel. Shutter-vangnet (`settings.shutterGuard`, standaard aan): dimmer open + shutter >1,2 s 'dicht' volgens profiel → toch licht, gemeld in Live DMX.
 - `actions/importCatalog.js`: ververst ook kanaalfuncties van lampen in Mijn bibliotheek (alleen bij gelijke lengte).
-- Demo: 3× Martin MAC Quantum Profile (Basic, 19 kan.) op universe 2, adres 1/21/41.
+- Demo: 3× Martin MAC Quantum Profile (Basic, 19 kan.) op universe 1, adres 301/321/341.
