@@ -68,7 +68,7 @@ export const fixtureRenderMethods = {
       v.out.beam = out.beam;
 
       // lens
-      v.lensMat.color.copy(v.out.color).multiplyScalar(build ? 0.12 + I * 0.9 : 0.04 + I * 6);
+      v.lensMat.color.copy(v.out.color).multiplyScalar(build ? 0.12 + I * 0.9 : 0.04 + I * 1.6); // niet te fel: anders maakt de bloom er een blokje van
       v.glow.material.color.copy(v.out.color).multiplyScalar(I * 1.1);
       v.glow.visible = !build && I > 0.01;
 
