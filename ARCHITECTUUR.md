@@ -142,3 +142,4 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 
 ## 1.0.11
 - Prolights Luma 1500SH exact uit de handleiding: 37 Ch (STD) en 38 Ch (EXT). Nieuwe typevelden `goboRotMode: index` en `prismSpin` (prisma-kanaal met ingebouwde rotatie). Eenmalige omzetting van Luma 1500SH-lampen in het ontwerp naar 37 kan. (main.js).
+- 1.0.12: Luma 1500SH 37 kan. met intensity op kanaal 1 (zoals de Hog-bibliotheek).
