@@ -19,6 +19,8 @@ export function storeModels(files) {
   }
 }
 
+export const modelBytes = (key) => bytesFor(key);
+
 function bytesFor(key) {
   if (mem.has(key)) return mem.get(key);
   try { const s = window.rigview?.modelLoad?.(key); if (s) { const u = unb64(s); mem.set(key, u); return u; } } catch (e) {}

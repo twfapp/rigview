@@ -37,7 +37,7 @@ export const viewsMethods = {
   onObjectPatch(id, patch) {
     const o = getObj(id);
     if (!o) return;
-    const GEO = ['typeId', 'hang', 'length', 'size', 'style', 'color', 'width', 'depth', 'height', 'thickness', 'diameter', 'brightness'];
+    const GEO = ['typeId', 'hang', 'length', 'size', 'style', 'color', 'width', 'depth', 'height', 'thickness', 'diameter', 'brightness', 'rows', 'rowDepth', 'rise', 'seatWidth', 'aisle', 'scale', 'unit', 'zUp', 'center', 'modelKey', '__reload'];
     const needsRebuild = Object.keys(patch).some((k) => GEO.includes(k));
     const v = this.views.get(id);
     if (!needsRebuild && v) {

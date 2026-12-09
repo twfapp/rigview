@@ -60,6 +60,7 @@ function buildMenu() {
       { type: 'separator' },
       { label: 'Opslaan', accelerator: 'CmdOrCtrl+S', click: cmd('save') },
       { label: 'Opslaan als…', accelerator: 'Shift+CmdOrCtrl+S', click: cmd('saveAs') },
+      { label: 'Back-ups openen…', click: () => { fs.mkdirSync(BACKUP_DIR, { recursive: true }); shell.openPath(BACKUP_DIR); } },
       { type: 'separator' },
       { label: 'Patch naar ChamSys MagicQ (CSV)…', click: cmd('exportMagicQ') },
       { label: 'Patch naar Hog 4…', click: cmd('hogPatch') },
@@ -194,6 +195,7 @@ ipcMain.handle('file:save', async (_e, { path: p, text, saveAs, defaultName }) =
     target = r.filePath;
   }
   fs.writeFileSync(target, text, 'utf8');
+  backup(text, path.basename(target, '.rigview'));
   return { path: target };
 });
 
@@ -225,11 +227,37 @@ ipcMain.handle('print:pdf', async (_e, { html, defaultName }) => {
 });
 
 ipcMain.handle('app:version', () => app.getVersion());
+ipcMain.handle('backups:open', () => { fs.mkdirSync(BACKUP_DIR, { recursive: true }); return shell.openPath(BACKUP_DIR); });
 // Mijn bibliotheek als bestand (kan groot worden door gobo-afbeeldingen; localStorage is te klein)
 const libFile = () => path.join(app.getPath('userData'), 'mijn-bibliotheek.json');
 const autoFile = () => path.join(app.getPath('userData'), 'laatste-sessie.rigview');
 ipcMain.on('auto:load', (e) => { try { e.returnValue = fs.readFileSync(autoFile(), 'utf8'); } catch (err) { e.returnValue = null; } });
-ipcMain.on('auto:save', (_e, text) => { try { fs.writeFileSync(autoFile() + '.tmp', text); fs.renameSync(autoFile() + '.tmp', autoFile()); } catch (err) { console.error(err); } });
+ipcMain.on('auto:save', (_e, text) => {
+  try { fs.writeFileSync(autoFile() + '.tmp', text); fs.renameSync(autoFile() + '.tmp', autoFile()); } catch (err) { console.error(err); }
+  // elke 10 minuten (als er iets veranderd is) ook een back-up
+  if (Date.now() - lastAutoBackup > 10 * 60 * 1000 && text !== lastBackupText) {
+    lastAutoBackup = Date.now();
+    let name = 'Ontwerp'; try { name = JSON.parse(text).name || name; } catch (e) {}
+    backup(text, name);
+  }
+});
+
+// Back-ups: ~/RigView-backups/<naam>/<datum tijd>.rigview, per ontwerp de laatste 40
+const BACKUP_DIR = path.join(require('os').homedir(), 'RigView-backups');
+let lastAutoBackup = 0, lastBackupText = '';
+function backup(text, name) {
+  try {
+    const safe = String(name || 'Ontwerp').replace(/[^\w\- ]+/g, '').trim() || 'Ontwerp';
+    const dir = path.join(BACKUP_DIR, safe);
+    fs.mkdirSync(dir, { recursive: true });
+    const d = new Date(); const p2 = (n) => String(n).padStart(2, '0');
+    const stamp = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}.${p2(d.getMinutes())}.${p2(d.getSeconds())}`;
+    fs.writeFileSync(path.join(dir, `${safe} ${stamp}.rigview`), text, 'utf8');
+    lastBackupText = text;
+    const files = fs.readdirSync(dir).filter((f) => f.endsWith('.rigview')).sort();
+    for (const f of files.slice(0, Math.max(0, files.length - 40))) fs.rmSync(path.join(dir, f), { force: true });
+  } catch (err) { console.error('back-up mislukt', err); }
+}
 // 3D-modellen van fabrikanten (uit GDTF) apart bewaren
 const modelDir = () => { const d = path.join(app.getPath('userData'), 'modellen'); fs.mkdirSync(d, { recursive: true }); return d; };
 const modelPath = (key) => path.join(modelDir(), String(key).replace(/[^\w.-]+/g, '_'));

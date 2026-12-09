@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('rigview', {
   modelSave: (key, b64) => ipcRenderer.send('model:save', key, b64),
   autoLoad: () => ipcRenderer.sendSync('auto:load'),
   autoSave: (text) => ipcRenderer.send('auto:save', text),
+  openBackups: () => ipcRenderer.invoke('backups:open'),
   libSave: (text) => ipcRenderer.send('lib:save', text),
   setZoom: (f) => webFrame.setZoomFactor(Math.max(0.7, Math.min(1.5, f))),
   onUpdate: (cb) => ipcRenderer.on('update:available', (_e, info) => cb(info)),

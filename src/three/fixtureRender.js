@@ -132,11 +132,19 @@ export const fixtureRenderMethods = {
       u.uHasGobo2.value = g2Tex ? 1 : 0;
       if (g2Tex) u.uGobo2.value = g2Tex;
       u.uGoboRot.value = v.goboAngle;
+      // iris snijdt het beeld kleiner, frost (en eventueel focus) maakt het zacht
+      let blur = out.frost || 0;
+      if (out.focus != null && v.hitDist) {
+        const fd = 2 + out.focus * 28; // aanname: focus 0 = dichtbij (2 m), vol = ver (30 m)
+        blur = Math.max(blur, Math.min(1, Math.abs(Math.log(v.hitDist / fd)) * 0.35));
+      }
+      u.uIris.value = out.iris ?? 1;
+      u.uBlur.value = blur;
       // met gobo of prisma: alleen de scherpe gobo-stralen tekenen, geen volle bundel eromheen
-      u.uMarch.value = gTex || g2Tex || facets > 1 ? 1 : 0;
+      u.uMarch.value = gTex || g2Tex || facets > 1 || (out.iris ?? 1) < 0.97 ? 1 : 0;
       const ql = state.doc?.settings?.quality || 'medium';
       u.uSteps.value = (ql === 'low' ? 14 : ql === 'high' || ql === 'ultra' ? 32 : 22) * (facets > 1 ? 0.8 : 1);
-      v.fx = { gTex, g2Tex, facets, linear: out.prismLinear, pAngle };
+      v.fx = { gTex, g2Tex, facets, linear: out.prismLinear, pAngle, iris: out.iris ?? 1, blur };
 
       // lichtvlek op het oppervlak
       this._updatePool(v, I, out, half, pos, tmpDir, gTex, build);
@@ -174,9 +182,15 @@ export const fixtureRenderMethods = {
     if (build || I < 0.003 || !v.hitPoint || v.obj.hidden) { pool.visible = false; return; }
     const n = v.hitNormal;
     const d = v.hitDist || pos.distanceTo(v.hitPoint);
-    const R = d * Math.tan(half);
-    const cosI = Math.max(0.15, Math.abs(n.dot(dir)));
-    const size = Math.min(R * 2 / cosI + 0.2, 60);
+    // grootte van het vlak: de lichtvlek is bij een schuine inval een ellips die aan de verre kant
+    // veel verder uitloopt dan aan de dichte kant → ruim nemen (buiten de vlek wordt niets getekend)
+    const fxE = v.fx && v.fx.facets > 1 ? 2.2 : 1;
+    const a = Math.min(1.4, Math.atan(Math.tan(half) * fxE) + 0.03);
+    const th = Math.acos(Math.min(1, Math.abs(n.dot(dir))));
+    const lensW = v.beam.material.uniforms.uLens.value * v.emitter.matrixWorld.getMaxScaleOnAxis() * fxE;
+    const far = (d * Math.sin(a)) / Math.max(0.06, Math.cos(Math.min(1.5, th + a)));
+    const near = (d * Math.sin(a)) / Math.max(0.06, Math.cos(Math.max(-1.5, th - a)));
+    const size = Math.min(2 * (Math.max(far, near) + lensW) * 1.15 + 0.3, 90);
     pool.position.copy(v.hitPoint).addScaledVector(n, 0.004);
     pool.quaternion.setFromUnitVectors(this._zAxis || (this._zAxis = new THREE.Vector3(0, 0, 1)), n);
     pool.scale.set(size, size, 1);
@@ -196,13 +210,14 @@ export const fixtureRenderMethods = {
     u.uIntensity.value = I * k;
     u.uEdge.value = v.type.edge ?? 0.3;
     const fx = v.fx || {};
-    const env = setFacets(u, fx.facets || 0, fx.linear, fx.pAngle || 0);
-    pool.scale.multiplyScalar(env);
+    setFacets(u, fx.facets || 0, fx.linear, fx.pAngle || 0);
     u.uHasGobo.value = fx.gTex ? 1 : 0;
     if (fx.gTex) u.uGobo.value = fx.gTex;
     u.uHasGobo2.value = fx.g2Tex ? 1 : 0;
     if (fx.g2Tex) u.uGobo2.value = fx.g2Tex;
     u.uGoboRot.value = v.goboAngle;
+    u.uIris.value = fx.iris ?? 1;
+    u.uBlur.value = fx.blur || 0;
     // lichtvlek afsnijden op de randen van het geraakte object
     const ho = v.hitObj;
     if (ho && ho.geometry) {

@@ -495,3 +495,13 @@ body.panel-drag #sideL, body.panel-drag #sideR, body.panel-drag #bottom { box-sh
 .print-secs { display: flex; flex-direction: column; gap: 7px; }
 .live-warn { background: rgba(245,197,24,.14); border: 1px solid rgba(245,197,24,.5); color: var(--text); padding: 6px 8px; border-radius: 4px; margin-bottom: 6px; font-size: 11px; line-height: 1.35; }
 .live-row .sh-closed { color: #ff6b6b; } .live-row .sh-strobe { color: #f5c518; }
+.live-x { display: inline-flex; align-items: center; gap: 4px; }
+.fix-btn { background: transparent; border: 1px solid var(--line, #444); color: var(--text-2, #aaa); border-radius: 3px; font-size: 10px; padding: 0 4px; height: 16px; cursor: pointer; }
+.fix-btn:hover { color: #f5c518; border-color: #f5c518; }
+.gobo-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: 6px; margin: 6px 0 10px; max-height: 340px; overflow: auto; }
+.gobo-pick .gp { background: #000; border: 1px solid #333; border-radius: 4px; padding: 3px; cursor: pointer; aspect-ratio: 1; }
+.gobo-pick .gp:hover { border-color: #f5c518; }
+.gobo-pick img { width: 100%; height: 100%; object-fit: contain; border-radius: 50%; }
+.gobo-pick .gp { background: #fff; }
+.color-pick { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; }
+.color-pick .cp { aspect-ratio: 1; border-radius: 4px; border: 1px solid #333; cursor: pointer; }

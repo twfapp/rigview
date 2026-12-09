@@ -4,6 +4,7 @@ import { KINDS, isMoving } from '../core/library.js';
 import { registerPanel, isPanelShown } from './docks.js';
 import { universes, isUniverseLive, fixtureOutput } from '../core/dmx.js';
 import { wheelColor, wheelGobo } from '../core/wheels.js';
+import { canFix, fixGobo, fixColor } from './wheelFix.js';
 import { realModelStatus, fetchRealModel } from '../app/actions/realModels.js';
 
 const GELS = [
@@ -20,10 +21,11 @@ const DIMS = {
   wall: [['width', 'Breedte', 'm', 0.2, 80], ['height', 'Hoogte', 'm', 0.2, 30], ['thickness', 'Dikte', 'm', 0.01, 2]],
   screen: [['width', 'Breedte', 'm', 0.2, 40], ['height', 'Hoogte', 'm', 0.2, 20], ['brightness', 'Helderheid', '', 0, 1]],
   person: [['height', 'Lengte', 'm', 0.5, 2.5]],
+  model: [['scale', 'Schaal', '×', 0.01, 100]],
   seating: [['width', 'Breedte', 'm', 2, 80], ['rows', 'Rijen', '', 1, 60], ['rowDepth', 'Rijdiepte', 'm', 0.6, 1.5], ['rise', 'Stijging per rij', 'm', 0, 0.6], ['seatWidth', 'Stoelbreedte', 'm', 0.4, 0.8], ['aisle', 'Gangpad midden', 'm', 0, 4]],
   floor: [['width', 'Breedte', 'm', 1, 200], ['depth', 'Diepte', 'm', 1, 200]],
 };
-const TYPE_NAMES = { truss: 'Truss', pipe: 'Trekstang', stage: 'Toneel', box: 'Blok', wall: 'Wand', screen: 'LED-scherm', person: 'Persoon', seating: 'Tribune', floor: 'Vloer', fixture: 'Fixture' };
+const TYPE_NAMES = { truss: 'Truss', pipe: 'Trekstang', stage: 'Toneel', box: 'Blok', wall: 'Wand', screen: 'LED-scherm', person: 'Persoon', seating: 'Tribune', model: '3D-model (zaal/decor)', floor: 'Vloer', fixture: 'Fixture' };
 
 // 3D-model: nagebouwd of echt (van de fabrikant, via GDTF Share)
 function modelRow(t) {
@@ -54,12 +56,14 @@ function liveBox(o, t) {
     if (!uni || !isUniverseLive(o.universe)) { if (last !== 'off') { clear(body).append(h('div', { class: 'hint' }, `Geen live data op universe ${o.universe}. De waarden verschijnen hier zodra je tafel stuurt.`)); last = 'off'; } return; }
     const rows = [];
     let gIdx = 0, cIdx = 0;
+    const fixable = canFix(t);
     t.channels.forEach((c, i) => {
       const val = uni.data[o.address - 1 + i] || 0;
       let extra = null;
       if (c.attr === 'shutter') { const sh = shutterKind(t, val); extra = h('span', { class: `hint sh-${sh}` }, sh === 'open' ? 'open' : sh === 'closed' ? 'dicht' : 'strobe'); }
-      if (c.attr === 'colorWheel') { const col = cIdx++ === 0 ? wheelColor(t, val) : (t.wheel2 ? wheelColor(t, val, t.wheel2) : null); extra = col ? h('span', { class: 'sw', style: { background: col } }) : h('span', { class: 'hint' }, 'open'); }
-      if (c.attr === 'gobo') { const list = gIdx++ === 0 ? t.gobo : t.gobo2; const g = wheelGobo(t, val, list); extra = g ? h('img', { class: 'gb', src: g.startsWith('data:') ? g : `./gobos/${g}` }) : h('span', { class: 'hint' }, 'open'); }
+      const fixBtn = (fn) => (fixable ? h('button', { class: 'fix-btn', title: 'Klopt niet? Kies wat de lamp echt laat zien', onclick: fn }, '✎') : null);
+      if (c.attr === 'colorWheel') { const second = cIdx++ > 0; const col = !second ? wheelColor(t, val) : (t.wheel2 ? wheelColor(t, val, t.wheel2) : null); extra = h('span', { class: 'live-x' }, col ? h('span', { class: 'sw', style: { background: col } }) : h('span', { class: 'hint' }, 'open'), fixBtn(() => fixColor(t, second, val))); }
+      if (c.attr === 'gobo') { const second = gIdx++ > 0; const list = !second ? t.gobo : t.gobo2; const g = wheelGobo(t, val, list); extra = h('span', { class: 'live-x' }, g ? h('img', { class: 'gb', src: g.startsWith('data:') ? g : `./gobos/${g}` }) : h('span', { class: 'hint' }, 'open'), fixBtn(() => fixGobo(t, second, val))); }
       const name = LBL[c.attr] || c.label || (/Fine$/.test(c.attr) ? 'fijn' : '—');
       rows.push([`${i + 1}. ${name}${LBL[c.attr] && c.label ? ` · ${c.label}` : ''}`, val, extra, `${c.attr}:${val}`]);
     });
@@ -194,7 +198,11 @@ export function initRight(actions) {
       if (o.type === 'truss') d.append(row('Vorm', h('div', { class: 'seg' },
         h('button', { class: `tb ${o.style !== 'tri' ? 'on' : ''}`, onclick: () => updateObject(o.id, { style: 'box' }) }, 'Vierkant'),
         h('button', { class: `tb ${o.style === 'tri' ? 'on' : ''}`, onclick: () => updateObject(o.id, { style: 'tri' }) }, 'Driehoek'))));
-      d.append(row('Kleur', h('div', { class: 'color' }, colorInput(o.color, (v) => updateObject(o.id, { color: v }, { label: 'Kleur' })))));
+      if (o.type === 'model') {
+        const UN = { auto: 'Automatisch', m: 'meter', cm: 'centimeter', mm: 'millimeter', in: 'inch', ft: 'feet' };
+        d.append(row('Eenheid', h('select', { class: 'inp', onchange: (e) => updateObject(o.id, { unit: e.target.value }, { label: 'Eenheid' }) }, ...Object.entries(UN).map(([k, v]) => h('option', { value: k, selected: (o.unit || 'auto') === k }, v)))));
+        d.append(row('Z is boven', h('input', { type: 'checkbox', checked: !!o.zUp, onchange: (e) => updateObject(o.id, { zUp: e.target.checked }, { label: 'Oriëntatie' }) })));
+      } else d.append(row('Kleur', h('div', { class: 'color' }, colorInput(o.color, (v) => updateObject(o.id, { color: v }, { label: 'Kleur' })))));
       out.push(d);
     }
 

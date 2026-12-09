@@ -63,6 +63,8 @@ export function commands() {
     { menu: 'Bewerken', label: 'Alles tonen', run: () => updateMany(state.doc.objects.filter((o) => o.hidden).map((o) => o.id), { hidden: false }, { label: 'Getoond' }), when: () => state.doc.objects.some((o) => o.hidden) },
 
     // ---------- Toevoegen ----------
+    { menu: 'Toevoegen', label: 'Zaal of decor uit 3D-bestand…', run: () => import('./actions/venueModel.js').then((m) => m.importVenueModel()), kw: 'zaal 3d model obj glb sketchup dae fbx 3ds decor theater importeren' },
+    { menu: 'Bestand', label: 'Back-ups openen…', run: () => window.rigview?.openBackups ? window.rigview.openBackups() : null, kw: 'backup back-up herstellen kwijt' },
     { menu: 'Toevoegen', label: 'Zaal bouwen (wanden, stoelen, balkon)…', run: () => import('./actions/venue.js').then((m) => m.venueDialog()), kw: 'theater zaal venue tribune stoelen balkon' },
     { menu: 'Toevoegen', label: 'Fixture uit de bibliotheek…', key: `${M}F`, run: () => actions.showPanel('lib'), kw: 'lamp moving head zoeken' },
     { menu: 'Toevoegen', label: 'Fixture online zoeken (GDTF Share)…', run: () => actions.fixtureBrowser('gdtf'), kw: 'download lamp' },

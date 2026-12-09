@@ -156,6 +156,7 @@ const pages = {
         row('sACN / E1.31', check(...[() => S().sacnEnabled, (v) => { setSetting('sacnEnabled', v); applyNetwork(); }], 'Ontvangen via multicast (universes uit je patch)')),
         row('Netwerkkaart', ifSel, 'Kies de kaart die op hetzelfde netwerk zit als je MagicQ of Hog.'),
         row('Universe-telling', check(...ds('artnetZeroBased'), 'Art-Net universe 0 = universe 1 (zoals MagicQ en de Hog)')),
+        row('Focus nadoen', check(() => !!S().simFocus, (v) => setSetting('simFocus', v), 'Gobo wordt vaag als de focus niet bij de afstand past'), 'Benadering: focus 0 = dichtbij, vol = ver. Uit = gobo altijd scherp. Iris en frost werken altijd.'),
         row('Shutter-vangnet', check(() => S().shutterGuard !== false, (v) => setSetting('shutterGuard', v), 'Dimmer open maar shutter volgens profiel dicht → toch licht geven'), 'Voorkomt donkere lampen als het profiel net anders is dan op je tafel. Live DMX laat zien wanneer dit gebeurt.'),
         row('Status', live)),
       sec('Console koppelen',

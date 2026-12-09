@@ -49,19 +49,22 @@ const imageFn = /* glsl */`
   uniform sampler2D uGobo2;
   uniform float uHasGobo2;
   uniform float uEdge;
+  uniform float uIris;
+  uniform float uBlur;
   uniform vec2 uFacets[${MAX_FACETS}];
   uniform int uNFacets;
   uniform float uFacetW;
   float goboAt(sampler2D tex, vec2 q, float rot) {
     float c = cos(rot), sn = sin(rot);
     vec2 r = vec2(c * q.x - sn * q.y, sn * q.x + c * q.y);
-    return textureLod(tex, 0.5 + 0.5 * r * 0.96, 0.6).r;
+    return textureLod(tex, 0.5 + 0.5 * r * 0.96, 0.6 + uBlur * 5.0).r;
   }
   float image(vec2 q) {
     float rr = length(q);
-    if (rr > 1.0) return 0.0;
-    float w = mix(0.025, 0.6, uEdge);
-    float a = 1.0 - smoothstep(1.0 - w, 1.0, rr);
+    float lim = uIris;
+    if (rr > lim) return 0.0;
+    float w = mix(0.025, 0.6, uEdge) + uBlur * 0.7;
+    float a = 1.0 - smoothstep(lim * (1.0 - w), lim, rr);
     if (uHasGobo > 0.5) a *= goboAt(uGobo, q, uGoboRot);
     if (uHasGobo2 > 0.5) a *= goboAt(uGobo2, q, 0.0);
     return a;
@@ -124,7 +127,8 @@ const frag = /* glsl */`
       float R = L1 + uTan * tAx;
       float ratio = clamp(length(off) / max(R, 1e-4), 0.0, 1.0);
       float chord = sqrt(max(0.0, 1.0 - ratio * ratio));
-      float prof = pow(chord, mix(0.45, 1.6, uEdge)) * (1.0 - smoothstep(0.9, 1.0, ratio));
+      float eE = min(1.0, uEdge + uBlur);
+      float prof = pow(chord, mix(0.45, 1.6, eE)) * (1.0 - smoothstep(mix(0.9, 0.4, uBlur), 1.0, ratio));
       float surf = 1.0;
       if (uHasPlane > 0.5) {
         float sdF = dot(uPlane.xyz, vWorld) + uPlane.w;
@@ -202,7 +206,7 @@ const whiteTex = (() => { const t = new THREE.DataTexture(new Uint8Array([255, 2
 function facetUniforms() {
   return {
     uGobo: { value: whiteTex }, uHasGobo: { value: 0 }, uGoboRot: { value: 0 },
-    uGobo2: { value: whiteTex }, uHasGobo2: { value: 0 },
+    uGobo2: { value: whiteTex }, uHasGobo2: { value: 0 }, uIris: { value: 1 }, uBlur: { value: 0 },
     uFacets: { value: Array.from({ length: MAX_FACETS }, () => new THREE.Vector2()) }, uNFacets: { value: 0 }, uFacetW: { value: 1 },
   };
 }

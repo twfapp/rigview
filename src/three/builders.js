@@ -1,3 +1,4 @@
+import { buildModel } from './venueModel.js';
 // Bouwt 3D-modellen voor scène-objecten en fixtures.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -479,6 +480,7 @@ export function buildSeating(o) {
 
 export const builders = {
   seating: buildSeating,
+  model: buildModel,
   truss: buildTruss, pipe: buildPipe, stage: buildStage, box: buildBox,
   wall: buildWall, screen: buildScreen, person: buildPerson, floor: buildFloor,
 };

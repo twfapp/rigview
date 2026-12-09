@@ -118,3 +118,10 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 - `core/dmx.js`: meerdere dimmers = master × felste cel. Shutter-vangnet (`settings.shutterGuard`, standaard aan): dimmer open + shutter >1,2 s 'dicht' volgens profiel → toch licht, gemeld in Live DMX.
 - `actions/importCatalog.js`: ververst ook kanaalfuncties van lampen in Mijn bibliotheek (alleen bij gelijke lengte).
 - Demo: 3× Martin MAC Quantum Profile (Basic, 19 kan.) op universe 1, adres 301/321/341.
+
+## 1.0.6
+- Lichtvlek: vlak groot genoeg voor schuine inval (geen vierkant afgeknipte gobo's meer).
+- Iris (`uIris`), frost en optioneel focus (`settings.simFocus`, `uBlur`) in `beam.js` / `fixtureRender.js`.
+- `ui/wheelFix.js`: "✎" bij kleurwiel/gobo in Live DMX → juiste gobo/kleur kiezen, opgeslagen in Mijn bibliotheek (`wheelsEdited`).
+- `three/venueModel.js` + `actions/venueModel.js`: zaal/decor importeren (.glb .gltf .obj .3ds .dae .fbx .stl), eenheid automatisch, BVH-raycast (three-mesh-bvh).
+- Back-ups: `~/RigView-backups/<naam>/` bij elke keer opslaan en elke 10 min (laatste 40), menu Bestand → Back-ups openen.

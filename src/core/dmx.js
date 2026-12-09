@@ -63,7 +63,7 @@ function baseColor(type, obj) {
   return cctToRgb(type.cct || 5600);
 }
 
-const out = { intensity: 0, color: [1, 1, 1], pan: 0, tilt: 0, beam: 20, live: false, gobo: null, gobo2: null, goboSpin: 0, prism: false, prismFacets: 0, prismLinear: false, prismSpin: 0 };
+const out = { intensity: 0, color: [1, 1, 1], pan: 0, tilt: 0, beam: 20, live: false, gobo: null, gobo2: null, goboSpin: 0, prism: false, prismFacets: 0, prismLinear: false, prismSpin: 0, iris: 1, frost: 0, focus: null };
 
 // Geeft een (hergebruikt) object terug: intensity 0..1, color rgb 0..1, pan/tilt in graden, beam in graden
 export function fixtureOutput(obj, timeSec) {
@@ -91,6 +91,9 @@ export function fixtureOutput(obj, timeSec) {
     out.prismLinear = !!p.prismLinear;
     out.prismSpin = out.prism ? 0.25 : 0;
     out.prismIndex = 0;
+    out.iris = p.iris != null ? p.iris : 1;
+    out.frost = p.frost || 0;
+    out.focus = null;
     return out;
   }
 
@@ -184,6 +187,11 @@ export function fixtureOutput(obj, timeSec) {
   let z = v.zoom != null ? n8(v.zoom) : 0.5;
   if (type.zoomInvert) z = 1 - z;
   out.beam = type.beam.min + (type.beam.max - type.beam.min) * z;
+
+  // Iris (0 = open, vol = klein) en frost (zachte rand, vage gobo). Focus alleen als dat aanstaat.
+  out.iris = v.iris != null ? 1 - 0.82 * Math.min(1, n8(v.iris) * 1.05) : 1;
+  out.frost = v.frost != null ? n8(v.frost) : 0;
+  out.focus = v.focus != null && state.doc.settings.simFocus ? n8(v.focus) : null;
 
   // Gobo: beide gobowielen (bijv. draaiend + vast) – staan ze allebei in, dan zie je ze over elkaar
   out.gobo = null; out.gobo2 = null; out.goboSpin = 0;
