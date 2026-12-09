@@ -125,3 +125,7 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 - `ui/wheelFix.js`: "✎" bij kleurwiel/gobo in Live DMX → juiste gobo/kleur kiezen, opgeslagen in Mijn bibliotheek (`wheelsEdited`).
 - `three/venueModel.js` + `actions/venueModel.js`: zaal/decor importeren (.glb .gltf .obj .3ds .dae .fbx .stl), eenheid automatisch, BVH-raycast (three-mesh-bvh).
 - Back-ups: `~/RigView-backups/<naam>/` bij elke keer opslaan en elke 10 min (laatste 40), menu Bestand → Back-ups openen.
+
+## 1.0.7
+- `actions/hangMany.js`: lampen met aantal op een truss hangen (nieuw uit bibliotheek, of geselecteerde), verdelen: gelijk (halve ruimte aan uiteinden), rand tot rand, vaste afstand; bestaande lampen meeverdelen; afwisselen met tweede type. Truss-menu: "Lampen op deze truss gelijk verdelen".
+- Zaalvideo als achtergrond (`viewpoints.js`, VideoTexture, opgeslagen in de modelopslag). CSP `media-src blob:`.

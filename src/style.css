@@ -505,3 +505,6 @@ body.panel-drag #sideL, body.panel-drag #sideR, body.panel-drag #bottom { box-sh
 .gobo-pick .gp { background: #fff; }
 .color-pick { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; }
 .color-pick .cp { aspect-ratio: 1; border-radius: 4px; border: 1px solid #333; cursor: pointer; }
+.hang-form .row { display: grid; grid-template-columns: 150px 1fr; gap: 8px; align-items: center; margin: 6px 0; }
+.hang-preview { background: var(--bg-2, #1b1c1f); border-radius: 6px; padding: 8px 10px; margin: 8px 0; }
+.hang-preview .warn { color: #ff8a65; font-size: 12px; }

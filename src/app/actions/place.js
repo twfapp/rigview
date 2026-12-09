@@ -37,6 +37,15 @@ export function defaultFocus(worldPos, hang = true) {
   return [+worldPos.x.toFixed(2), 1.0, +(worldPos.z > -2 ? worldPos.z - 4 : worldPos.z).toFixed(2)];
 }
 
+// Bibliotheek-item → typeId (catalogus/GDTF Share eerst in Mijn bibliotheek zetten)
+export async function resolveFixtureItem(item) {
+  if (item.kind === 'catalog' || item.kind === 'gdtfshare') {
+    const r = await addItem(item, { resolveOnly: true });
+    return r;
+  }
+  return item.kind === 'fixture' ? item.typeId : null;
+}
+
 export async function addItem(item, placement) {
   // fixture uit de ingebouwde bibliotheek: eerst in Mijn bibliotheek zetten, dan plaatsen (eerste mode)
   if (item.kind === 'catalog') {
@@ -54,6 +63,7 @@ export async function addItem(item, placement) {
       item = { kind: 'fixture', typeId: (pick || types[0]).id };
     } catch (e) { toast(`Downloaden mislukt: ${e.message}`, 5000); return null; }
   }
+  if (placement?.resolveOnly) return item.kind === 'fixture' ? item.typeId : null;
   if (item.kind === 'fixture') {
     const type = getType(item.typeId);
     let parent = null, position = [0, 0, 0], hang = false;

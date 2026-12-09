@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { ctx } from './context.js';
 import { state, on, emit, setDirty, commit } from '../core/store.js';
 import { h, modal, toast, contextMenu, numInput } from '../ui/dom.js';
+import { storeModels, modelBytes } from '../three/gdtfModels.js';
 
 const VENUE_TYPES = new Set(['stage', 'floor', 'wall', 'box', 'seating']);
 const EYE_SEATED = 1.15; // ooghoogte zittend boven de vloer/trede
@@ -88,10 +89,22 @@ export function pickSeat() {
 // ---------- zaalfoto ----------
 async function loadImageFile() {
   return new Promise((res) => {
-    const i = h('input', { type: 'file', accept: 'image/*', style: { display: 'none' } });
-    i.addEventListener('change', () => {
+    const i = h('input', { type: 'file', accept: 'image/*,video/*', style: { display: 'none' } });
+    i.addEventListener('change', async () => {
       const f = i.files?.[0];
       if (!f) return res(null);
+      if (/^video\//.test(f.type) || /\.(mp4|mov|m4v|webm)$/i.test(f.name)) {
+        // video: apart bewaren op de Mac (te groot voor het ontwerpbestand), afspelen als achtergrond
+        if (f.size > 150e6) { toast('Video is groter dan 150 MB. Maak een korter fragment (10–30 s is genoeg).', 6000); return res(null); }
+        const u8 = new Uint8Array(await f.arrayBuffer());
+        const key = `video-${Date.now().toString(36)}-${f.size.toString(36)}.${(f.name.split('.').pop() || 'mp4').toLowerCase()}`;
+        storeModels({ [key]: u8 });
+        const vid = document.createElement('video');
+        vid.src = URL.createObjectURL(f); vid.muted = true;
+        vid.onloadedmetadata = () => { res({ video: key, mime: f.type || 'video/mp4', w: vid.videoWidth || 1920, h: vid.videoHeight || 1080 }); URL.revokeObjectURL(vid.src); };
+        vid.onerror = () => { toast('Deze video kan RigView niet afspelen. Gebruik .mp4 (H.264) of .mov.', 6000); res(null); };
+        return;
+      }
       const img = new Image();
       img.onload = () => {
         // verkleinen tot max 1920 px en als JPEG bewaren (ontwerpbestand blijft klein)
@@ -115,7 +128,7 @@ export async function addPhoto() {
   const v = vp();
   if (v.mode !== 'persp') v.setView('persp');
   const p = active && !active.photo ? active : capture(`Foto ${list().filter((x) => x.photo).length + 1}`);
-  p.photo = { data: img.data, w: img.w, h: img.h, model: 0.35 };
+  p.photo = img.video ? { video: img.video, mime: img.mime, w: img.w, h: img.h, model: 0.35 } : { data: img.data, w: img.w, h: img.h, model: 0.35 };
   if (!list().includes(p)) list().push(p);
   setDirty(true); commit('Zaalfoto');
   goTo(p);
@@ -156,12 +169,26 @@ function applyVenueLook() {
 
 function showPhoto(p) {
   const v = vp();
-  if (photoTex?.userData?.src !== p.photo.data) {
+  const srcKey = p.photo.video || p.photo.data;
+  if (photoTex?.userData?.src !== srcKey) {
     photoTex?.dispose();
-    photoTex = new THREE.TextureLoader().load(p.photo.data, () => fitBackground());
+    photoTex?.userData?.video?.pause?.();
+    if (p.photo.video) {
+      const bytes = modelBytes(p.photo.video);
+      if (!bytes) { toast('De video van deze kijkpositie staat niet op deze Mac.', 5000); return; }
+      const vid = document.createElement('video');
+      vid.src = URL.createObjectURL(new Blob([bytes], { type: p.photo.mime || 'video/mp4' }));
+      vid.muted = true; vid.loop = true; vid.playsInline = true;
+      vid.play().catch(() => {});
+      photoTex = new THREE.VideoTexture(vid);
+      photoTex.userData.video = vid;
+    } else {
+      photoTex = new THREE.TextureLoader().load(p.photo.data, () => fitBackground());
+    }
     photoTex.colorSpace = THREE.SRGBColorSpace;
-    photoTex.userData.src = p.photo.data;
+    photoTex.userData.src = srcKey;
   }
+  photoTex.userData.video?.play?.().catch(() => {});
   v.scene.background = photoTex;
   fitBackground();
   applyVenueLook();
@@ -172,6 +199,7 @@ export function hidePhoto() {
   const v = vp();
   const was = !!active?.photo;
   if (active?.photo) active = null;
+  photoTex?.userData?.video?.pause?.();
   if (panel) { panel.remove(); panel = null; }
   applyVenueLook();
   if (was) { v._modeApplied = false; v.applyViewMode(); }
@@ -210,7 +238,7 @@ export function viewpointMenu(x, y) {
     { label: 'Huidige positie bewaren…', onClick: saveCurrent },
     { label: 'Kijken vanaf een stoel…', onClick: pickSeat },
     '-',
-    { label: 'Zaalfoto als achtergrond…', onClick: addPhoto },
+    { label: 'Zaalfoto of -video als achtergrond…', onClick: addPhoto },
     active?.photo ? { label: 'Foto uitzetten', onClick: hidePhoto } : null,
     '-',
     { label: 'Zaal bouwen…', onClick: () => import('./actions/venue.js').then((m) => m.venueDialog()) },

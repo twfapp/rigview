@@ -63,6 +63,7 @@ export function commands() {
     { menu: 'Bewerken', label: 'Alles tonen', run: () => updateMany(state.doc.objects.filter((o) => o.hidden).map((o) => o.id), { hidden: false }, { label: 'Getoond' }), when: () => state.doc.objects.some((o) => o.hidden) },
 
     // ---------- Toevoegen ----------
+    { menu: 'Toevoegen', label: 'Lampen op een truss hangen (aantal, verdeeld)…', run: () => import('./actions/hangMany.js').then((m) => m.hangDialog({ ids: state.selection.filter((id) => state.doc.objects.find((o) => o.id === id)?.type === 'fixture') })), kw: 'truss ophangen aantal verdelen meerdere lampen hangen' },
     { menu: 'Toevoegen', label: 'Zaal of decor uit 3D-bestand…', run: () => import('./actions/venueModel.js').then((m) => m.importVenueModel()), kw: 'zaal 3d model obj glb sketchup dae fbx 3ds decor theater importeren' },
     { menu: 'Bestand', label: 'Back-ups openen…', run: () => window.rigview?.openBackups ? window.rigview.openBackups() : null, kw: 'backup back-up herstellen kwijt' },
     { menu: 'Toevoegen', label: 'Zaal bouwen (wanden, stoelen, balkon)…', run: () => import('./actions/venue.js').then((m) => m.venueDialog()), kw: 'theater zaal venue tribune stoelen balkon' },
@@ -95,7 +96,7 @@ export function commands() {
     { menu: 'Beeld', label: 'Alles in beeld', key: 'F', run: () => vp().frameObjects() },
     { menu: 'Beeld', label: 'Kijken vanaf een stoel…', run: () => import('./viewpoints.js').then((m) => m.pickSeat()), kw: 'zaal publiek zitplaats camera', sep: true },
     { menu: 'Beeld', label: 'Huidige kijkpositie bewaren…', run: () => import('./viewpoints.js').then((m) => m.saveCurrent()), kw: 'camera view opslaan' },
-    { menu: 'Beeld', label: 'Zaalfoto als achtergrond…', run: () => import('./viewpoints.js').then((m) => m.addPhoto()), kw: 'foto zaal achtergrond theater realistisch' },
+    { menu: 'Beeld', label: 'Zaalfoto of -video als achtergrond…', run: () => import('./viewpoints.js').then((m) => m.addPhoto()), kw: 'foto video film zaal achtergrond theater realistisch vooraanzicht' },
     { menu: 'Beeld', label: 'Fixturenummers', key: 'L', run: setS('labels'), checked: () => !!s.labels, sep: true },
     { menu: 'Beeld', label: 'Uitlijnen op raster', key: 'S', run: setS('snap'), checked: () => !!s.snap, kw: 'snap' },
     { menu: 'Beeld', label: 'Meerdere aanzichten', items: Object.entries(VIEW_LAYOUTS).map(([k, n]) => ({ label: n, checked: String(getPrefs().views.layout) === k, onClick: () => setPref('views.layout', k) })), sep: true, run: () => actions.settings('vensters'), kw: 'vier views splitsen' },

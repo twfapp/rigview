@@ -106,7 +106,13 @@ export function initLibraryPanel(actions) {
   function dragItem(el, item) {
     el.draggable = true;
     el.addEventListener('dragstart', (e) => { e.dataTransfer.setData('application/x-rigview', JSON.stringify(item)); e.dataTransfer.effectAllowed = 'copy'; });
-    el.addEventListener('dblclick', (e) => { e.stopPropagation(); actions.addItem(item); });
+    el.addEventListener('dblclick', (e) => {
+      e.stopPropagation();
+      // shift + dubbelklik (of een truss geselecteerd): aantal kiezen en mooi verdeeld ophangen
+      const rigSel = state.selection.some((id) => { const o = state.doc.objects.find((x) => x.id === id); return o && (o.type === 'truss' || o.type === 'pipe'); });
+      if (e.shiftKey || rigSel) import('../app/actions/hangMany.js').then((x) => x.hangDialog({ item }));
+      else actions.addItem(item);
+    });
   }
 
   function itemMenu(e, m, md) {
@@ -116,6 +122,7 @@ export function initLibraryPanel(actions) {
     const rigSel = state.selection.map((id) => state.doc.objects.find((o) => o.id === id)).find((o) => o && (o.type === 'truss' || o.type === 'pipe'));
     contextMenu(e.clientX, e.clientY, [
       { label: 'Toevoegen aan ontwerp', key: 'dubbelklik', onClick: () => actions.addItem(item) },
+      { label: 'Meerdere op een truss hangen…', key: '⇧ dubbelklik', onClick: () => import('../app/actions/hangMany.js').then((x) => x.hangDialog({ item })) },
       rigSel ? { label: `Ophangen aan ${rigSel.name || 'truss'}`, onClick: () => actions.addItem(item) } : null,
       m.src === 'cat' ? { label: 'In Mijn bibliotheek zetten (alle modes)', onClick: async () => { const { importCatalog } = await import('../app/actions/importCatalog.js'); await importCatalog(m.catId); } } : null,
       m.src === 'gdtf' ? { label: 'Downloaden naar Mijn bibliotheek', onClick: async () => { const { importGdtfShare } = await import('../app/actions/importGdtfShare.js'); try { await importGdtfShare(item); } catch (er) { toast(`Downloaden mislukt: ${er.message}`); } } } : null,

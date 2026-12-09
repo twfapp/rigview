@@ -52,6 +52,7 @@ function emptyMenu(x, y, point) {
     '-',
     { label: 'Toevoegen', items: [
       { label: 'Fixture uit bibliotheek…', onClick: () => actions.showPanel('lib') },
+      { label: 'Lampen op een truss hangen…', onClick: () => import('./actions/hangMany.js').then((m) => m.hangDialog({})) },
       { label: 'Fixture zoeken (GDTF/OFL)…', onClick: () => actions.fixtureBrowser() },
       '-', ...add,
     ] },
@@ -88,6 +89,7 @@ export function showContext(x, y, { point = null } = {}) {
   ];
   if (fx.length) {
     items.push('-',
+      { label: 'Op truss hangen en verdelen…', onClick: () => import('./actions/hangMany.js').then((m) => m.hangDialog({ ids: fx.map((f) => f.id) })) },
       { label: 'Richten op klik', key: 'A', onClick: aimSelected },
       { label: 'Patchen…', onClick: autoPatchDialog },
       { label: 'Patch wissen', disabled: !fx.some((f) => f.address), onClick: () => updateMany(fx.map((f) => f.id), { address: null }, { label: 'Patch gewist' }) },
@@ -98,7 +100,8 @@ export function showContext(x, y, { point = null } = {}) {
     const st = new Set(fx.map((f) => realModelStatus(getType(f.typeId))));
     if (st.has('available') || st.has('login')) items.push({ label: 'Echt 3D-model ophalen (GDTF Share)', onClick: () => { const ids = [...new Set(fx.map((f) => f.typeId))]; ids.forEach((id) => fetchRealModel(id)); } });
   }
-  if (one && rigs.length) items.push('-', { label: 'Vul met fixtures…', onClick: () => fillTruss(one.id) },
+  if (one && rigs.length) items.push('-', { label: 'Lampen ophangen (aantal, mooi verdeeld)…', onClick: () => import('./actions/hangMany.js').then((m) => m.hangDialog({ rigId: one.id })) },
+    { label: 'Lampen op deze truss gelijk verdelen', onClick: () => import('./actions/hangMany.js').then((m) => m.evenOutRig(one.id)) },
     { label: 'Fixtures op deze truss selecteren', onClick: () => select(state.doc.objects.filter((o) => o.parent === one.id).map((o) => o.id)) });
   if (sel.some((o) => o.parent)) items.push({ label: 'Loskoppelen van truss', onClick: () => reparent(sel.filter((o) => o.parent).map((o) => o.id), null) });
   if (sel.length >= 2) items.push('-', { label: 'Uitlijnen', items: [
