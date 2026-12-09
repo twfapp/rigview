@@ -139,3 +139,6 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 
 ## 1.0.10
 - Ophangen: keuze voor lampen die er al hangen (laten hangen / meeverdelen / vervangen; standaard laten hangen), voorbeeldbalk met klikbare lampen om plekken te wisselen, `swapFixtures()` in rechtsklikmenu ("Plekken wisselen" bij 2 lampen).
+
+## 1.0.11
+- Prolights Luma 1500SH exact uit de handleiding: 37 Ch (STD) en 38 Ch (EXT). Nieuwe typevelden `goboRotMode: index` en `prismSpin` (prisma-kanaal met ingebouwde rotatie). Eenmalige omzetting van Luma 1500SH-lampen in het ontwerp naar 37 kan. (main.js).

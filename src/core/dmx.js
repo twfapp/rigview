@@ -212,7 +212,7 @@ export function fixtureOutput(obj, timeSec) {
   out.goboIndex = null;
   if (v.goboRot != null && out.gobo) {
     // gangbare indeling: 0–127 stand (index), 128–189 draaien snel→langzaam, 190–193 stop, 194–255 andere kant langzaam→snel
-    const r = rotChannel(v.goboRot);
+    const r = type.goboRotMode === 'index' ? { spin: 0, index: (v.goboRot / 255) * Math.PI * 2 } : rotChannel(v.goboRot);
     out.goboSpin = r.spin; out.goboIndex = r.index;
   }
   // Prisma: aantal facetten uit de prismakaart (GDTF) of standaard 3-facet; 2e prismakanaal = lineair
@@ -223,7 +223,12 @@ export function fixtureOutput(obj, timeSec) {
   if (out.prism) {
     const r = v.prismRot != null ? v.prismRot : (v.prism > 128 && !type.prismMap ? v.prism : null);
     // 0–127 vaste stand, daarboven draaien (eerste helft rechtsom, tweede helft linksom)
-    const pr = r == null ? { spin: 0.25, index: null } : rotChannel(r);
+    let pr = r == null ? { spin: 0.25, index: null } : rotChannel(r);
+    if (type.prismSpin) {
+      // prismakanaal met ingebouwde rotatie (bv. 4–127 rechtsom langzaam→snel, 128–131 stop, 132–255 linksom)
+      const sp = type.prismSpin.find(([a, b]) => v.prism >= a && v.prism <= b);
+      pr = sp ? { spin: sp[2] * 7 * (0.08 + 0.92 * (v.prism - sp[0]) / Math.max(1, sp[1] - sp[0])), index: null } : pr;
+    }
     out.prismSpin = pr.spin * 0.6;
     out.prismIndex = pr.index;
   }

@@ -90,6 +90,28 @@ export const EXTRA_FIXTURES = [
   ]),
 
   // ---------------- Prolights ----------------
+  // Luma 1500SH: 37 kan. (STD) en 38 kan. (EXT) volgens de handleiding van Music & Lights.
+  // EXT heeft één extra kanaal: 'P/T function' (kanaal 6). Daarna schuift alles één op.
+  (() => {
+    const std = ['pan', 'panFine', 'tilt', 'tiltFine', 'speed', ['none', 'Shutter function'], ['shutter', 'Shutter'], ['intensity', 'Dimmer'], ['none', 'Color function'], ['colorWheel', 'Color'],
+      'cyan', 'magenta', 'yellow', ['ctc', 'CTO'], ['none', 'Rotating gobo function'], ['gobo', 'Rotating gobo'], ['none', 'Gobo rotation function'], ['goboRot', 'Gobo rotation'],
+      ['none', 'Gobo function'], ['gobo', 'Fixed gobo'], ['prism', 'Prism'], 'frost', ['none', 'Focus function'], 'focus', 'zoom', ['none', 'Iris functions'], 'iris', ...BLADES(), ['none', 'Blade rotation'], 'control'];
+    const ext = [...std.slice(0, 5), ['none', 'P/T function'], ...std.slice(5)];
+    const common = {
+      shutterMap: [[0, 31, 'closed'], [32, 223, 'strobe'], [224, 255, 'open']],
+      wheel: [{ from: 0, to: 1, color: '#ffffff', name: 'Open' }, ...Array.from({ length: 14 }, (_, i) => ({ from: 2 + i * 2, to: 3 + i * 2, name: `Colour ${i + 1}` })), { from: 30, to: 31, color: '#1d2fb5', name: 'Congo Blue' }, { from: 32, to: 63, name: 'Indexed with blackout' }, { from: 64, to: 223, name: 'Bounce' }, { from: 224, to: 255, name: 'Wheel spin' }],
+      gobo: [{ from: 0, to: 35, img: null, name: 'Open' }, ...Array.from({ length: 6 }, (_, i) => ({ from: 36 + i * 36, to: (i === 5 ? 255 : 71 + i * 36), name: `Gobo ${i + 1}` }))],
+      gobo2: [{ from: 0, to: 31, img: null, name: 'Open' }, ...Array.from({ length: 7 }, (_, i) => ({ from: 32 + i * 32, to: 63 + i * 32, name: `Fixed gobo ${i + 1}` }))],
+      goboRotMode: 'index',
+      prismMap: [{ from: 0, to: 3, facets: 0 }, { from: 4, to: 255, facets: 3 }],
+      prismSpin: [[4, 127, 1], [128, 131, 0], [132, 255, -1]],
+      beam: { min: 5, max: 50 },
+    };
+    return spot('prolights-luma1500sh', 'Prolights', 'Luma 1500SH', { width: 450, height: 760, depth: 300, weight: 37, power: 650, lamp: '440 W wit LED', cct: 6500, lumens: 20000, lensMin: 5, lensMax: 50, panMax: 540, tiltMax: 267 }, [
+      { name: '37 Ch (STD)', channels: C(...std), ...common },
+      { name: '38 Ch (EXT)', channels: C(...ext), ...common },
+    ]);
+  })(),
   spot('prolights-astrahybrid330', 'Prolights', 'Astra Hybrid330', { width: 390, height: 590, depth: 280, weight: 20.5, power: 500, lamp: 'Osram Sirius HRI 330 W', cct: 7800, lumens: 13000, lensMin: 2.5, lensMax: 40, panMax: 540, tiltMax: 270 }, [
     { name: '22 kanalen (≈)', channels: C('colorWheel', ['gobo', 'Fixed gobo'], ['gobo', 'Rotating gobo'], 'goboRot', 'prism', ['prism', 'Prism rotation'], ['prism', 'Prism 2'], 'frost', 'focus', 'zoom', 'iris', 'shutter', 'intensity', 'pan', 'panFine', 'tilt', 'tiltFine', 'speed', ['none', 'Effects'], ['none', 'Lamp control'], 'control', ['none', 'Reserved']), shutterMap: SH_SPOT, wheel: WHEEL10, gobo: ROT_GOBOS },
   ]),

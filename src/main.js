@@ -84,6 +84,20 @@ initKeyboard();
 initAutosave();
 // lampen in Mijn bibliotheek de nieuwste kleur- en gobodata geven
 setTimeout(() => import('./app/actions/importCatalog.js').then((m) => m.refreshCatalogTypes()).catch(() => {}), 2500);
+// eenmalig: Luma 1500SH-lampen in het ontwerp op het exacte Prolights-profiel (37 kan.) zetten
+setTimeout(async () => {
+  try {
+    const { state, getType, updateMany } = await import('./core/store.js');
+    const fx = state.doc.objects.filter((o) => o.type === 'fixture' && /luma\s*1500\s*sh/i.test(getType(o.typeId)?.name || '') && !String(o.typeId).includes('rv-prolights-luma1500sh'));
+    if (!fx.length) return;
+    const { importCatalog } = await import('./app/actions/importCatalog.js');
+    const types = await importCatalog('rv-prolights-luma1500sh', { quiet: true });
+    const t37 = types.find((t) => /37/.test(t.catalog?.mode)) || types[0];
+    updateMany(fx.map((o) => o.id), { typeId: t37.id }, { label: 'Luma 1500SH → 37 kanalen' });
+    const { toast } = await import('./ui/dom.js');
+    toast(`${fx.length}× Luma 1500SH omgezet naar het Prolights-profiel 37 kanalen (STD). Dimmer = kanaal 8.`, 7000);
+  } catch (e) { console.error(e); }
+}, 4000);
 setTimeout(() => import('./app/actions/realModels.js').then((m) => m.upgradeRealModelWheels()).catch(() => {}), 6000);
 if (isElectron) initElectron();
 ctx.viewport.setTool('move');
