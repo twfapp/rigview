@@ -115,11 +115,27 @@ export function openFixtureEditor(startId) {
           h('select', { class: 'inp', onchange: (e) => { c.attr = e.target.value; } }, ...Object.entries(ATTRS).map(([k, v]) => h('option', { value: k, selected: k === c.attr }, v))),
           h('span', { class: 'hint', style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, title: c.label || '' }, c.label || '')),
         h('div', { style: { display: 'flex' } },
+          h('button', { class: 'icon-btn', title: 'Omhoog', disabled: i === 0, onclick: () => { swap(i, i - 1); } }, '↑'),
+          h('button', { class: 'icon-btn', title: 'Omlaag', disabled: i === t.channels.length - 1, onclick: () => { swap(i, i + 1); } }, '↓'),
           h('button', { class: 'icon-btn', title: 'Verwijderen', onclick: () => { t.channels.splice(i, 1); renderCh(); } }, '×')))),
+      swapBar(),
       h('div', { class: 'btns', style: { marginTop: '6px' } },
         h('button', { class: 'btn sm', onclick: () => { t.channels.push({ attr: 'none' }); renderCh(); } }, icon('plus'), 'Kanaal'),
         h('button', { class: 'btn sm', onclick: pasteDialog }, 'Plak kanaallijst uit handleiding…')));
     };
+    // kanalen wisselen: "kanaal 1 ↔ kanaal 9"
+    const swap = (a, b) => {
+      if (a < 0 || b < 0 || a >= t.channels.length || b >= t.channels.length || a === b) return;
+      [t.channels[a], t.channels[b]] = [t.channels[b], t.channels[a]];
+      renderCh();
+    };
+    let swA = 1, swB = 2;
+    const swapBar = () => h('div', { class: 'swap-bar' },
+      h('span', {}, 'Wissel kanaal'),
+      numInput({ value: swA, decimals: 0, step: 1, min: 1, max: t.channels.length, onChange: (v) => (swA = Math.round(v)) }),
+      h('span', {}, 'met'),
+      numInput({ value: swB, decimals: 0, step: 1, min: 1, max: t.channels.length, onChange: (v) => (swB = Math.round(v)) }),
+      h('button', { class: 'btn sm primary', onclick: () => { swap(swA - 1, swB - 1); toast(`Kanaal ${swA} ↔ ${swB} gewisseld`); } }, 'Wisselen'));
     const pasteDialog = () => {
       const ta = h('textarea', { class: 'inp', style: { height: '220px', padding: '8px', fontFamily: 'var(--mono)' }, placeholder: '1 Pan\n2 Pan fine\n3 Tilt\n4 Tilt fine\n5 Dimmer\n6 Strobe\n7 Red\n…' });
       ta.addEventListener('keydown', (e) => e.stopPropagation());

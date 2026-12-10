@@ -36,6 +36,7 @@ window.addEventListener('keydown', (e) => {
   if (mod && k === 'f') { e.preventDefault(); actions.showPanel('lib'); return; }
   if (mod && k === 'p') { e.preventDefault(); if (e.shiftKey) import('./viewbar.js').then((m) => m.screenshot()); else import('../io/printPlan.js').then((m) => m.printPlan()); return; }
   if (mod && k === 'k') { e.preventDefault(); import('../ui/palette.js').then((m) => m.openPalette()); return; }
+  if (mod && e.shiftKey && k === 'a') { e.preventDefault(); if (state.selection[0]) import('./actions/changeType.js').then((m) => m.selectSameType(state.selection[0])); return; }
   if (mod && k === 'a') { e.preventDefault(); select(fixtures().filter((f) => !f.locked).map((f) => f.id)); return; }
   if (mod) return;
   if (k === 'delete' || k === 'backspace') { e.preventDefault(); actions.remove(); return; }

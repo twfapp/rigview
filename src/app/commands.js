@@ -62,6 +62,9 @@ export function commands() {
     { menu: 'Bewerken', label: 'Alles tonen', run: () => updateMany(state.doc.objects.filter((o) => o.hidden).map((o) => o.id), { hidden: false }, { label: 'Getoond' }), when: () => state.doc.objects.some((o) => o.hidden) },
 
     // ---------- Toevoegen ----------
+    { menu: 'Patch', label: 'Type wijzigen (change type)…', run: () => import('./actions/changeType.js').then((m) => m.changeTypeDialog()), kw: 'change type fixturetype mode wisselen ander type' },
+    { menu: 'Patch', label: 'Fixturetype van selectie bewerken (kanalen)…', run: () => import('./actions/changeType.js').then((m) => m.editTypeOf()), kw: 'kanalen wisselen volgorde fixturetype bewerken edit' },
+    { menu: 'Bewerken', label: 'Selecteer alle lampen van dit type', key: '⇧⌘A', run: () => state.selection[0] && import('./actions/changeType.js').then((m) => m.selectSameType(state.selection[0])), kw: 'selecteren zelfde type alle' },
     { menu: 'Bibliotheek', label: 'Fixturecheck: staan al mijn lampen erin?…', run: () => import('./actions/fixtureCheck.js').then((m) => m.fixtureCheck()), kw: 'fixture check lijst tour rider controleren modes kanalen ontbreekt' },
     { menu: 'Bestand', label: 'Tour: zaal toevoegen…', run: () => import('../ui/tourPanel.js').then((m) => m.newVenue()), kw: 'tour zaal theater versie master huisrig' },
     { menu: 'Bestand', label: 'Tour: overzicht en verschillen', run: () => showPanel('tour'), kw: 'tour zaal verschillen master' },

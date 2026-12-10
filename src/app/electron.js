@@ -43,6 +43,9 @@ export function initElectron() {
       cut: cutSel, copy: copySel, paste: () => paste(), delete: actions.remove, findFixture: () => actions.showPanel('lib'),
       new: newDoc, open: actions.open, save: () => saveDoc(), saveAs: () => saveDoc({ saveAs: true }), exportPatch, screenshot,
       undo, redo, duplicate: actions.duplicate, selectAll: () => select(fixtures().map((f) => f.id)),
+      selectSameType: () => state.selection[0] && import('./actions/changeType.js').then((m) => m.selectSameType(state.selection[0])),
+      changeType: () => import('./actions/changeType.js').then((m) => m.changeTypeDialog()),
+      editType: () => import('./actions/changeType.js').then((m) => m.editTypeOf()),
       'view:persp': () => ctx.viewport.setView('persp'), 'view:top': () => ctx.viewport.setView('top'), 'view:front': () => ctx.viewport.setView('front'), 'view:side': () => ctx.viewport.setView('side'),
       help: showHelp, settings: () => openSettings(), toggleMode: () => setSetting('viewMode', state.doc.settings.viewMode === 'build' ? 'stage' : 'build'),
     }[c];

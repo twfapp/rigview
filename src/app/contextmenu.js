@@ -89,6 +89,13 @@ export function showContext(x, y, { point = null } = {}) {
   ];
   if (fx.length) {
     items.push('-',
+      { label: 'Fixturetype', items: [
+        { label: 'Type wijzigen (change type)…', onClick: () => import('./actions/changeType.js').then((m) => m.changeTypeDialog(fx.map((f) => f.id))) },
+        { label: 'Type bewerken – kanalen (alle lampen van dit type)…', onClick: () => import('./actions/changeType.js').then((m) => m.editTypeOf(fx.map((f) => f.id), { all: true })) },
+        { label: 'Als kopie bewerken (alleen deze selectie)…', onClick: () => import('./actions/changeType.js').then((m) => m.editTypeOf(fx.map((f) => f.id), { all: false })) },
+        '-',
+        { label: 'Selecteer alle lampen van dit type', onClick: () => import('./actions/changeType.js').then((m) => m.selectSameType(fx[0].id)) },
+      ] },
       { label: 'Op truss hangen en verdelen…', onClick: () => import('./actions/hangMany.js').then((m) => m.hangDialog({ ids: fx.map((f) => f.id) })) },
       { label: 'Plekken wisselen', disabled: fx.length !== 2, onClick: () => import('./actions/hangMany.js').then((m) => m.swapFixtures(fx[0].id, fx[1].id)) },
       { label: 'Richten op klik', key: 'A', onClick: aimSelected },

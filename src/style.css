@@ -539,3 +539,9 @@ body.panel-drag #sideL, body.panel-drag #sideR, body.panel-drag #bottom { box-sh
 .fc-main { flex: 1; min-width: 0; } .fc-line { font-size: 12px; font-weight: 600; } .fc-res { font-size: 11px; color: var(--text-2, #aaa); }
 .btn.small { font-size: 10px; padding: 2px 6px; }
 .fc-row.similar .fc-ic { color: #ff9f5a; }
+.swap-bar { display: flex; align-items: center; gap: 6px; margin-top: 8px; padding: 6px 8px; background: rgba(245,197,24,.07); border: 1px solid rgba(245,197,24,.3); border-radius: 5px; font-size: 12px; }
+.swap-bar .num { width: 64px; }
+.ct-list { max-height: 360px; overflow: auto; margin: 8px 0; display: flex; flex-direction: column; gap: 2px; }
+.ct-row { display: grid; grid-template-columns: 130px 1fr 60px 110px; gap: 8px; padding: 5px 8px; border-radius: 4px; cursor: pointer; font-size: 12px; }
+.ct-row:hover { background: rgba(255,255,255,.05); } .ct-row.on { background: rgba(245,197,24,.15); outline: 1px solid #f5c518; }
+.ct-man { color: var(--text-2, #aaa); } .ct-ch { text-align: right; color: var(--text-2, #aaa); } .ct-src { font-size: 10px; color: var(--text-2, #888); }
