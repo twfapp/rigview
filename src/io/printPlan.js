@@ -1,7 +1,7 @@
 // RigView – Bouwschema als PDF (altijd A4, wit, om te printen).
 // Elk blad heeft een kader en een titelblok (productie, zaal, blad, schaal, datum, revisies, bladnummer),
-// zoals een gewone lichtplot. Bladen: overzicht · totaalplot · plot · vooraanzichten (meerdere trussen per blad)
-// · maten · fixturelijst · patch. Lange tabellen lopen door op een volgend blad. Lamptypes van dezelfde soort
+// zoals een gewone lichtplot. Altijd A4 staand. Bladen: voorblad · plot · vooraanzichten (alle trekken onder elkaar)
+// · maten · fixturelijst per trek · patch. Lange tabellen lopen door op een volgend blad. Lamptypes van dezelfde soort
 // krijgen een letter (CODE). De tekeningen zijn SVG; in de Mac-app maakt Electron er een PDF van,
 // in de browser gaat het via het printvenster.
 import * as THREE from 'three';
@@ -279,13 +279,13 @@ function fixtureMarks(d, X, Y, k, pl, withAdr) {
 // ---------- plot (bovenaanzicht) ----------
 function plotSvg(d, W, H, simple) {
   const [x0, x1, z0, z1] = extent(d, !simple);
-  const { scale, k, X, Y } = fit(simple ? x0 - 1.2 : x0, x1, z0, z1, W, H, 34);
+  const { scale, k, X, Y } = fit(x0 - 1.2, x1, z0, z1, W, H, 34);
   const pl = placer();
   const out = [];
   // toneel
   d.stages.forEach((s) => {
     const x = s.position?.[0] || 0, z = s.position?.[2] || 0;
-    out.push(`<rect x="${X(x - s.width / 2)}" y="${Y(z - s.depth / 2)}" width="${f2(s.width * k)}" height="${f2(s.depth * k)}" class="${simple ? 'stage-s' : 'stage'}"/>`);
+    out.push(`<rect x="${X(x - s.width / 2)}" y="${Y(z - s.depth / 2)}" width="${f2(s.width * k)}" height="${f2(s.depth * k)}" class="stage-s"/>`);
     const t = `${(s.name || 'Toneel').toUpperCase()}  ${mm(s.width)} × ${mm(s.depth)} m`;
     const r = lab(X(x - s.width / 2) + 1.2, Y(z - s.depth / 2) + 2.6, t, 1.7, 'start'); pl.add(r);
     out.push(`<text x="${f2(r.tx)}" y="${f2(r.ty)}" class="t17 g">${esc(t)}</text>`);
@@ -308,7 +308,7 @@ function plotSvg(d, W, H, simple) {
     }
   });
   // maatketen links (afstanden tussen trussen en voorrand)
-  if (simple) {
+  {
     const stops = d.rigs.map((r) => r.p.z);
     if (d.stageFront != null) stops.push(d.stageFront);
     const uniq = [...new Set(stops.map((z) => +z.toFixed(3)))].sort((a, b) => a - b);
@@ -444,6 +444,10 @@ h3 { font-size: 7.5pt; text-transform: uppercase; letter-spacing: .5pt; margin: 
 .cols { display: flex; gap: 7mm; min-height: 0; } .cols > .main { flex: 1.9; min-width: 0; } .cols > .side { flex: 1; min-width: 0; }
 .port .cols { flex-direction: column; gap: 5mm; }
 .facts { display: flex; flex-wrap: wrap; gap: .5mm 5mm; font-size: 7pt; color: #222; margin: 0 0 1mm; } .facts b { font-weight: 700; }
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 0.6pt solid #000; border-bottom: 0.4pt solid #000; margin-bottom: 1.6mm; }
+.kpis div { padding: 2.6mm 0 2.4mm 3mm; border-left: 0.3pt solid #aaa; } .kpis div:first-child { border-left: 0; padding-left: 0; }
+.kpis b { display: block; font-size: 15pt; font-weight: 700; line-height: 1.1; } .kpis span { font-size: 6pt; text-transform: uppercase; letter-spacing: .4pt; color: #555; }
+.kpisub { font-size: 6.8pt; color: #444; margin-bottom: 7mm; }
 .blk + .blk { margin-top: 4mm; padding-top: 3mm; border-top: 0.4pt solid #000; }
 .blk h4 { font-size: 8.5pt; margin: 0 0 1mm; }
 /* tekening */
@@ -473,7 +477,7 @@ const th = (cols) => `<colgroup>${cols.map((c) => `<col style="width:${c[1]}">`)
 const table = (cols, rows) => `<table class="t">${th(cols)}<tbody>${rows.join('')}</tbody></table>`;
 
 export function buildPrintHtml({ only = null, orient = 'landscape' } = {}) {
-  const land = orient === 'landscape';
+  const land = false; // altijd staand (A4)
   // tekenvak binnen het kader (mm), min. titelblok, marges en bladtitel
   const DW = land ? 281 - 58 - 8 : 194 - 8;
   const DH = land ? 194 - 7 - 9 : 281 - 38 - 7 - 9;
@@ -502,29 +506,22 @@ export function buildPrintHtml({ only = null, orient = 'landscape' } = {}) {
   // 1. overzicht
   if (want('cover')) sheets.push({ title: 'Overzicht', sub: '', cover: true });
 
-  // 2. plots
-  if (want('simple')) { const p = plotSvg(d, DW, DH - (land ? 0 : 16), true); sheets.push({ title: 'Totaalplot', sub: 'trussen, lampen en hart-op-hartmaten in meters', scale: p.scale, body: p.svg + (land ? '' : keyRow()), key: true }); }
-  if (want('plot')) { const p = plotSvg(d, DW, DH - (land ? 0 : 16), false); sheets.push({ title: 'Plot', sub: 'bovenaanzicht met decor · nummer en universe.adres per lamp', scale: p.scale, body: p.svg + (land ? '' : keyRow()), key: true }); }
+  // 2. hoofdplot (één blad): trussen, lampen, decor, hart-op-hartmaten en adressen
+  const keyH = Math.ceil(typesSorted.length / 3) * 5.6 + 6;
+  if (want('plot')) { const p = plotSvg(d, DW, DH - (land ? 0 : keyH), false); sheets.push({ title: 'Plot', sub: 'bovenaanzicht · lampnummer, universe.adres en hart-op-hartmaten in meters', scale: p.scale, body: p.svg + (land ? '' : keyRow()), key: true }); }
 
   // 3. vooraanzichten, meerdere trussen per blad
   if (want('truss')) {
     const rigs = d.rigs.filter((r) => r.fx.length);
-    const cols = [['Nr', '9%', 'n'], ['Lamp', '30%'], ['Mode', '17%'], ['Adres', '9%', 'n'], ['Vanaf midden', '11%', 'n'], ['Gewicht', '9%', 'n'], ['Opmerking', '15%']];
     const blocks = [];
     rigs.forEach((r) => {
       const above = d.stages.length ? r.bottom - d.stageTop : null;
       const fromFront = d.stageFront != null ? d.stageFront - r.p.z : null;
       const w = r.fx.reduce((a, f) => a + (getType(f.typeId)?.physical?.weight || 0), 0);
-      const rows = r.fx.map((f) => { const t = getType(f.typeId); return `<tr><td class="n b">${esc(f.fid ?? '')}</td><td>${esc(fullName(t))}</td><td>${esc(modeOf(t))}</td><td class="n">${f.universe && f.address ? `${f.universe}.${f.address}` : '—'}</td><td class="n">${side(f.position?.[0] || 0)}</td><td class="n">${t?.physical?.weight ? mm(t.physical.weight) : '—'}</td><td>${esc(f.measured || f.note || '')}</td></tr>`; });
       const facts = `<div class="facts"><span>Lengte <b>${mm(r.o.length)} m</b></span><span>Onderkant <b>${mm(r.bottom)} m</b></span>${above != null ? `<span>Boven toneel <b>${mm(above)} m</b></span>` : ''}${fromFront != null ? `<span>${fromFront >= 0 ? `<b>${mm(fromFront)} m</b> achter voorrand` : `<b>${mm(-fromFront)} m</b> vóór voorrand`}</span>` : ''}<span><b>${r.fx.length}</b> lampen${w ? `, ${Math.round(w)} kg` : ''}</span><span>Gemeten: ${r.o.measured ? `<b>${esc(r.o.measured)}</b>` : '<span class="wr" style="width:20mm"></span>'}</span></div>`;
       const ts = trussSvg(r, DW);
-      const head = 4.5 + 5 + ts.h + 4.5;
-      const maxRows = Math.max(4, Math.floor((DH - head - 4) / ROW));
-      for (let i = 0; i < rows.length; i += maxRows) {
-        const part = rows.slice(i, i + maxRows);
-        const first = i === 0;
-        blocks.push({ name: r.o.name || 'Truss', h: (first ? head : 9) + part.length * ROW, html: `<div class="blk"><h4>${esc(r.o.name || 'Truss')}${first ? '' : ' (vervolg)'}</h4>${first ? facts + ts.svg : ''}${table(cols, part)}</div>` });
-      }
+      // alleen de tekening; de lampen per trek staan in de fixturelijst
+      blocks.push({ name: r.o.name || 'Truss', h: 4.5 + 5 + ts.h, html: `<div class="blk"><h4>${esc(r.o.name || 'Truss')}</h4>${facts}${ts.svg}</div>` });
     });
     let cur = [], names = [], used = 0;
     const flush = () => { if (cur.length) sheets.push({ title: 'Vooraanzichten', list: [...new Set(names)].join(', '), sub: 'gezien vanuit de zaal · maten in meters vanaf het midden van de truss (L = links, R = rechts)', body: cur.join('') }); cur = []; names = []; used = 0; };
@@ -544,9 +541,21 @@ export function buildPrintHtml({ only = null, orient = 'landscape' } = {}) {
   ].join('') });
 
   // 5. fixturelijst
-  if (want('fixtures')) paged('Fixturelijst', `${d.fx.length} lampen, op nummer`,
-    [['Nr', '6%', 'n'], ['', '4%'], ['Lamp', '26%'], ['Mode', '15%'], ['Kan.', '6%', 'n'], ['Adres', '8%', 'n'], ['Positie', '14%'], ['Vanaf midden', '9%', 'n'], ['Kg', '6%', 'n'], ['W', '7%', 'n']],
-    d.fx.map((f) => { const t = getType(f.typeId); const r = rigOf(f); return `<tr><td class="n b">${esc(f.fid ?? '')}</td><td class="sym">${symCell(t, 4.4)}</td><td>${esc(fullName(t))}</td><td>${esc(modeOf(t))}</td><td class="n">${footprint(f)}</td><td class="n">${f.universe && f.address ? `${f.universe}.${f.address}` : '—'}</td><td>${esc(r?.name || (r ? r.type : 'vloer'))}</td><td class="n">${r ? side(f.position?.[0] || 0) : '—'}</td><td class="n">${t?.physical?.weight ? mm(t.physical.weight) : '—'}</td><td class="n">${t?.physical?.power || t?.power || '—'}</td></tr>`; }));
+  // per trek (van voor naar achter), op elke trek van links naar rechts; daarna lampen op de vloer of elders
+  if (want('fixtures')) {
+    const row = (f, onRig) => { const t = getType(f.typeId); return `<tr><td class="n b">${esc(f.fid ?? '')}</td><td class="sym">${symCell(t, 4.4)}</td><td>${esc(fullName(t))}</td><td>${esc(modeOf(t))}</td><td class="n">${f.universe && f.address ? `${f.universe}.${f.address}` : '—'}</td><td class="n">${onRig ? side(f.position?.[0] || 0) : '—'}</td><td class="n">${t?.physical?.weight ? mm(t.physical.weight) : '—'}</td><td>${f.measured || f.note ? esc(f.measured || f.note) : ''}</td></tr>`; };
+    const rows = [];
+    const seen = new Set();
+    d.rigs.filter((r) => r.fx.length).forEach((r) => {
+      const w = r.fx.reduce((a, f) => a + (getType(f.typeId)?.physical?.weight || 0), 0);
+      rows.push(`<tr class="grp"><td colspan="4">${esc(r.o.name || 'Truss')}</td><td colspan="4" class="g" style="font-weight:400">onderkant ${mm(r.bottom)} m · ${r.fx.length} lampen${w ? ` · ${Math.round(w)} kg` : ''}</td></tr>`);
+      r.fx.forEach((f) => { seen.add(f.id); rows.push(row(f, true)); });
+    });
+    const rest = d.fx.filter((f) => !seen.has(f.id));
+    if (rest.length) { rows.push(`<tr class="grp"><td colspan="8">Vloer en overige posities</td></tr>`); rest.forEach((f) => rows.push(row(f, false))); }
+    paged('Fixturelijst', `${d.fx.length} lampen, per trek van links naar rechts (gezien vanuit de zaal)`,
+      [['Nr', '7%', 'n'], ['', '5%'], ['Lamp', '30%'], ['Mode', '17%'], ['Adres', '9%', 'n'], ['Vanaf midden', '11%', 'n'], ['Kg', '7%', 'n'], ['Opmerking', '14%']], rows);
+  }
 
   // 6. patch
   const unis = [...new Set(d.fx.filter((f) => f.universe && f.address).map((f) => f.universe))].sort((a, b) => a - b);
@@ -565,19 +574,14 @@ export function buildPrintHtml({ only = null, orient = 'landscape' } = {}) {
   const N = sheets.length;
   const cover = sheets.find((s) => s.cover);
   if (cover) {
-    const lampRows = typesSorted.map(({ t, n }) => `<tr><td class="sym">${symCell(t, 4.4)}</td><td class="n b">${n}</td><td>${esc(fullName(t))}</td><td class="g">${esc(KINDS[t?.kind] || '')}</td><td>${esc(modeOf(t))}</td><td class="n">${t?.channels?.length || ''}</td><td class="n">${t?.physical?.weight ? mm(t.physical.weight * n) : '—'}</td><td class="n">${t?.physical?.power || t?.power ? Math.round((t.physical?.power || t.power) * n) : '—'}</td></tr>`);
-    lampRows.push(`<tr><td></td><td class="n b">${d.fx.length}</td><td class="b">Totaal</td><td></td><td></td><td></td><td class="n b">${Math.round(d.weight)}</td><td class="n b">${Math.round(d.power)}</td></tr>`);
-    const tot = [
-      ['Lampen', `${d.fx.length}`], ['Trussen en trekstangen', `${d.rigs.length}`],
-      ['Gewicht lampen', `${Math.round(d.weight)} kg`], ['Gewicht truss (schatting)', `± ${Math.round(d.rigWeight)} kg`],
-      ['Totaal gewicht', `± ${Math.round(d.weight + d.rigWeight)} kg`],
-      ['Vermogen', `${(d.power / 1000).toFixed(1).replace('.', ',')} kW`], ['Stroom 1 fase, 230 V', `± ${Math.ceil(amps)} A`], ['Stroom 3 fasen, per fase', `± ${Math.ceil(amps / 3)} A`],
-      ['Universes in gebruik', `${unis.length}`],
-    ];
+    const kw = (d.power / 1000).toFixed(1).replace('.', ',');
+    const kpis = [[`${d.fx.length}`, 'lampen'], [`± ${Math.round(d.weight + d.rigWeight)} kg`, 'totaal gewicht'], [`${kw} kW`, 'vermogen'], [`± ${Math.ceil(amps / 3)} A`, 'per fase (3 × 230 V)']];
+    const lampRows = typesSorted.map(({ t, n }) => `<tr><td class="sym">${symCell(t, 4.4)}</td><td class="n b">${n}×</td><td>${esc(fullName(t))}</td><td>${esc(modeOf(t))}</td><td class="n">${t?.channels?.length || ''}</td><td class="n">${t?.physical?.power || t?.power ? Math.round((t.physical?.power || t.power) * n) : '—'}</td></tr>`);
     const dwg = sheets.map((s, i) => `<tr><td class="n b">${i + 1}</td><td>${esc(s.title)}${s.list ? `<span class="g"> · ${esc(s.list)}</span>` : ''}</td><td class="n g">${s.scale ? `1:${s.scale}` : ''}</td></tr>`);
-    cover.body = `<div class="cols"><div class="main"><div class="sec"><h3>Lampen</h3>${table([['', '5%'], ['Aantal', '8%', 'n'], ['Lamp', '30%'], ['Soort', '18%'], ['Mode', '17%'], ['Kan.', '6%', 'n'], ['Kg', '8%', 'n'], ['W', '8%', 'n']], lampRows)}</div></div>
-      <div class="side"><div class="sec"><h3>Totalen</h3>${table([['', '62%'], ['', '38%', 'n']], tot.map(([a, b]) => `<tr><td>${a}</td><td class="n b">${b}</td></tr>`)).replace(/<thead>.*?<\/thead>/, '')}</div>
-      <div class="sec"><h3>Tekeningen</h3>${table([['Blad', '14%', 'n'], ['Titel', '64%'], ['Schaal', '22%', 'n']], dwg)}</div></div></div>`;
+    cover.body = `<div class="kpis">${kpis.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>
+      <div class="kpisub">Lampen ${Math.round(d.weight)} kg + truss ± ${Math.round(d.rigWeight)} kg (schatting) · 1 fase ± ${Math.ceil(amps)} A · ${d.rigs.length} trussen en trekstangen · ${unis.length} universe${unis.length === 1 ? '' : 's'}</div>
+      <div class="sec"><h3>Lampen</h3>${table([['', '6%'], ['Aantal', '9%', 'n'], ['Lamp', '40%'], ['Mode', '25%'], ['Kan.', '8%', 'n'], ['W', '12%', 'n']], lampRows)}</div>
+      <div class="sec"><h3>Tekeningen</h3>${table([['Blad', '9%', 'n'], ['Inhoud', '76%'], ['Schaal', '15%', 'n']], dwg)}</div>`;
   }
 
   const titleBlock = (s, i) => {
@@ -596,27 +600,24 @@ export function buildPrintHtml({ only = null, orient = 'landscape' } = {}) {
   return `<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>${esc(prod)}${venue ? ` – ${esc(venue)}` : ''} – bouwschema</title><style>${CSS.replace('__ORIENT__', land ? 'landscape' : 'portrait')}</style></head><body class="${land ? 'land' : 'port'}">${html}</body></html>`;
 }
 export const SECTIONS = [
-  ['cover', 'Overzicht (lampen, totalen, tekeningenlijst)'],
-  ['simple', 'Totaalplot (alleen trussen, lampen en maten)'],
-  ['plot', 'Plot uitgebreid (met decor, adressen, raster)'],
-  ['truss', 'Vooraanzicht per truss'],
+  ['cover', 'Voorblad (totalen, lampen, tekeningenlijst)'],
+  ['plot', 'Plot (bovenaanzicht met maten, decor en adressen)'],
+  ['truss', 'Vooraanzichten (alle trekken onder elkaar)'],
   ['maten', 'Maten'],
-  ['fixtures', 'Fixturelijst'],
+  ['fixtures', 'Fixturelijst per trek'],
   ['patch', 'Patch per universe'],
 ];
 
-// Keuzevenster: staand/liggend + welke pagina's. preset = vooraf aangevinkte onderdelen.
+// Keuzevenster: welke pagina's (papier is altijd A4 staand). preset = vooraf aangevinkte onderdelen.
 export async function printPlan({ only = null } = {}) {
   const { h, modal } = await import('../ui/dom.js');
   const { getPrefs, setPref } = await import('../core/prefs.js');
   const saved = getPrefs().print || {};
-  let orient = saved.orient || 'landscape';
+  const orient = 'portrait'; // altijd staand
   const pick = new Set(only || saved.sections || SECTIONS.map((x) => x[0]));
-  const segBtn = (k, t) => h('button', { class: `tb ${orient === k ? 'on' : ''}`, onclick: (e) => { orient = k; e.currentTarget.parentNode.querySelectorAll('.tb').forEach((b) => b.classList.toggle('on', b === e.currentTarget)); } }, t);
   modal({
-    title: 'Bouwschema afdrukken (PDF, A4)',
+    title: 'Bouwschema afdrukken (PDF, A4 staand)',
     body: h('div', { class: 'print-form' },
-      h('div', { class: 'row' }, h('label', {}, 'Papier'), h('div', { class: 'seg' }, segBtn('portrait', 'Staand'), segBtn('landscape', 'Liggend'))),
       h('div', { class: 'print-secs' }, ...SECTIONS.map(([k, t]) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: pick.has(k), onchange: (e) => (e.target.checked ? pick.add(k) : pick.delete(k)) }), t)))),
     actions: [{ label: 'Annuleren' }, { label: 'PDF maken', primary: true, onClick: () => {
       const sections = SECTIONS.map((x) => x[0]).filter((k) => pick.has(k));
