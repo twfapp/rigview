@@ -116,10 +116,15 @@ export const fixtureRenderMethods = {
       v.beam.visible = I > 0.003 && haze > 0.001;
 
       // gobo's (textuur laden zodra nodig) + rotatie
+      // nieuwe gobo nog aan het laden? Dan de vorige laten staan (anders flitst kort de open bundel)
       const gEntry = out.gobo ? goboTexture(out.gobo) : null;
-      const gTex = gEntry && gEntry.ready ? gEntry.tex : null;
+      let gTex = gEntry && gEntry.ready ? gEntry.tex : null;
+      if (out.gobo && !gTex) gTex = v.lastGTex || null;
+      v.lastGTex = out.gobo ? gTex : null;
       const g2Entry = out.gobo2 ? goboTexture(out.gobo2) : null;
-      const g2Tex = g2Entry && g2Entry.ready ? g2Entry.tex : null;
+      let g2Tex = g2Entry && g2Entry.ready ? g2Entry.tex : null;
+      if (out.gobo2 && !g2Tex) g2Tex = v.lastG2Tex || null;
+      v.lastG2Tex = out.gobo2 ? g2Tex : null;
       // gobo-rotatie: vaste stand (index) of draaien met de snelheid van de tafel
       if (out.goboIndex != null) v.goboAngle = out.goboIndex;
       else v.goboAngle += (out.goboSpin || 0) * (this._frameDt || 0.016);
@@ -162,7 +167,7 @@ export const fixtureRenderMethods = {
       if (build) { this._updateFocusLine(v, pos, tmpDir); continue; }
       if (v.focusLine) v.focusLine.visible = false;
       // bij gobo/prisma doet de lichtvlek het patroon; de echte lamp alleen nog als zacht strooilicht
-      const dim = v.fx && (v.fx.gTex || v.fx.g2Tex || v.fx.facets > 1 || v.fx.blades || v.fx.anim) ? 0.22 : 1;
+      const dim = v.fx && v.fx.blades ? 0.03 : v.fx && (v.fx.gTex || v.fx.g2Tex || v.fx.facets > 1 || v.fx.anim) ? 0.12 : 1;
       if (I > 0.003) candidates.push({ v, score: I * (v.type.lumens || 5000), pos: pos.clone(), dir: tmpDir.clone(), half, dim });
     }
 

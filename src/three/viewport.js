@@ -226,8 +226,13 @@ export class Viewport {
     this._fast = fps >= q.fps * 0.92 ? (this._fast || 0) + 1 : 0;
     const s = this._dynScale || 1;
     // rustig bijsturen (pas na een paar seconden), kleine stappen, niet lager dan 60 %: geen flikkeren
-    if (this._slow >= 5 && s > 0.6) { this._dynScale = Math.max(0.6, +(s - 0.125).toFixed(3)); this._slow = 0; this._fast = 0; this._applyRes(); }
-    else if (this._fast >= 30 && s < 1) { this._dynScale = Math.min(1, +(s + 0.125).toFixed(3)); this._fast = 0; this._applyRes(); }
+    // ging het mis vlak na een stap omhoog, dan veel langer wachten met de volgende (geen heen-en-weer springen)
+    this._upWait = this._upWait || 30;
+    const now = performance.now();
+    if (this._slow >= 5 && s > 0.6) {
+      if (now - (this._lastUp || 0) < 25000) this._upWait = Math.min(this._upWait * 2, 1200);
+      this._dynScale = Math.max(0.6, +(s - 0.125).toFixed(3)); this._slow = 0; this._fast = 0; this._applyRes();
+    } else if (this._fast >= this._upWait && s < 1) { this._dynScale = Math.min(1, +(s + 0.125).toFixed(3)); this._fast = 0; this._lastUp = now; this._applyRes(); }
   }
 
 

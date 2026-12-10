@@ -35,7 +35,7 @@ export async function refreshCatalogTypes() {
     const all = catalogTypes(entry);
     const fresh = all.find((x) => x.id === t.id || x.catalog?.mode === t.catalog.mode) || all.find((x) => strip(x.catalog?.mode) === strip(t.catalog.mode));
     if (!fresh) continue;
-    const keys = t.gdtfWheels || t.wheelsEdited ? ['shutterMap', 'frostFrom'] : ['wheel', 'gobo', 'gobo2', 'shutterMap', 'prismMap', 'frostFrom', 'beam', 'goboRotMode', 'prismSpin', 'goboRotMap', 'prismRotMap']; // GDTF-wielen niet overschrijven
+    const keys = t.gdtfWheels || t.wheelsEdited ? ['shutterMap', 'frostFrom'] : ['wheel', 'gobo', 'gobo2', 'shutterMap', 'prismMap', 'frostFrom', 'beam', 'goboRotMode', 'prismSpin', 'goboRotMap', 'prismRotMap', 'goboRotFnMap']; // GDTF-wielen niet overschrijven
     // kanaalfuncties ook verversen (betere herkenning), maar alleen als de indeling even lang is
     const sameLen = fresh.channels.length === t.channels.length;
     const chChanged = sameLen && JSON.stringify(fresh.channels) !== JSON.stringify(t.channels);

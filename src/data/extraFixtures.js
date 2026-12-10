@@ -94,14 +94,27 @@ export const EXTRA_FIXTURES = [
   // EXT heeft één extra kanaal: 'P/T function' (kanaal 6). Daarna schuift alles één op.
   (() => {
     const std = ['pan', 'panFine', 'tilt', 'tiltFine', 'speed', ['none', 'Shutter function'], ['shutter', 'Shutter'], ['intensity', 'Dimmer'], ['none', 'Color function'], ['colorWheel', 'Color'],
-      'cyan', 'magenta', 'yellow', ['ctc', 'CTO'], ['none', 'Rotating gobo function'], ['gobo', 'Rotating gobo'], ['none', 'Gobo rotation function'], ['goboRot', 'Gobo rotation'],
+      'cyan', 'magenta', 'yellow', ['ctc', 'CTO'], ['none', 'Rotating gobo function'], ['gobo', 'Rotating gobo'], ['goboRotFn', 'Gobo rotation function'], ['goboRot', 'Gobo rotation'],
       ['none', 'Gobo function'], ['gobo', 'Fixed gobo'], ['prism', 'Prism'], 'frost', ['none', 'Focus function'], 'focus', 'zoom', ['none', 'Iris functions'], 'iris', ...BLADES(), ['none', 'Blade rotation'], 'control'];
     const ext = [...std.slice(0, 5), ['none', 'P/T function'], ...std.slice(5)];
     const common = {
       shutterMap: [[0, 31, 'closed'], [32, 223, 'strobe'], [224, 255, 'open']],
-      wheel: [{ from: 0, to: 1, color: '#ffffff', name: 'Open' }, ...Array.from({ length: 14 }, (_, i) => ({ from: 2 + i * 2, to: 3 + i * 2, name: `Colour ${i + 1}` })), { from: 30, to: 31, color: '#1d2fb5', name: 'Congo Blue' }, { from: 32, to: 63, name: 'Indexed with blackout' }, { from: 64, to: 223, name: 'Bounce' }, { from: 224, to: 255, name: 'Wheel spin' }],
-      gobo: [{ from: 0, to: 35, img: null, name: 'Open' }, ...Array.from({ length: 6 }, (_, i) => ({ from: 36 + i * 36, to: (i === 5 ? 255 : 71 + i * 36), name: `Gobo ${i + 1}` }))],
-      gobo2: [{ from: 0, to: 31, img: null, name: 'Open' }, ...Array.from({ length: 7 }, (_, i) => ({ from: 32 + i * 32, to: 63 + i * 32, name: `Fixed gobo ${i + 1}` }))],
+      // kleurwiel: 7 kleuren + open, per 7 waarden (zelfde opbouw als de gobowielen)
+      wheel: [{ from: 0, to: 6, color: '#ffffff', name: 'Open' }, ...Array.from({ length: 7 }, (_, i) => ({ from: 7 + i * 7, to: 13 + i * 7, name: `Colour ${i + 1}` })), { from: 56, to: 111, name: 'Indexed with blackout' }, { from: 112, to: 223, name: 'Bounce' }, { from: 224, to: 255, name: 'Wheel spin' }],
+      // roterend gobowiel (handleiding p.22): index 0–48, met blackout 49–97, shake 98–223, wielspin 224–255
+      gobo: [
+        { from: 0, to: 6, img: null, name: 'Open' }, ...Array.from({ length: 6 }, (_, i) => ({ from: 7 + i * 7, to: 13 + i * 7, name: `Gobo ${i + 1}` })),
+        { from: 49, to: 55, img: null, name: 'Open' }, ...Array.from({ length: 6 }, (_, i) => ({ from: 56 + i * 7, to: 62 + i * 7, name: `Gobo ${i + 1} blackout` })),
+        ...Array.from({ length: 6 }, (_, i) => ({ from: 98 + i * 21, to: 118 + i * 21, name: `Gobo ${i + 1} shake` })),
+        { from: 224, to: 239, name: 'Forward wheel spin' }, { from: 240, to: 255, name: 'Reverse wheel spin' }],
+      // vast gobowiel (p.24): index 0–55, met blackout 56–111, shake 112–223, wielspin 224–255
+      gobo2: [
+        { from: 0, to: 6, img: null, name: 'Open' }, ...Array.from({ length: 7 }, (_, i) => ({ from: 7 + i * 7, to: 13 + i * 7, name: `Fixed gobo ${i + 1}` })),
+        { from: 56, to: 62, img: null, name: 'Open' }, ...Array.from({ length: 7 }, (_, i) => ({ from: 63 + i * 7, to: 69 + i * 7, name: `Fixed gobo ${i + 1} blackout` })),
+        ...Array.from({ length: 7 }, (_, i) => ({ from: 112 + i * 16, to: 127 + i * 16, name: `Fixed gobo ${i + 1} shake` })),
+        { from: 224, to: 239, name: 'Forward wheel spin' }, { from: 240, to: 255, name: 'Reverse wheel spin' }],
+      // gobo-rotatie: functiekanaal kiest stand (0–15), rechtsom (16–31) of linksom (32–47); de waarde is dan hoek of snelheid
+      goboRotFnMap: [[0, 15, 'index'], [16, 31, 'cw'], [32, 47, 'ccw'], [48, 63, 'cw'], [64, 79, 'cw'], [80, 95, 'ccw'], [96, 111, 'ccw']],
       goboRotMode: 'index',
       prismMap: [{ from: 0, to: 3, facets: 0 }, { from: 4, to: 255, facets: 3 }],
       prismSpin: [[4, 127, 1], [128, 131, 0], [132, 255, -1]],
@@ -110,7 +123,11 @@ export const EXTRA_FIXTURES = [
     return spot('prolights-luma1500sh', 'Prolights', 'Luma 1500SH', { width: 450, height: 760, depth: 300, weight: 37, power: 650, lamp: '440 W wit LED', cct: 6500, lumens: 20000, lensMin: 5, lensMax: 50, panMax: 540, tiltMax: 267 }, [
       // 37 kanalen precies zoals de Hog-bibliotheek (ETC Fixture Library Hub): dimmer op 8,
       // 21 = Prism/Frost, 22 = prisma-rotatie
-      { name: '37 Ch (STD)', channels: C(...std.slice(0, 20), ['prism', 'Prism / Frost'], ['prismRot', 'Prism rotation'], ...std.slice(22)), ...common, prismSpin: undefined, prismMap: [{ from: 0, to: 7, facets: 0 }, { from: 8, to: 255, facets: 3 }] },
+      // 22 = prisma-rotatie met de bereiken uit de handleiding: 0–3 stop, 4–127 rechtsom langzaam→snel,
+      // 128–131 stop, 132–255 linksom langzaam→snel
+      { name: '37 Ch (STD)', channels: C(...std.slice(0, 20), ['prism', 'Prism / Frost'], ['prismRot', 'Prism rotation'], ...std.slice(22)), ...common, prismSpin: undefined,
+        prismMap: [{ from: 0, to: 7, facets: 0 }, { from: 8, to: 255, facets: 3 }],
+        prismRotMap: [[0, 3, 'stop', 0], [4, 127, 'cw', 0], [128, 131, 'stop', 0], [132, 255, 'ccw', 0]] },
       { name: '38 Ch (EXT)', channels: C(...ext), ...common },
     ]);
   })(),

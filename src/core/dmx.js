@@ -232,7 +232,11 @@ export function fixtureOutput(obj, timeSec) {
   out.goboIndex = null;
   if (v.goboRot != null && out.gobo) {
     // gangbare indeling: 0–127 stand (index), 128–189 draaien snel→langzaam, 190–193 stop, 194–255 andere kant langzaam→snel
-    const r = type.goboRotMode === 'index' ? { spin: 0, index: (v.goboRot / 255) * Math.PI * 2 } : (type.goboRotMap && rotFromMap(type.goboRotMap, v.goboRot)) || rotChannel(v.goboRot);
+    let r;
+    const fn = type.goboRotFnMap && v.goboRotFn != null ? (type.goboRotFnMap.find((x) => v.goboRotFn >= x[0] && v.goboRotFn <= x[1]) || [0, 0, 'index'])[2] : null;
+    if (fn === 'cw' || fn === 'ccw') r = { spin: (fn === 'ccw' ? -1 : 1) * 7 * (0.03 + 0.97 * (v.goboRot / 255)), index: null };
+    else if (fn === 'index' || type.goboRotMode === 'index') r = { spin: 0, index: (v.goboRot / 255) * Math.PI * 2 };
+    else r = (type.goboRotMap && rotFromMap(type.goboRotMap, v.goboRot)) || rotChannel(v.goboRot);
     out.goboSpin = r.spin; out.goboIndex = r.index;
   }
   // Framing: per blade inschuiven aan kant A en B (0 = uit, vol = tot ±90 %), en de hele unit draaien
