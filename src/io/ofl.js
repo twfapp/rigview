@@ -1,3 +1,4 @@
+import { rotMapFromCaps, prismFromCaps } from '../core/capParse.js';
 // RigView – Open Fixture Library (open-fixture-library.org) omzetten naar RigView-fixturetypes.
 // Elke mode wordt een eigen type, net als bij GDTF.
 
@@ -64,6 +65,13 @@ function shutterMapOf(ch) {
   return out;
 }
 
+// OFL-capabilities als tekst, zodat capParse ze kan lezen
+function capsText(ch) {
+  const caps = ch.capabilities || (ch.capability ? [{ ...ch.capability, dmxRange: [0, 255] }] : []);
+  return caps.filter((c) => c.dmxRange).map((c) => ({ min: c.dmxRange[0], max: c.dmxRange[1], preset: c.type,
+    text: [c.comment, c.speedStart && `${c.speedStart} to ${c.speedEnd || c.speedStart}`, c.speed, c.angleStart != null || c.angle != null ? 'index angle' : '', c.type === 'NoFunction' ? 'no function' : '', c.type === 'Prism' && !c.comment ? 'prism' : ''].filter(Boolean).join(' ') }));
+}
+
 function wheelOf(ch, wheels, name) {
   const caps = ch.capabilities || [];
   const out = [];
@@ -99,7 +107,7 @@ export function convertOfl(fx, manufacturer, key) {
 
   const types = [];
   for (const mode of fx.modes || []) {
-    let panRange = 540, tiltRange = 270, zoom = null, shutterMap = null, wheel = null;
+    let panRange = 540, tiltRange = 270, zoom = null, shutterMap = null, wheel = null, goboRotMap = null, prismMap = null, prismSpin = null, prismRotMap = null;
     const channels = (mode.channels || []).map((n) => {
       if (n == null || typeof n !== 'string') return { attr: 'none', label: '' };
       if (fineOf[n]) {
@@ -115,6 +123,13 @@ export function convertOfl(fx, manufacturer, key) {
       if (a === 'zoom' && cap) { const s = deg(cap.angleStart), e = deg(cap.angleEnd); if (s != null && e != null) zoom = { min: Math.min(s, e), max: Math.max(s, e), invert: s > e }; }
       if (a === 'shutter' && !shutterMap) shutterMap = shutterMapOf(ch);
       if (a === 'colorWheel' && !wheel) wheel = wheelOf(ch, wheels, n);
+      if (a === 'goboRot' && !goboRotMap) goboRotMap = rotMapFromCaps(capsText(ch));
+      if (a === 'prism') {
+        const caps = ch.capabilities || [ch.capability || {}];
+        const isRot = caps.every((c) => c.type !== 'Prism') || /rot|spin|index/i.test(n);
+        if (isRot && !prismRotMap) prismRotMap = rotMapFromCaps(capsText(ch));
+        else if (!isRot && !prismMap) { const pr = prismFromCaps(capsText(ch)); if (pr) { prismMap = pr.map; prismSpin = pr.spin; } }
+      }
       return { attr: a, label: n };
     });
     if (!channels.length) continue;
@@ -144,6 +159,10 @@ export function convertOfl(fx, manufacturer, key) {
       edge: kind === 'moving-spot' || kind === 'profile' ? 0.08 : kind === 'moving-beam' ? 0.03 : 0.55,
       shutterMap: shutterMap || undefined,
       wheel: wheel || undefined,
+      goboRotMap: goboRotMap || undefined,
+      prismMap: prismMap || undefined,
+      prismSpin: prismSpin || undefined,
+      prismRotMap: prismRotMap || undefined,
       channels,
       source: 'ofl',
       ofl: { key, mode: mode.name },

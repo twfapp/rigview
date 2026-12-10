@@ -58,10 +58,11 @@ const imageFn = /* glsl */`
   uniform vec2 uFacets[${MAX_FACETS}];
   uniform int uNFacets;
   uniform float uFacetW;
+  float gLod = 0.0; // extra vervaging voor verre/kleine bundels (tegen trapjes en moiré)
   float goboAt(sampler2D tex, vec2 q, float rot) {
     float c = cos(rot), sn = sin(rot);
     vec2 r = vec2(c * q.x - sn * q.y, sn * q.x + c * q.y);
-    return textureLod(tex, 0.5 + 0.5 * r * 0.96, 0.6 + uBlur * 5.0).r;
+    return textureLod(tex, 0.5 + 0.5 * r * 0.96, 0.6 + gLod + uBlur * 5.0).r;
   }
   float image(vec2 q) {
     float rr = length(q);
@@ -108,7 +109,8 @@ const frag = /* glsl */`
   varying float vScale;
   ${imageFn}
 
-  float hash(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+  // ruis zonder patroon (geen schuine streepjes zoals bij een regelmatige ruis)
+  float hash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 
   void main() {
     vec3 rd = normalize(vWorld - cameraPosition);
@@ -183,11 +185,16 @@ const frag = /* glsl */`
     }
     s0 = max(s0, 0.0);
     if (s1 <= s0 + 1e-4) discard;
-    float N = uSteps;
+    // aantal stappen naar hoe vaak de kijkstraal het patroon kruist (lang pad door een smalle bundel = meer)
+    float tMid = clamp(dot(w0 + rd * (0.5 * (s0 + s1)), vAxis), 0.0, lenW);
+    float Rm = L1 + uTan * tMid;
+    float N = clamp(uSteps * (0.6 + 0.35 * (s1 - s0) / max(Rm, 0.05)), uSteps * 0.6, 72.0);
     float ds = (s1 - s0) / N;
     float j = hash(gl_FragCoord.xy);
+    // verre bundels iets zachter samplen (scheelt flikkerende lijntjes)
+    gLod = clamp(log2(max(1.0, (s0 + s1) * 0.5 / 7.0)), 0.0, 2.5);
     float acc = 0.0;
-    for (int i = 0; i < 48; i++) {
+    for (int i = 0; i < 72; i++) {
       if (float(i) >= N) break;
       float s = s0 + (float(i) + j) * ds;
       vec3 w = w0 + rd * s;
@@ -308,10 +315,15 @@ const poolFrag = /* glsl */`
   ${imageFn}
   void main() {
     // alleen licht waar het geraakte oppervlak echt is (niet in de lucht naast de rand van het toneel)
+    float edgeA = 1.0;
     if (uHasClip > 0.5) {
       vec3 lp = (uClipInv * vec4(vWorld, 1.0)).xyz;
-      vec3 eps = vec3(0.01);
-      if (any(lessThan(lp, uClipMin - eps)) || any(greaterThan(lp, uClipMax + eps))) discard;
+      // afstand buiten de doos; zacht afsnijden over ±1 pixel (geen trapjes langs de toneelrand)
+      vec3 o3 = max(uClipMin - lp, lp - uClipMax);
+      float od = max(max(o3.x, o3.y), o3.z) - 0.01;
+      float fw = max(fwidth(od), 1e-4);
+      edgeA = 1.0 - smoothstep(-fw, fw, od);
+      if (edgeA <= 0.0) discard;
     }
     vec3 d = vWorld - uEmit;
     float z = dot(d, uDir);
@@ -320,7 +332,7 @@ const poolFrag = /* glsl */`
     float g = pattern(q);
     if (g <= 0.0) discard;
     float fall = 1.0 / (1.0 + z * z * 0.015);
-    gl_FragColor = vec4(uColor * (uIntensity * g * fall), 1.0);
+    gl_FragColor = vec4(uColor * (uIntensity * g * fall * edgeA), 1.0);
   }
 `;
 

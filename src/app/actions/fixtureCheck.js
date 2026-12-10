@@ -92,9 +92,18 @@ function judge(p, best) {
 
 const SRC = { lib: 'Mijn bibliotheek', cat: 'Ingebouwd', gs: 'GDTF Share' };
 const ICON = { ok: '✓', approx: '≈', nomode: '?', mode: '!', similar: '~', missing: '✗' };
+const LABEL = { ok: 'Klopt', approx: 'Geschat profiel', nomode: 'Kies de mode', mode: 'Mode ontbreekt', similar: 'Andere lamp?', missing: 'Niet gevonden' };
+const TODO = {
+  ok: 'Niets doen – je kunt hem gebruiken.',
+  approx: 'Laat het profiel nakijken (stuur naar Claude) of controleer de kanalen in Live DMX.',
+  nomode: 'Zet het aantal kanalen erbij zoals op de Hog, bv. "17ch", en check opnieuw.',
+  mode: 'Deze mode staat er niet in. Stuur de kanaallijst van de Hog naar Claude, of kies een mode die wel bestaat.',
+  similar: 'Waarschijnlijk staat deze lamp er niet in. Stuur de regel naar Claude.',
+  missing: 'Staat er niet in. Stuur de regel (en de kanaallijst van de Hog) naar Claude.',
+};
 
 export async function fixtureCheck() {
-  const ta = h('textarea', { class: 'inp fc-input', rows: 8, placeholder: '8x Ayra ERO 150BSW 17ch\n6x Martin MAC Quantum Profile Basic\nLuma 1500SH 37 kanalen x4\nRobe Pointe mode 1, 12 stuks' });
+  const ta = h('textarea', { class: 'inp fc-input', rows: 12, placeholder: '8x Ayra ERO 150BSW 17ch\n6x Martin MAC Quantum Profile Basic\nLuma 1500SH 37 kanalen x4\nRobe Pointe mode 1, 12 stuks' });
   try { ta.value = localStorage.getItem('rv-fixturecheck') || ''; } catch (e) { /* geen opslag */ }
   const out = h('div', { class: 'fc-out' });
   let lastReport = '';
@@ -135,20 +144,25 @@ export async function fixtureCheck() {
         await importCatalog(pick.f.id, { quiet: true });
         toast(`${pick.name} staat in Mijn bibliotheek`);
       } }, 'In bibliotheek') : null;
-      rows.push(h('div', { class: `fc-row ${j.status}` },
-        h('span', { class: 'fc-ic' }, ICON[j.status]),
-        h('div', { class: 'fc-main' },
-          h('div', { class: 'fc-line' }, p.raw),
-          h('div', { class: 'fc-res' }, pick ? `${pick.name} · ${SRC[pick.src]}` : 'Niet in RigView en niet in GDTF Share', ' — ', j.text)),
-        addBtn));
+      rows.push(h('tr', { class: `fc-row ${j.status}` },
+        h('td', {}, h('span', { class: `fc-pill ${j.status}` }, `${ICON[j.status]} ${LABEL[j.status]}`)),
+        h('td', { class: 'fc-line' }, p.raw, p.qty ? h('div', { class: 'fc-sub' }, `${p.qty} stuks${p.ch ? ` · ${p.ch} kanalen` : ''}`) : p.ch ? h('div', { class: 'fc-sub' }, `${p.ch} kanalen`) : null),
+        h('td', {}, pick ? h('div', {}, h('b', {}, pick.name), h('div', { class: 'fc-sub' }, `${SRC[pick.src]}${j.mode ? ` · mode ${j.mode.name}${j.mode.ch ? ` (${j.mode.ch} kan.)` : ''}` : ''}`)) : h('span', { class: 'fc-sub' }, '—'),
+          j.status !== 'ok' && j.modes?.length ? h('div', { class: 'fc-sub' }, `Beschikbaar: ${j.modes.map((m) => `${m.name}${m.ch ? ` (${m.ch})` : ''}`).join(', ')}`) : null),
+        h('td', { class: 'fc-todo' }, TODO[j.status], addBtn ? h('div', { style: { marginTop: '4px' } }, addBtn) : null)));
     }
-    const cnt = (s) => rows.filter((r) => r.classList.contains(s)).length;
+    const cnt = (st) => rows.filter((r) => r.classList.contains(st)).length;
     lastReport = `Fixturecheck RigView\n${report.join('\n')}`;
+    const chip = (st) => h('span', { class: `fc-pill ${st}` }, `${ICON[st]} ${cnt(st)} ${LABEL[st].toLowerCase()}`);
+    const okAll = cnt('ok') === lines.length;
     out.replaceChildren(
-      h('div', { class: 'fc-sum' }, `${lines.length} regels${total ? ` · ${total} lampen` : ''} · ✓ ${cnt('ok')} · ≈ ${cnt('approx')} · ? ${cnt('nomode')} · ! ${cnt('mode')} · ~ ${cnt('similar')} · ✗ ${cnt('missing')}`),
-      ...rows,
-      !gs && hasGdtfShare() ? h('div', { class: 'hint' }, 'Tip: log in bij GDTF Share (rechtsboven), dan zoekt de check daar ook.') : null,
-      h('div', { class: 'hint' }, '✓ klopt · ≈ geschat profiel, laten nakijken · ? geef de mode/het aantal kanalen op · ! die mode ontbreekt · ~ lijkt erop, andere lamp · ✗ niet gevonden. Stuur bij ≈, !, ~ en ✗ de lijst naar Claude.'));
+      h('div', { class: `fc-head ${okAll ? 'good' : 'bad'}` },
+        h('div', { class: 'fc-big' }, okAll ? `Alles klopt: ${lines.length} lampsoorten${total ? `, ${total} lampen` : ''}` : `${lines.length - cnt('ok')} van ${lines.length} regels hebben aandacht nodig`),
+        h('div', { class: 'fc-chips' }, ...['ok', 'approx', 'nomode', 'mode', 'similar', 'missing'].filter((st) => cnt(st)).map(chip))),
+      h('table', { class: 'fc-table' },
+        h('thead', {}, h('tr', {}, h('th', {}, 'Uitkomst'), h('th', {}, 'Jouw regel'), h('th', {}, 'Gevonden in RigView'), h('th', {}, 'Wat moet je doen'))),
+        h('tbody', {}, ...rows)),
+      !gs && hasGdtfShare() ? h('div', { class: 'hint' }, 'Tip: log in bij GDTF Share (rechtsboven), dan zoekt de check daar ook.') : null);
   };
 
   modal({

@@ -97,7 +97,7 @@ setTimeout(async () => {
     const t37 = types.find((t) => /37/.test(t.catalog?.mode)) || types[0];
     updateMany(fx.map((o) => o.id), { typeId: t37.id }, { label: 'Luma 1500SH → 37 kanalen' });
     const { toast } = await import('./ui/dom.js');
-    toast(`${fx.length}× Luma 1500SH omgezet naar het Prolights-profiel 37 kanalen (STD). Dimmer = kanaal 1.`, 7000);
+    toast(`${fx.length}× Luma 1500SH omgezet naar het Prolights-profiel 37 kanalen (STD). Dimmer = kanaal 8, zoals op de Hog.`, 7000);
   } catch (e) { console.error(e); }
 }, 4000);
 setTimeout(() => import('./app/actions/realModels.js').then((m) => m.upgradeRealModelWheels()).catch(() => {}), 6000);

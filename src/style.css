@@ -545,3 +545,24 @@ body.panel-drag #sideL, body.panel-drag #sideR, body.panel-drag #bottom { box-sh
 .ct-row { display: grid; grid-template-columns: 130px 1fr 60px 110px; gap: 8px; padding: 5px 8px; border-radius: 4px; cursor: pointer; font-size: 12px; }
 .ct-row:hover { background: rgba(255,255,255,.05); } .ct-row.on { background: rgba(245,197,24,.15); outline: 1px solid #f5c518; }
 .ct-man { color: var(--text-2, #aaa); } .ct-ch { text-align: right; color: var(--text-2, #aaa); } .ct-src { font-size: 10px; color: var(--text-2, #888); }
+.fc-input { min-height: 230px; font-size: 13px; line-height: 1.5; resize: vertical; }
+.fc-out { max-height: 52vh; }
+.fc-head { padding: 10px 12px; border-radius: 6px; margin-bottom: 8px; }
+.fc-head.good { background: rgba(92,211,138,.12); border: 1px solid rgba(92,211,138,.4); }
+.fc-head.bad { background: rgba(255,159,90,.1); border: 1px solid rgba(255,159,90,.4); }
+.fc-big { font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+.fc-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.fc-pill { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; white-space: nowrap; }
+.fc-pill.ok { background: rgba(92,211,138,.18); color: #5cd38a; }
+.fc-pill.approx, .fc-pill.nomode { background: rgba(245,197,24,.18); color: #f5c518; }
+.fc-pill.mode, .fc-pill.missing { background: rgba(255,110,110,.18); color: #ff8080; }
+.fc-pill.similar { background: rgba(255,159,90,.18); color: #ff9f5a; }
+.fc-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.fc-table th { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-2, #999); padding: 6px 8px; border-bottom: 1px solid var(--line, #333); position: sticky; top: 0; background: var(--bg-1, #1e1f22); }
+.fc-table td { padding: 8px; border-bottom: 1px solid rgba(255,255,255,.06); vertical-align: top; }
+.fc-table .fc-line { font-weight: 600; }
+.fc-sub { font-size: 11px; color: var(--text-2, #999); margin-top: 2px; font-weight: 400; }
+.fc-todo { color: var(--text-2, #bbb); max-width: 320px; }
+.fc-table tr.fc-row { display: table-row; background: none; padding: 0; }
+.fc, .fc-input { box-sizing: border-box; width: 100%; max-width: 100%; }
+.fc-out { overflow-x: hidden; }

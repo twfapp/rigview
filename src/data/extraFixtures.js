@@ -90,7 +90,7 @@ export const EXTRA_FIXTURES = [
   ]),
 
   // ---------------- Prolights ----------------
-  // Luma 1500SH: 38 kan. (EXT) volgens de handleiding van Music & Lights; 37 kan. zoals op de Hog (dimmer op 1).
+  // Luma 1500SH: 38 kan. (EXT) volgens de handleiding van Music & Lights; 37 kan. zoals de Hog-bibliotheek.
   // EXT heeft één extra kanaal: 'P/T function' (kanaal 6). Daarna schuift alles één op.
   (() => {
     const std = ['pan', 'panFine', 'tilt', 'tiltFine', 'speed', ['none', 'Shutter function'], ['shutter', 'Shutter'], ['intensity', 'Dimmer'], ['none', 'Color function'], ['colorWheel', 'Color'],
@@ -108,8 +108,9 @@ export const EXTRA_FIXTURES = [
       beam: { min: 5, max: 50 },
     };
     return spot('prolights-luma1500sh', 'Prolights', 'Luma 1500SH', { width: 450, height: 760, depth: 300, weight: 37, power: 650, lamp: '440 W wit LED', cct: 6500, lumens: 20000, lensMin: 5, lensMax: 50, panMax: 540, tiltMax: 267 }, [
-      // 37 kanalen zoals in de Hog-bibliotheek: intensity op kanaal 1, daarna de rest in dezelfde volgorde
-      { name: '37 Ch (STD)', channels: C(['intensity', 'Dimmer'], ...std.filter((x) => !(Array.isArray(x) && x[0] === 'intensity'))), ...common },
+      // 37 kanalen precies zoals de Hog-bibliotheek (ETC Fixture Library Hub): dimmer op 8,
+      // 21 = Prism/Frost, 22 = prisma-rotatie
+      { name: '37 Ch (STD)', channels: C(...std.slice(0, 20), ['prism', 'Prism / Frost'], ['prismRot', 'Prism rotation'], ...std.slice(22)), ...common, prismSpin: undefined, prismMap: [{ from: 0, to: 7, facets: 0 }, { from: 8, to: 255, facets: 3 }] },
       { name: '38 Ch (EXT)', channels: C(...ext), ...common },
     ]);
   })(),

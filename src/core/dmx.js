@@ -1,5 +1,6 @@
 // DMX-engine in het venster: houdt universes bij en vertaalt DMX naar lichtstatus per fixture.
 import { wheelColor, wheelGobo, goboChoices, prismState } from './wheels.js';
+import { rotFromMap } from './capParse.js';
 import { state, getType, emit } from './store.js';
 import { cctToRgb, isMoving } from './library.js';
 
@@ -215,7 +216,7 @@ export function fixtureOutput(obj, timeSec) {
   out.goboIndex = null;
   if (v.goboRot != null && out.gobo) {
     // gangbare indeling: 0–127 stand (index), 128–189 draaien snel→langzaam, 190–193 stop, 194–255 andere kant langzaam→snel
-    const r = type.goboRotMode === 'index' ? { spin: 0, index: (v.goboRot / 255) * Math.PI * 2 } : rotChannel(v.goboRot);
+    const r = type.goboRotMode === 'index' ? { spin: 0, index: (v.goboRot / 255) * Math.PI * 2 } : (type.goboRotMap && rotFromMap(type.goboRotMap, v.goboRot)) || rotChannel(v.goboRot);
     out.goboSpin = r.spin; out.goboIndex = r.index;
   }
   // Animatiewiel: in de bundel (waarde > 8) en schuiven met de snelheid van het rotatiekanaal
@@ -228,17 +229,25 @@ export function fixtureOutput(obj, timeSec) {
 
   // Prisma: aantal facetten uit de prismakaart (GDTF) of standaard 3-facet; 2e prismakanaal = lineair
   out.prism = false; out.prismFacets = 0; out.prismLinear = false; out.prismSpin = 0; out.prismIndex = 0;
-  if (v.prism != null) { const ps = prismState(type, v.prism); out.prismFacets = ps.facets; out.prismLinear = ps.linear; }
+  if (v.prism != null) {
+    if (!type.prismMap && type.prismRotMap && v.prismRot != null && v.prism === v.prismRot) {
+      // alleen een (gecombineerd) prisma-rotatiekanaal: prisma in zodra er een rotatiestand actief is
+      out.prismFacets = type.prismRotMap.some((x) => v.prism >= x[0] && v.prism <= x[1]) ? 3 : 0;
+    } else { const ps = prismState(type, v.prism); out.prismFacets = ps.facets; out.prismLinear = ps.linear; }
+  }
   if (!out.prismFacets && v.prism2 != null && v.prism2 > 20) { out.prismFacets = 4; out.prismLinear = true; }
   out.prism = out.prismFacets > 1;
   if (out.prism) {
     const r = v.prismRot != null ? v.prismRot : (v.prism > 128 && !type.prismMap ? v.prism : null);
     // 0–127 vaste stand, daarboven draaien (eerste helft rechtsom, tweede helft linksom)
-    let pr = r == null ? { spin: 0.25, index: null } : rotChannel(r);
+    let pr = r == null ? { spin: 0, index: null } : (v.prismRot != null && type.prismRotMap && rotFromMap(type.prismRotMap, v.prismRot)) || rotChannel(r);
     if (type.prismSpin) {
       // prismakanaal met ingebouwde rotatie (bv. 4–127 rechtsom langzaam→snel, 128–131 stop, 132–255 linksom)
       const sp = type.prismSpin.find(([a, b]) => v.prism >= a && v.prism <= b);
-      pr = sp ? { spin: sp[2] * 7 * (0.08 + 0.92 * (v.prism - sp[0]) / Math.max(1, sp[1] - sp[0])), index: null } : pr;
+      if (sp) {
+        const p = (v.prism - sp[0]) / Math.max(1, sp[1] - sp[0]);
+        pr = sp[4] === 'index' ? { spin: 0, index: p * Math.PI * 2 } : { spin: sp[2] * 7 * (0.08 + 0.92 * (sp[3] ? 1 - p : p)), index: sp[2] ? null : (pr.index ?? null) };
+      }
     }
     out.prismSpin = pr.spin * 0.6;
     out.prismIndex = pr.index;

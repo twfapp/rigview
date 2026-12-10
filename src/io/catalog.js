@@ -57,6 +57,8 @@ export function catalogTypes(entry) {
       frostFrom: m.frostFrom,
       goboRotMode: m.goboRotMode,
       prismSpin: m.prismSpin,
+      goboRotMap: m.goboRotMap,
+      prismRotMap: m.prismRotMap,
       channels: m.channels.map(([attr, label]) => ({ attr, label })),
       physical: { width: p.width, height: p.height, depth: p.depth, weight: p.weight, power: p.power, lumens: p.lumens || null, lamp: p.lamp },
       source: entry.source,

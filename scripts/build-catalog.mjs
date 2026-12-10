@@ -7,6 +7,7 @@ import fs from 'fs';
 import path from 'path';
 import { XMLParser } from 'fast-xml-parser';
 import { convertOfl } from '../src/io/ofl.js';
+import { rotMapFromCaps, prismFromCaps } from '../src/core/capParse.js';
 
 const [qlcRoot, oflRoot] = process.argv.slice(2);
 if (!qlcRoot || !oflRoot) { console.error('gebruik: node scripts/build-catalog.mjs <qlcplus> <open-fixture-library>'); process.exit(1); }
@@ -170,7 +171,7 @@ for (const man of fs.readdirSync(qlcDir)) {
       const names = arr(m.Channel).map((c) => (typeof c === 'object' ? c['#text'] : c));
       if (!names.length) continue;
       const phys = physOf(m.Physical, basePhys);
-      const chans = []; let shutterMap = null, wheel = null, gobo = null, gobo2 = null, zoomInvert = false;
+      const chans = []; let shutterMap = null, wheel = null, gobo = null, gobo2 = null, zoomInvert = false, goboRotMap = null, prismMap = null, prismSpin = null, prismRotMap = null;
       for (const n of names) {
         const ch = chMap.get(n);
         if (!ch) { chans.push(['none', String(n)]); continue; }
@@ -180,8 +181,14 @@ for (const man of fs.readdirSync(qlcDir)) {
         if (a === 'colorWheel' && !wheel) wheel = wheelOf(ch);
         if (a === 'gobo') { if (!gobo) gobo = goboOf(ch); else if (!gobo2) gobo2 = goboOf(ch); }
         if (a === 'zoom' && ch.Preset === 'BeamZoomBigSmall') zoomInvert = true;
+        if (a === 'goboRot' && !goboRotMap) goboRotMap = rotMapFromCaps(capsOf(ch));
+        if (a === 'prism') {
+          const isRot = /rot|spin|index/i.test(String(n));
+          if (isRot && !prismRotMap) prismRotMap = rotMapFromCaps(capsOf(ch));
+          else if (!isRot && !prismMap) { const pr = prismFromCaps(capsOf(ch)); if (pr) { prismMap = pr.map; prismSpin = pr.spin; } }
+        }
       }
-      modes.push({ name: String(m.Name), channels: chans, shutterMap: shutterMap || undefined, wheel: wheel || undefined, gobo: gobo || undefined, gobo2: gobo2 || undefined, zoomInvert: zoomInvert || undefined, phys });
+      modes.push({ name: String(m.Name), channels: chans, shutterMap: shutterMap || undefined, wheel: wheel || undefined, gobo: gobo || undefined, gobo2: gobo2 || undefined, zoomInvert: zoomInvert || undefined, goboRotMap: goboRotMap || undefined, prismMap: prismMap || undefined, prismSpin: prismSpin || undefined, prismRotMap: prismRotMap || undefined, phys });
     }
     if (!modes.length) continue;
     const p = modes[0].phys;
@@ -228,7 +235,7 @@ for (const man of fs.readdirSync(oflDir)) {
     const entry = {
       id: `ofl-${norm(manufacturer)}-${norm(fx.name)}`, source: 'ofl', manufacturer, name: fx.name, category: (fx.categories || []).join(', '),
       kind: types[0].kind, physical,
-      modes: types.map((t) => ({ name: t.name.split(' · ').pop(), channels: t.channels.map((c) => [c.attr, c.label]), shutterMap: t.shutterMap, wheel: t.wheel, zoomInvert: t.zoomInvert || undefined, beam: t.beam })),
+      modes: types.map((t) => ({ name: t.name.split(' · ').pop(), channels: t.channels.map((c) => [c.attr, c.label]), shutterMap: t.shutterMap, wheel: t.wheel, zoomInvert: t.zoomInvert || undefined, beam: t.beam, goboRotMap: t.goboRotMap, prismMap: t.prismMap, prismSpin: t.prismSpin, prismRotMap: t.prismRotMap })),
     };
     seen.set(key, entry);
     catalog.push(entry);
