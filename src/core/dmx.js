@@ -103,6 +103,7 @@ export function fixtureOutput(obj, timeSec) {
     out.prismSpin = out.prism ? 0.25 : 0;
     out.prismIndex = null;
     out.goboIndex = null;
+    out.blades = null;
     out.anim = !!p.anim;
     out.animSpeed = p.anim ? 0.08 : 0;
     out.iris = p.iris != null ? p.iris : 1;
@@ -116,10 +117,25 @@ export function fixtureOutput(obj, timeSec) {
   const chs = type.channels;
   const v = {};
   let dims = null; // alle dimmerkanalen (master + per cel)
+  let bl = null; // framing
   for (let i = 0; i < chs.length; i++) {
     let a = chs[i].attr;
     const lbl = String(chs[i].label || '');
     // kanalen die dezelfde functie delen uit elkaar houden (2e wiel, prismarotatie, lineair prisma)
+    // framing-blades: "Blade 1A", "Frame 2 Pos", "Framing shutter 3 Movement", "Blade rotation", ...
+    const bm = /(blade|frame|framing\s*shutters?|shaper)\s*(?:up|down|left|right)?\s*([1-4])\s*([ab])?(?![\d-])/i.exec(lbl);
+    if (bm && !/fine|strobe/i.test(lbl)) {
+      const k = +bm[2] - 1; const val = d[base + i] || 0;
+      bl = bl || { a: [null, null, null, null], b: [null, null, null, null], sw: [null, null, null, null], rot: null };
+      if (/rot|swivel|angle/i.test(lbl)) bl.sw[k] = val;
+      else if (/b/i.test(bm[3] || '')) bl.b[k] = val;
+      else bl.a[k] = val;
+      continue;
+    }
+    if (/(blade|frame|framing|shaper|shutters?)\s*(system\s*)?(rot|<>)/i.test(lbl) && !/fine|strobe/i.test(lbl)) {
+      bl = bl || { a: [null, null, null, null], b: [null, null, null, null], sw: [null, null, null, null], rot: null };
+      bl.rot = d[base + i] || 0; continue;
+    }
     if (/anim/i.test(lbl) && !/prism/i.test(lbl) && !/gobo rotating/i.test(lbl)) a = /rot|spin|index|speed|velocity|angle|function|control/i.test(lbl) ? 'animRot' : 'anim';
     else if (a === 'prism' && /rot|spin|index/i.test(lbl)) a = 'prismRot';
     else if (a === 'prism' && v.prism != null && v.prism2 == null) a = 'prism2';
@@ -219,6 +235,22 @@ export function fixtureOutput(obj, timeSec) {
     const r = type.goboRotMode === 'index' ? { spin: 0, index: (v.goboRot / 255) * Math.PI * 2 } : (type.goboRotMap && rotFromMap(type.goboRotMap, v.goboRot)) || rotChannel(v.goboRot);
     out.goboSpin = r.spin; out.goboIndex = r.index;
   }
+  // Framing: per blade inschuiven aan kant A en B (0 = uit, vol = tot ±90 %), en de hele unit draaien
+  out.blades = null;
+  if (bl) {
+    const A = [], B = []; let any = false;
+    for (let k = 0; k < 4; k++) {
+      let a = bl.a[k], b = bl.b[k];
+      if (b == null) b = a;
+      if (a == null) a = b;
+      a = a == null ? 0 : n8(a) * 0.95; b = b == null ? 0 : n8(b) * 0.95;
+      if (bl.sw[k] != null) { const sk = (n8(bl.sw[k]) - 0.5) * 0.7; const m = (a + b) / 2; a = Math.max(0, m - sk); b = Math.max(0, m + sk); }
+      if (a > 0.01 || b > 0.01) any = true;
+      A.push(a); B.push(b);
+    }
+    if (any) out.blades = { a: A, b: B, rot: bl.rot != null ? (n8(bl.rot) - 0.5) * (Math.PI / 2) : 0 };
+  }
+
   // Animatiewiel: in de bundel (waarde > 8) en schuiven met de snelheid van het rotatiekanaal
   out.anim = v.anim != null && v.anim > 8;
   out.animSpeed = 0;

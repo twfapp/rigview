@@ -147,11 +147,14 @@ export const fixtureRenderMethods = {
       v.animPhase = ((v.animPhase || 0) + (out.animSpeed || 0) * (this._frameDt || 0.016)) % 1000;
       u.uAnim.value = out.anim ? 1 : 0;
       u.uAnimPhase.value = v.animPhase;
+      const bl = out.blades;
+      u.uFrames.value = bl ? 1 : 0;
+      if (bl) { u.uBladeA.value.set(...bl.a); u.uBladeB.value.set(...bl.b); u.uBladeRot.value = bl.rot; }
       // met gobo of prisma: alleen de scherpe gobo-stralen tekenen, geen volle bundel eromheen
-      u.uMarch.value = gTex || g2Tex || facets > 1 || out.anim || (out.iris ?? 1) < 0.97 ? 1 : 0;
+      u.uMarch.value = gTex || g2Tex || facets > 1 || out.anim || out.blades || (out.iris ?? 1) < 0.97 ? 1 : 0;
       const ql = state.doc?.settings?.quality || 'medium';
       u.uSteps.value = (ql === 'low' ? 14 : ql === 'high' || ql === 'ultra' ? 32 : 22) * (facets > 1 ? 0.8 : 1);
-      v.fx = { gTex, g2Tex, facets, linear: out.prismLinear, pAngle, iris: out.iris ?? 1, blur, anim: !!out.anim, animPhase: v.animPhase };
+      v.fx = { gTex, g2Tex, facets, linear: out.prismLinear, pAngle, iris: out.iris ?? 1, blur, anim: !!out.anim, animPhase: v.animPhase, blades: out.blades };
 
       // lichtvlek op het oppervlak
       this._updatePool(v, I, out, half, pos, tmpDir, gTex, build);
@@ -159,7 +162,7 @@ export const fixtureRenderMethods = {
       if (build) { this._updateFocusLine(v, pos, tmpDir); continue; }
       if (v.focusLine) v.focusLine.visible = false;
       // bij gobo/prisma doet de lichtvlek het patroon; de echte lamp alleen nog als zacht strooilicht
-      const dim = v.fx && (v.fx.gTex || v.fx.g2Tex || v.fx.facets > 1) ? 0.22 : 1;
+      const dim = v.fx && (v.fx.gTex || v.fx.g2Tex || v.fx.facets > 1 || v.fx.blades || v.fx.anim) ? 0.22 : 1;
       if (I > 0.003) candidates.push({ v, score: I * (v.type.lumens || 5000), pos: pos.clone(), dir: tmpDir.clone(), half, dim });
     }
 
@@ -227,6 +230,8 @@ export const fixtureRenderMethods = {
     u.uBlur.value = fx.blur || 0;
     u.uAnim.value = fx.anim ? 1 : 0;
     u.uAnimPhase.value = fx.animPhase || 0;
+    u.uFrames.value = fx.blades ? 1 : 0;
+    if (fx.blades) { u.uBladeA.value.set(...fx.blades.a); u.uBladeB.value.set(...fx.blades.b); u.uBladeRot.value = fx.blades.rot; }
     // lichtvlek afsnijden op de randen van het geraakte object
     const ho = v.hitObj;
     if (ho && ho.geometry) {

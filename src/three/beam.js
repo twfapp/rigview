@@ -51,6 +51,10 @@ const imageFn = /* glsl */`
   uniform float uEdge;
   uniform float uIris;
   uniform float uBlur;
+  uniform vec4 uBladeA;
+  uniform vec4 uBladeB;
+  uniform float uBladeRot;
+  uniform float uFrames;
   uniform sampler2D uAnimTex;
   uniform float uAnim;
   uniform float uAnimPhase;
@@ -70,6 +74,20 @@ const imageFn = /* glsl */`
     if (rr > lim) return 0.0;
     float w = mix(0.025, 0.6, uEdge) + uBlur * 0.7;
     float a = 1.0 - smoothstep(lim * (1.0 - w), lim, rr);
+    if (uFrames > 0.5) {
+      // 4 framing-blades: blade k komt van boven (gedraaid met k×90° + unit-rotatie) en snijdt het
+      // beeld af langs een rechte rand van A (links) naar B (rechts)
+      float bw = 0.012 + uBlur * 0.25;
+      for (int k = 0; k < 4; k++) {
+        float ia = uBladeA[k], ib = uBladeB[k];
+        if (ia + ib < 0.005) continue;
+        float ang = float(k) * 1.5707963 + uBladeRot;
+        float c = cos(ang), sn = sin(ang);
+        vec2 p = vec2(c * q.x + sn * q.y, -sn * q.x + c * q.y);
+        float edge = mix(1.0 - 2.0 * ia, 1.0 - 2.0 * ib, clamp((p.x + 1.0) * 0.5, 0.0, 1.0));
+        a *= 1.0 - smoothstep(edge - bw, edge + bw, p.y);
+      }
+    }
     if (uHasGobo > 0.5) a *= goboAt(uGobo, q, uGoboRot);
     if (uHasGobo2 > 0.5) a *= goboAt(uGobo2, q, 0.0);
     if (uAnim > 0.5) {
@@ -243,7 +261,7 @@ const whiteTex = (() => { const t = new THREE.DataTexture(new Uint8Array([255, 2
 function facetUniforms() {
   return {
     uGobo: { value: whiteTex }, uHasGobo: { value: 0 }, uGoboRot: { value: 0 },
-    uGobo2: { value: whiteTex }, uHasGobo2: { value: 0 }, uIris: { value: 1 }, uBlur: { value: 0 }, uAnimTex: { value: animTexture() }, uAnim: { value: 0 }, uAnimPhase: { value: 0 }, uAnimAng: { value: 0.35 },
+    uGobo2: { value: whiteTex }, uHasGobo2: { value: 0 }, uIris: { value: 1 }, uBlur: { value: 0 }, uBladeA: { value: new THREE.Vector4() }, uBladeB: { value: new THREE.Vector4() }, uBladeRot: { value: 0 }, uFrames: { value: 0 }, uAnimTex: { value: animTexture() }, uAnim: { value: 0 }, uAnimPhase: { value: 0 }, uAnimAng: { value: 0.35 },
     uFacets: { value: Array.from({ length: MAX_FACETS }, () => new THREE.Vector2()) }, uNFacets: { value: 0 }, uFacetW: { value: 1 },
   };
 }
