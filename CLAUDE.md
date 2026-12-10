@@ -1,0 +1,26 @@
+# RigView – werkafspraken
+
+Capture-achtige visualizer voor de Mac (Electron + Vite + three.js), gemaakt voor Floris (lichttechnicus, Hog 4 / HedgeHog 4, Intel MacBook).
+Architectuur en versiegeschiedenis: zie `ARCHITECTUUR.md` (bij elke versie een regel toevoegen).
+
+## Communicatie
+- Altijd Nederlands, kort en direct. Instructies stap voor stap.
+
+## Vaste regels voor fixtures
+- **Gobo's en kleuren komen altijd uit GDTF Share** (afbeeldingen/kleuren van de fabrikant). Nooit zelf gobo's tekenen of verzinnen.
+  - Mechanisme: `src/app/actions/realModels.js` → `fetchRealModel` / `upgradeRealModelWheels` haalt het GDTF-bestand, `parseGdtf` geeft `wheelSlots`,
+    `applySlots` zet die per slotnummer (of op volgorde) in de wielen van het type (`gdtfSlots`).
+  - Standaard-gobo's (`goboWords.json`, std-plaatjes) zijn alleen een noodoplossing als er geen GDTF-bestand is.
+- **Wij doen alleen de kanaalindeling en DMX-bereiken** (kanaal 1 = dit, kanaal 2 = dat), bij voorkeur exact uit de handleiding of de Hog-bibliotheek (ETC Fixture Library Hub).
+  - Exacte handgemaakte profielen staan in `src/data/extraFixtures.js` met `exact: true` (bv. Prolights Luma 1500SH, Ayra ERO 150BSW).
+  - Modes met `(≈)` in de naam zijn geschat. Twijfel je of een indeling klopt: nalopen met de handleiding / Hog-bibliotheek en `exact: true` zetten.
+  - 37-kanaals Luma = Hog-indeling (dimmer kanaal 8). De Hog is leidend.
+
+## Bouwen en uitleveren
+- Bouwen: `npx vite build`; Mac-app: `npm run pack:mac-intel`.
+- Zip: `cd release/RigView-darwin-x64 && zip -qry ../RigView-X.Y.Z-x64.zip RigView.app`.
+- Versie ophogen in `package.json`, regel in `ARCHITECTUUR.md`, commit + push naar `main`.
+- De zip gaat naar `~/RigView-updates/` op de Mac; de app installeert hem bij herstart (oude zips → `geinstalleerd/`).
+
+## Testen
+- Playwright + swiftshader tegen `vite preview` (:5299) of dev (:5300). Na wijzigingen de dev-server herstarten.

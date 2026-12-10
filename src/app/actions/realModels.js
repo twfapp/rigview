@@ -25,15 +25,42 @@ export function applySlots(t) {
   const sl = t.gdtfSlots;
   if (!sl) return t;
   const o = { ...t };
-  const fill = (list, wheel, re) => list && wheel?.length ? list.map((e) => {
-    const m = re.exec(e.name || '');
-    const s = m && wheel[+m[1] - 1];
-    return s?.img ? { ...e, img: s.img, slotName: s.name } : e;
-  }) : list;
-  o.gobo = fill(t.gobo, sl.gobo?.[0], /^(?:rotating\s*)?gobo\s*(\d+)/i);
-  o.gobo2 = fill(t.gobo2, sl.gobo?.[1], /^(?:fixed\s*)?gobo\s*(\d+)/i);
+  // Per wiel: nummer in de naam ('Gobo 3', 'Gobo 3 shake', 'Fixed gobo 2') → dat slot; anders op volgorde
+  // (n-de gewone gobo = n-de slot; shake/blackout-varianten met dezelfde naam krijgen hetzelfde plaatje).
+  const SKIP = /^(open|empty|no ?gobo|white|rotation|wheel|spin|stop|forward|reverse|cw|ccw|rainbow|scroll|random)\b|rotation|spin|scroll/i;
+  const VAR = /\s*(shake|blackout|with blackout|w\/? ?bo|scroll|bounce)\b.*$/i;
+  const fill = (list, wheel) => {
+    if (!list || !wheel?.length) return list;
+    const byBase = new Map(); let n = 0;
+    const numbered = list.some((e) => /gobo\s*\d+|^\s*\d+\s*$/i.test(e.name || ''));
+    return list.map((e) => {
+      const name = String(e.name || '');
+      if (e.img === null && /^open/i.test(name)) return e;
+      if (SKIP.test(name) && !/gobo\s*\d/i.test(name)) return e;
+      const base = name.replace(VAR, '').trim().toLowerCase();
+      let s = null;
+      const m = /gobo\s*(\d+)/i.exec(name) || /^\s*(\d+)\s*$/.exec(name);
+      if (numbered && m) s = wheel[+m[1] - 1];
+      else if (byBase.has(base)) s = byBase.get(base);
+      else if (!VAR.test(name)) { s = wheel[n++]; byBase.set(base, s); }
+      return s?.img ? { ...e, img: s.img, slotName: s.name } : e;
+    });
+  };
+  o.gobo = fill(t.gobo, sl.gobo?.[0]);
+  o.gobo2 = fill(t.gobo2, sl.gobo?.[1]);
   const col = sl.color?.[0];
-  if (t.wheel && col?.length) o.wheel = t.wheel.map((e) => { const m = /^colou?r\s*(\d+)/i.exec(e.name || ''); const s = m && col[+m[1] - 1]; return s?.color ? { ...e, color: s.color, name: s.name ? `${e.name} · ${s.name}` : e.name } : e; });
+  if (t.wheel && col?.length) {
+    let n = 0; const byBase = new Map();
+    o.wheel = t.wheel.map((e) => {
+      const name = String(e.name || '');
+      if (/^(open|white)\b/i.test(name) || /rotation|spin|scroll|rainbow|bounce|blackout|random/i.test(name)) return e;
+      const m = /colou?r\s*(\d+)/i.exec(name);
+      const base = name.toLowerCase();
+      const s = m ? col[+m[1] - 1] : byBase.get(base) || col[n++];
+      byBase.set(base, s);
+      return s?.color ? { ...e, color: s.color, name: m && s.name ? `${name} · ${s.name}` : name } : e;
+    });
+  }
   return o;
 }
 
@@ -177,7 +204,7 @@ export async function upgradeRealModelWheels() {
   const { loadLibrary } = await import('../../core/userLibrary.js');
   const todo = new Map();
   // ook lampen die al GDTF-wielen hadden maar nog niet de losse wielafbeeldingen (gdtfSlots): opnieuw ophalen
-  for (const t of loadLibrary()) if ((t.realModel || t.gdtfWheels || t.exact || /^rv-/.test(t.catalog?.id || '')) && !t.gdtfSlots && t.catalog?.id && !todo.has(t.catalog.id)) todo.set(t.catalog.id, t.id);
+  for (const t of loadLibrary()) if (!t.gdtfSlots && !t.wheelsEdited && t.catalog?.id && !todo.has(t.catalog.id)) todo.set(t.catalog.id, t.id);
   if (!todo.size) return;
   if (!gsIndex()) await loadGsIndex();
   if (!gsIndex()) return;
