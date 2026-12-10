@@ -60,6 +60,7 @@ export function catalogTypes(entry) {
       goboRotMap: m.goboRotMap,
       goboRotFnMap: m.goboRotFnMap,
       prismRotMap: m.prismRotMap,
+      exact: m.exact || undefined,
       channels: m.channels.map(([attr, label]) => ({ attr, label })),
       physical: { width: p.width, height: p.height, depth: p.depth, weight: p.weight, power: p.power, lumens: p.lumens || null, lamp: p.lamp },
       source: entry.source,

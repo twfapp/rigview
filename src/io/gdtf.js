@@ -319,5 +319,20 @@ export function parseGdtf(arrayBuffer, fileName = '') {
   if (!types.length) throw new Error('geen bruikbare DMX-modes gevonden');
   // modelbestanden niet in het type zelf opslaan (te groot); de importer bewaart ze apart
   Object.defineProperty(types, 'modelFiles', { value: modelFiles, enumerable: false });
+  // Alle wielen van de fabrikant (in de volgorde waarin de gobo-/kleurkanalen ze gebruiken), zonder 'Open'.
+  // Hiermee krijgen handgemaakte profielen (exacte DMX-bereiken) toch de echte gobo-afbeeldingen.
+  const order = { gobo: [], color: [] };
+  for (const ch of xml.querySelectorAll('DMXModes > DMXMode DMXChannel')) {
+    const a = mapAttr(ch.querySelector('LogicalChannel')?.getAttribute('Attribute') || '');
+    const kind = a === 'gobo' ? 'gobo' : a === 'colorWheel' ? 'color' : null;
+    if (!kind) continue;
+    for (const f of ch.querySelectorAll('ChannelFunction')) { const w = f.getAttribute('Wheel'); if (w && wheels[w] && !order[kind].includes(w)) order[kind].push(w); }
+  }
+  const real = (list) => list.filter((sl, i) => !(/^(open|empty|no ?gobo|white)$/i.test(sl.name.trim()) || (i === 0 && !sl.media && /open/i.test(sl.name))));
+  const wheelSlots = {
+    gobo: order.gobo.map((w) => real(wheels[w]).map((sl) => ({ name: sl.name, img: mediaUrl(sl.media) }))),
+    color: order.color.map((w) => real(wheels[w]).map((sl) => ({ name: sl.name, color: sl.color }))),
+  };
+  Object.defineProperty(types, 'wheelSlots', { value: wheelSlots, enumerable: false });
   return types;
 }

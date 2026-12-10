@@ -3,6 +3,7 @@ import { rebuildTypes, emit, state } from '../../core/store.js';
 import { addToLibrary } from '../../core/userLibrary.js';
 import { loadFixtureCatalog, catalogTypes } from '../../io/catalog.js';
 import { toast } from '../../ui/dom.js';
+import { applySlots } from './realModels.js';
 
 // Geeft de types (alle modes) terug; de eerste is de standaardmode
 export async function importCatalog(id, { quiet = false } = {}) {
@@ -33,9 +34,12 @@ export async function refreshCatalogTypes() {
     if (!entry) continue;
     const strip = (n) => String(n || '').replace(/\s*\(≈\)\s*$/, '');
     const all = catalogTypes(entry);
-    const fresh = all.find((x) => x.id === t.id || x.catalog?.mode === t.catalog.mode) || all.find((x) => strip(x.catalog?.mode) === strip(t.catalog.mode));
-    if (!fresh) continue;
-    const keys = t.gdtfWheels || t.wheelsEdited ? ['shutterMap', 'frostFrom'] : ['wheel', 'gobo', 'gobo2', 'shutterMap', 'prismMap', 'frostFrom', 'beam', 'goboRotMode', 'prismSpin', 'goboRotMap', 'prismRotMap', 'goboRotFnMap']; // GDTF-wielen niet overschrijven
+    const fresh0 = all.find((x) => x.id === t.id || x.catalog?.mode === t.catalog.mode) || all.find((x) => strip(x.catalog?.mode) === strip(t.catalog.mode));
+    if (!fresh0) continue;
+    // exacte handgemaakte profielen met echte GDTF-afbeeldingen: bereiken uit RigView, plaatjes van de fabrikant
+    const viaSlots = !!(t.gdtfSlots && fresh0.exact);
+    const fresh = viaSlots ? applySlots({ ...fresh0, gdtfSlots: t.gdtfSlots }) : fresh0;
+    const keys = (t.gdtfWheels && !viaSlots) || t.wheelsEdited ? ['shutterMap', 'frostFrom'] : ['wheel', 'gobo', 'gobo2', 'shutterMap', 'prismMap', 'frostFrom', 'beam', 'goboRotMode', 'prismSpin', 'goboRotMap', 'prismRotMap', 'goboRotFnMap', 'exact']; // GDTF-wielen niet overschrijven
     // kanaalfuncties ook verversen (betere herkenning), maar alleen als de indeling even lang is
     const sameLen = fresh.channels.length === t.channels.length;
     const chChanged = sameLen && JSON.stringify(fresh.channels) !== JSON.stringify(t.channels);

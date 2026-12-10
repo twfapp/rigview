@@ -119,6 +119,7 @@ export const EXTRA_FIXTURES = [
       prismMap: [{ from: 0, to: 3, facets: 0 }, { from: 4, to: 255, facets: 3 }],
       prismSpin: [[4, 127, 1], [128, 131, 0], [132, 255, -1]],
       beam: { min: 5, max: 50 },
+      exact: true,
     };
     return spot('prolights-luma1500sh', 'Prolights', 'Luma 1500SH', { width: 450, height: 760, depth: 300, weight: 37, power: 650, lamp: '440 W wit LED', cct: 6500, lumens: 20000, lensMin: 5, lensMax: 50, panMax: 540, tiltMax: 267 }, [
       // 37 kanalen precies zoals de Hog-bibliotheek (ETC Fixture Library Hub): dimmer op 8,

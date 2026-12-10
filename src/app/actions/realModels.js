@@ -19,6 +19,24 @@ const manKey = (m) => { const k = key(m); return MAN[k] || k; };
 const busy = new Set();      // catalogus-ids die nu bezig zijn
 const noMatch = new Set();   // catalogus-ids zonder GDTF-model (deze sessie niet opnieuw proberen)
 
+// Echte gobo-afbeeldingen/kleuren van de fabrikant in de wielen van een type zetten, op slotnummer:
+// 'Gobo 3', 'Gobo 3 blackout', 'Gobo 3 shake' → 3e gobo van het 1e wiel; 'Fixed gobo 2' → 2e van het 2e wiel.
+export function applySlots(t) {
+  const sl = t.gdtfSlots;
+  if (!sl) return t;
+  const o = { ...t };
+  const fill = (list, wheel, re) => list && wheel?.length ? list.map((e) => {
+    const m = re.exec(e.name || '');
+    const s = m && wheel[+m[1] - 1];
+    return s?.img ? { ...e, img: s.img, slotName: s.name } : e;
+  }) : list;
+  o.gobo = fill(t.gobo, sl.gobo?.[0], /^(?:rotating\s*)?gobo\s*(\d+)/i);
+  o.gobo2 = fill(t.gobo2, sl.gobo?.[1], /^(?:fixed\s*)?gobo\s*(\d+)/i);
+  const col = sl.color?.[0];
+  if (t.wheel && col?.length) o.wheel = t.wheel.map((e) => { const m = /^colou?r\s*(\d+)/i.exec(e.name || ''); const s = m && col[+m[1] - 1]; return s?.color ? { ...e, color: s.color, name: s.name ? `${e.name} · ${s.name}` : e.name } : e; });
+  return o;
+}
+
 export const modelBase = (t) => String(t?.name || '').split(' · ')[0];
 
 // Staat er al een echt model aan dit type?
@@ -66,7 +84,19 @@ export async function fetchRealModel(typeId, { quiet = false, wheelsOnly = false
     const lib = loadLibrary().filter((x) => x.catalog?.id === cid);
     // Kleur-/gobowielen en prisma van de fabrikant overnemen voor de mode met dezelfde kanalen
     // (echte gobo-afbeeldingen, juiste DMX-waarden). DMX-indeling blijft zoals hij was.
+    const slots = parsed.wheelSlots;
+    const { loadFixtureCatalog, catalogTypes } = await import('../../io/catalog.js');
+    const entry = (await loadFixtureCatalog()).byId.get(cid);
+    const freshModes = entry ? catalogTypes(entry) : [];
     const wheelsFor = (x) => {
+      // handgemaakt exact profiel: DMX-bereiken uit RigView houden, alleen de echte afbeeldingen/kleuren van de fabrikant erin
+      const f = freshModes.find((m) => m.exact && (m.id === x.id || m.catalog?.mode === x.catalog?.mode));
+      if (f && slots) {
+        const o = { exact: true, gdtfSlots: slots };
+        for (const k of ['wheel', 'gobo', 'gobo2', 'prismMap', 'goboRotMode', 'prismSpin', 'goboRotMap', 'prismRotMap', 'goboRotFnMap', 'shutterMap', 'frostFrom']) o[k] = f[k];
+        const a = applySlots(o);
+        return { wheel: a.wheel, gobo: a.gobo, gobo2: a.gobo2, ...Object.fromEntries(Object.entries(o).filter(([k]) => !['wheel', 'gobo', 'gobo2'].includes(k))) };
+      }
       const n = x.channels.length;
       let best = null, bs = 0;
       for (const p of parsed) {
@@ -74,9 +104,10 @@ export async function fetchRealModel(typeId, { quiet = false, wheelsOnly = false
         let same = 0; for (let i = 0; i < n; i++) if (p.channels[i].attr === x.channels[i].attr) same++;
         const sc = same / n; if (sc > bs) { bs = sc; best = p; }
       }
-      if (!best || bs < 0.7) return {};
+      if (!best || bs < 0.7) return slots ? applySlots({ ...x, gdtfSlots: slots }) : {};
       const o = {};
       for (const k of ['wheel', 'wheel2', 'gobo', 'gobo2', 'prismMap']) if (best[k]?.length) o[k] = best[k];
+      if (slots) o.gdtfSlots = slots;
       return o;
     };
     if (!withTree) {
@@ -145,7 +176,8 @@ export async function upgradeRealModelWheels() {
   if (!hasGdtfShare()) return;
   const { loadLibrary } = await import('../../core/userLibrary.js');
   const todo = new Map();
-  for (const t of loadLibrary()) if (t.realModel && !t.gdtfWheels && t.catalog?.id && !todo.has(t.catalog.id)) todo.set(t.catalog.id, t.id);
+  // ook lampen die al GDTF-wielen hadden maar nog niet de losse wielafbeeldingen (gdtfSlots): opnieuw ophalen
+  for (const t of loadLibrary()) if ((t.realModel || t.gdtfWheels || t.exact || /^rv-/.test(t.catalog?.id || '')) && !t.gdtfSlots && t.catalog?.id && !todo.has(t.catalog.id)) todo.set(t.catalog.id, t.id);
   if (!todo.size) return;
   if (!gsIndex()) await loadGsIndex();
   if (!gsIndex()) return;
