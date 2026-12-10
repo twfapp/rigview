@@ -15,7 +15,7 @@ const ATTR_MAP = [
   [/^Color\d+$/, 'colorWheel'],
   [/^Zoom$/, 'zoom'], [/^Focus\d*$/, 'focus'], [/^Iris$/, 'iris'],
   [/^Gobo\d+$/, 'gobo'], [/^Gobo\d+(Pos|PosRotate|SelectSpin|WheelSpin)$/, 'goboRot'],
-  [/^Prism\d*$/, 'prism'], [/^Prism\d+(Pos|PosRotate)$/, 'prismRot'], [/^Frost\d*$/, 'frost'],
+  [/^Prism\d*$/, 'prism'], [/^AnimationWheel\d+$/, 'anim'], [/^AnimationSystem\d+$/, 'anim'], [/^AnimationWheel\d+(Pos|PosRotate|SelectSpin|WheelSpin|Mode)$/, 'animRot'], [/^Prism\d+(Pos|PosRotate)$/, 'prismRot'], [/^Frost\d*$/, 'frost'],
   [/^(PanTiltSpeed|PanTiltTime|Speed|EffectsRate)$/, 'speed'],
   [/^(Control\d*|Reset|LampControl|DisplayIntensity|Function)$/, 'control'],
 ];

@@ -11,7 +11,7 @@ const docks = {};          // left | right | bottom -> { el, tabs, body }
 export const DOCK_NAMES = { left: 'Links', right: 'Rechts', bottom: 'Onder' };
 
 export const PANEL_DEFAULTS = {
-  lib: 'left', scene: 'left', props: 'right', maten: 'right', patch: 'bottom', universe: 'bottom', prog: 'bottom', dmx: 'bottom', net: 'bottom',
+  lib: 'left', scene: 'left', props: 'right', maten: 'right', tour: 'right', patch: 'bottom', universe: 'bottom', prog: 'bottom', dmx: 'bottom', net: 'bottom',
 };
 export const DEFAULT_ACTIVE = { left: 'lib', right: 'props', bottom: 'patch' };
 

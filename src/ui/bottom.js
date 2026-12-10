@@ -129,12 +129,19 @@ export function initBottom(actions) {
         h('div', { class: 'fader' }, h('label', {}, 'Kleur'), h('div', { class: 'color' }, col, h('button', { class: 'btn sm', onclick: () => setPrev({ color: null }, true) }, 'Geen'))),
         h('div', { class: 'swatches', style: { marginTop: '6px', marginLeft: '90px' } }, ...SW.map((c) => h('div', { class: 'sw', style: { background: c }, onclick: () => { col.value = c; setPrev({ color: c }, true); } }))),
         goboPicker(),
-        prismToggle())));
+        prismToggle(),
+        animToggle())));
+    function animToggle() {
+      const t = getType(fx[0].typeId);
+      if (!t.channels.some((c) => c.attr === 'anim' || c.attr === 'animRot' || /anim/i.test(c.label || ''))) return null;
+      return h('label', { class: 'check', style: { marginTop: '6px', marginLeft: '90px' } },
+        h('input', { type: 'checkbox', checked: !!p0.anim, onchange: (e) => setPrev({ anim: e.target.checked }, true) }), 'Animatiewiel');
+    }
     function prismToggle() {
       const t = getType(fx[0].typeId);
       if (!t.channels.some((c) => c.attr === 'prism')) return null;
       return h('label', { class: 'check', style: { marginTop: '10px', marginLeft: '90px' } },
-        h('input', { type: 'checkbox', checked: !!p0.prism, onchange: (e) => setPrev({ prism: e.target.checked }, true) }), 'Prisma (3 bundels)');
+        h('input', { type: 'checkbox', checked: !!p0.prism, onchange: (e) => setPrev({ prism: e.target.checked }, true) }), 'Prisma');
     }
     function goboPicker() {
       const t = getType(fx[0].typeId);

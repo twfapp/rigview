@@ -144,3 +144,8 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 - Prolights Luma 1500SH exact uit de handleiding: 37 Ch (STD) en 38 Ch (EXT). Nieuwe typevelden `goboRotMode: index` en `prismSpin` (prisma-kanaal met ingebouwde rotatie). Eenmalige omzetting van Luma 1500SH-lampen in het ontwerp naar 37 kan. (main.js).
 - 1.0.12: Luma 1500SH 37 kan. met intensity op kanaal 1 (zoals de Hog-bibliotheek).
 - 1.0.13: lens minder fel (I×1,6 i.p.v. ×6) en bloom op hogere resolutie: geen witte blokjes meer bij lampen die naar de camera wijzen.
+
+## 1.1.0
+- `ui/tourPanel.js` (venster Tour): masterrig + zaalversies in `doc.tour` (`versions[{id,name,city,date,notes,objects,customTypes}]`, `active`). Wisselen bergt de huidige objecten op en laadt de andere (`loadDoc`). `compare()` geeft verschillen met de master: ontbreekt/extra/ander type/patch/verplaatst (lokaal t.o.v. truss), trussen op naam (lengte/hoogte/voor-achter). Bouwschema-PDF krijgt de zaalnaam.
+- `actions/fixtureCheck.js` (Bibliotheek → Fixturecheck): lijst plakken, per regel aantal/kanalen/mode herkennen, zoeken in Mijn bibliotheek, ingebouwd en GDTF Share; status ✓ ≈ ? ! ~ ✗, resultaat kopiëren.
+- Animatiewiel: kanalen met "anim" in de naam (of GDTF AnimationWheel) → `anim`/`animRot`; schuivende breakup-textuur (`animTexture()`) in `beam.js`, ook in de lichtvlek. Programmer: vinkje Animatiewiel.

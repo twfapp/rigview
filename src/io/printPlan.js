@@ -265,7 +265,8 @@ export function buildPrintHtml({ only = null, orient = 'landscape' } = {}) {
   const PH = land ? 150 : 236;           // tekenhoogte plot (mm)
   const want = (k) => !only || only.includes(k);
   const d = collect();
-  const name = state.doc.name || 'Ontwerp';
+  const tv = state.doc.tour && state.doc.tour.active !== 'master' ? state.doc.tour.versions.find((v) => v.id === state.doc.tour.active) : null;
+  const name = `${state.doc.name || 'Ontwerp'}${tv ? ` – ${tv.name}${tv.city ? `, ${tv.city}` : ''}` : ''}`;
   const date = new Date().toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' });
   const head = (title, sub = '') => `<div class="hd"><h2>${esc(title)}</h2><div class="m">${esc(name)} · ${esc(date)}${sub ? `<br>${esc(sub)}` : ''}</div></div>`;
   const pages = [];
@@ -378,7 +379,8 @@ export async function printPlan({ only = null } = {}) {
 
 async function makePdf({ only, orient }) {
   const html = buildPrintHtml({ only, orient });
-  const name = `${state.doc.name || 'Ontwerp'} - bouwschema.pdf`;
+  const tv2 = state.doc.tour && state.doc.tour.active !== 'master' ? state.doc.tour.versions.find((v) => v.id === state.doc.tour.active) : null;
+  const name = `${state.doc.name || 'Ontwerp'}${tv2 ? ` - ${tv2.name}` : ''} - bouwschema.pdf`;
   if (window.rigview?.printPdf) return window.rigview.printPdf({ html, defaultName: name });
   // browser: printvenster
   const w = window.open('', '_blank');

@@ -62,6 +62,9 @@ export function commands() {
     { menu: 'Bewerken', label: 'Alles tonen', run: () => updateMany(state.doc.objects.filter((o) => o.hidden).map((o) => o.id), { hidden: false }, { label: 'Getoond' }), when: () => state.doc.objects.some((o) => o.hidden) },
 
     // ---------- Toevoegen ----------
+    { menu: 'Bibliotheek', label: 'Fixturecheck: staan al mijn lampen erin?…', run: () => import('./actions/fixtureCheck.js').then((m) => m.fixtureCheck()), kw: 'fixture check lijst tour rider controleren modes kanalen ontbreekt' },
+    { menu: 'Bestand', label: 'Tour: zaal toevoegen…', run: () => import('../ui/tourPanel.js').then((m) => m.newVenue()), kw: 'tour zaal theater versie master huisrig' },
+    { menu: 'Bestand', label: 'Tour: overzicht en verschillen', run: () => showPanel('tour'), kw: 'tour zaal verschillen master' },
     { menu: 'Toevoegen', label: 'Lampen op een truss hangen (aantal, verdeeld)…', run: () => import('./actions/hangMany.js').then((m) => m.hangDialog({ ids: state.selection.filter((id) => state.doc.objects.find((o) => o.id === id)?.type === 'fixture') })), kw: 'truss ophangen aantal verdelen meerdere lampen hangen' },
     { menu: 'Toevoegen', label: 'Zaal of decor uit 3D-bestand…', run: () => import('./actions/venueModel.js').then((m) => m.importVenueModel()), kw: 'zaal 3d model obj glb sketchup dae fbx 3ds decor theater importeren' },
     { menu: 'Bestand', label: 'Back-ups openen…', run: () => window.rigview?.openBackups ? window.rigview.openBackups() : null, kw: 'backup back-up herstellen kwijt' },

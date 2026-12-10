@@ -51,6 +51,10 @@ const imageFn = /* glsl */`
   uniform float uEdge;
   uniform float uIris;
   uniform float uBlur;
+  uniform sampler2D uAnimTex;
+  uniform float uAnim;
+  uniform float uAnimPhase;
+  uniform float uAnimAng;
   uniform vec2 uFacets[${MAX_FACETS}];
   uniform int uNFacets;
   uniform float uFacetW;
@@ -67,6 +71,12 @@ const imageFn = /* glsl */`
     float a = 1.0 - smoothstep(lim * (1.0 - w), lim, rr);
     if (uHasGobo > 0.5) a *= goboAt(uGobo, q, uGoboRot);
     if (uHasGobo2 > 0.5) a *= goboAt(uGobo2, q, 0.0);
+    if (uAnim > 0.5) {
+      // animatiewiel: een schijf met een breakup-patroon die door de bundel schuift
+      float c = cos(uAnimAng), sn = sin(uAnimAng);
+      vec2 r = vec2(c * q.x - sn * q.y, sn * q.x + c * q.y);
+      a *= 0.1 + 0.9 * textureLod(uAnimTex, r * 0.42 + vec2(uAnimPhase, 0.0), 0.4 + uBlur * 4.0).r;
+    }
     return a;
   }
   float pattern(vec2 q) {
@@ -201,12 +211,32 @@ const frag = /* glsl */`
   }
 `;
 
+// Animatiewiel-textuur: naadloos herhalende, golvende breakup (zoals een vlam/water-schijf)
+let animTex = null;
+export function animTexture() {
+  if (animTex) return animTex;
+  const N = 256, d = new Uint8Array(N * N * 4);
+  const T = (k, x) => Math.sin((2 * Math.PI * k * x) / N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const w = x + 14 * T(2, y) + 7 * T(5, y + 0.3 * x) + 4 * T(9, y);
+    let v = 0.5 + 0.5 * Math.sin((2 * Math.PI * 7 * w) / N + 1.7 * T(3, y));
+    v = Math.min(1, Math.max(0, (v - 0.35) / 0.3));
+    const i = (y * N + x) * 4; const b = Math.round(v * 255);
+    d[i] = d[i + 1] = d[i + 2] = b; d[i + 3] = 255;
+  }
+  animTex = new THREE.DataTexture(d, N, N);
+  animTex.wrapS = animTex.wrapT = THREE.RepeatWrapping;
+  animTex.magFilter = THREE.LinearFilter; animTex.minFilter = THREE.LinearMipmapLinearFilter; animTex.generateMipmaps = true;
+  animTex.needsUpdate = true;
+  return animTex;
+}
+
 const whiteTex = (() => { const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.needsUpdate = true; return t; })();
 
 function facetUniforms() {
   return {
     uGobo: { value: whiteTex }, uHasGobo: { value: 0 }, uGoboRot: { value: 0 },
-    uGobo2: { value: whiteTex }, uHasGobo2: { value: 0 }, uIris: { value: 1 }, uBlur: { value: 0 },
+    uGobo2: { value: whiteTex }, uHasGobo2: { value: 0 }, uIris: { value: 1 }, uBlur: { value: 0 }, uAnimTex: { value: animTexture() }, uAnim: { value: 0 }, uAnimPhase: { value: 0 }, uAnimAng: { value: 0.35 },
     uFacets: { value: Array.from({ length: MAX_FACETS }, () => new THREE.Vector2()) }, uNFacets: { value: 0 }, uFacetW: { value: 1 },
   };
 }

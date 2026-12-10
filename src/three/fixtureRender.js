@@ -144,11 +144,14 @@ export const fixtureRenderMethods = {
       }
       u.uIris.value = out.iris ?? 1;
       u.uBlur.value = blur;
+      v.animPhase = ((v.animPhase || 0) + (out.animSpeed || 0) * (this._frameDt || 0.016)) % 1000;
+      u.uAnim.value = out.anim ? 1 : 0;
+      u.uAnimPhase.value = v.animPhase;
       // met gobo of prisma: alleen de scherpe gobo-stralen tekenen, geen volle bundel eromheen
-      u.uMarch.value = gTex || g2Tex || facets > 1 || (out.iris ?? 1) < 0.97 ? 1 : 0;
+      u.uMarch.value = gTex || g2Tex || facets > 1 || out.anim || (out.iris ?? 1) < 0.97 ? 1 : 0;
       const ql = state.doc?.settings?.quality || 'medium';
       u.uSteps.value = (ql === 'low' ? 14 : ql === 'high' || ql === 'ultra' ? 32 : 22) * (facets > 1 ? 0.8 : 1);
-      v.fx = { gTex, g2Tex, facets, linear: out.prismLinear, pAngle, iris: out.iris ?? 1, blur };
+      v.fx = { gTex, g2Tex, facets, linear: out.prismLinear, pAngle, iris: out.iris ?? 1, blur, anim: !!out.anim, animPhase: v.animPhase };
 
       // lichtvlek op het oppervlak
       this._updatePool(v, I, out, half, pos, tmpDir, gTex, build);
@@ -222,6 +225,8 @@ export const fixtureRenderMethods = {
     u.uGoboRot.value = v.goboAngle;
     u.uIris.value = fx.iris ?? 1;
     u.uBlur.value = fx.blur || 0;
+    u.uAnim.value = fx.anim ? 1 : 0;
+    u.uAnimPhase.value = fx.animPhase || 0;
     // lichtvlek afsnijden op de randen van het geraakte object
     const ho = v.hitObj;
     if (ho && ho.geometry) {

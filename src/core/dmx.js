@@ -102,6 +102,8 @@ export function fixtureOutput(obj, timeSec) {
     out.prismSpin = out.prism ? 0.25 : 0;
     out.prismIndex = null;
     out.goboIndex = null;
+    out.anim = !!p.anim;
+    out.animSpeed = p.anim ? 0.08 : 0;
     out.iris = p.iris != null ? p.iris : 1;
     out.frost = p.frost || 0;
     out.focus = null;
@@ -117,7 +119,8 @@ export function fixtureOutput(obj, timeSec) {
     let a = chs[i].attr;
     const lbl = String(chs[i].label || '');
     // kanalen die dezelfde functie delen uit elkaar houden (2e wiel, prismarotatie, lineair prisma)
-    if (a === 'prism' && /rot|spin|index/i.test(lbl)) a = 'prismRot';
+    if (/anim/i.test(lbl) && !/prism/i.test(lbl) && !/gobo rotating/i.test(lbl)) a = /rot|spin|index|speed|velocity|angle|function|control/i.test(lbl) ? 'animRot' : 'anim';
+    else if (a === 'prism' && /rot|spin|index/i.test(lbl)) a = 'prismRot';
     else if (a === 'prism' && v.prism != null && v.prism2 == null) a = 'prism2';
     else if (a === 'gobo' && v.gobo != null && v.gobo2 == null) a = 'gobo2';
     else if (a === 'colorWheel' && v.colorWheel != null && v.colorWheel2 == null) a = 'colorWheel2';
@@ -215,6 +218,14 @@ export function fixtureOutput(obj, timeSec) {
     const r = type.goboRotMode === 'index' ? { spin: 0, index: (v.goboRot / 255) * Math.PI * 2 } : rotChannel(v.goboRot);
     out.goboSpin = r.spin; out.goboIndex = r.index;
   }
+  // Animatiewiel: in de bundel (waarde > 8) en schuiven met de snelheid van het rotatiekanaal
+  out.anim = v.anim != null && v.anim > 8;
+  out.animSpeed = 0;
+  if (out.anim) {
+    const r = v.animRot != null ? rotChannel(v.animRot) : null;
+    out.animSpeed = r ? (r.index != null ? 0 : r.spin * 0.04) : (v.anim > 128 ? ((v.anim - 128) / 127) * 0.25 : 0.06);
+  }
+
   // Prisma: aantal facetten uit de prismakaart (GDTF) of standaard 3-facet; 2e prismakanaal = lineair
   out.prism = false; out.prismFacets = 0; out.prismLinear = false; out.prismSpin = 0; out.prismIndex = 0;
   if (v.prism != null) { const ps = prismState(type, v.prism); out.prismFacets = ps.facets; out.prismLinear = ps.linear; }

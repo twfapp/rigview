@@ -516,3 +516,26 @@ body.panel-drag #sideL, body.panel-drag #sideR, body.panel-drag #bottom { box-sh
 .hp-dot.sel { background: #f5c518; }
 .hp-dot.stay { background: #555; color: #ddd; cursor: default; top: 22px; width: 22px; height: 22px; margin-left: -11px; }
 .hp-dot.picked { border-color: #fff; box-shadow: 0 0 0 2px #f5c518; transform: scale(1.15); }
+.tour-head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.tour-btns { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+.tour-list { display: flex; flex-direction: column; gap: 4px; }
+.tour-item { position: relative; padding: 7px 28px 7px 9px; border: 1px solid var(--line, #333); border-radius: 5px; cursor: pointer; }
+.tour-item:hover { border-color: #666; }
+.tour-item.on { border-color: #f5c518; background: rgba(245,197,24,.08); }
+.tour-item .t-name { font-weight: 600; font-size: 12px; }
+.tour-item .t-sub { font-size: 11px; color: var(--text-2, #999); }
+.tour-item .x { position: absolute; right: 6px; top: 6px; background: none; border: 0; color: #888; cursor: pointer; font-size: 14px; }
+.tour-diff { display: flex; flex-direction: column; gap: 3px; max-height: 320px; overflow: auto; }
+.tour-diff .d-row { display: flex; gap: 6px; font-size: 11px; align-items: baseline; padding: 2px 0; }
+.tour-diff .d-row.click { cursor: pointer; } .tour-diff .d-row.click:hover { color: #f5c518; }
+.tour-diff .tag { font-size: 9px; padding: 1px 5px; border-radius: 3px; white-space: nowrap; }
+.tag.bad { background: rgba(255,90,90,.2); color: #ff8a8a; } .tag.warn { background: rgba(245,197,24,.18); color: #f5c518; } .tag.info { background: rgba(120,160,255,.18); color: #9db8ff; }
+.fc-input { width: 100%; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+.fc-out { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; max-height: 380px; overflow: auto; }
+.fc-sum { font-weight: 600; font-size: 12px; margin-bottom: 4px; }
+.fc-row { display: flex; gap: 8px; align-items: center; padding: 5px 7px; border-radius: 4px; background: rgba(255,255,255,.03); }
+.fc-ic { width: 18px; text-align: center; font-weight: 700; }
+.fc-row.ok .fc-ic { color: #5cd38a; } .fc-row.approx .fc-ic, .fc-row.nomode .fc-ic { color: #f5c518; } .fc-row.mode .fc-ic, .fc-row.missing .fc-ic { color: #ff7a7a; }
+.fc-main { flex: 1; min-width: 0; } .fc-line { font-size: 12px; font-weight: 600; } .fc-res { font-size: 11px; color: var(--text-2, #aaa); }
+.btn.small { font-size: 10px; padding: 2px 6px; }
+.fc-row.similar .fc-ic { color: #ff9f5a; }
