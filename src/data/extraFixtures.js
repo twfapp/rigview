@@ -66,6 +66,19 @@ export const EXTRA_FIXTURES = [
     { name: '13 kanalen (≈)', channels: C('pan', 'panFine', 'tilt', 'tiltFine', 'speed', 'intensity', 'shutter', 'colorWheel', 'gobo', 'goboRot', 'prism', ['none', 'Auto programs'], 'control'), shutterMap: SH_SPOT, wheel: WHEEL8, gobo: ROT_GOBOS },
   ]),
 
+  // Compar Kit JR: balk met 4 losse RGBW-spotjes. Indeling exact volgens de handleiding (v1.0, 17-02-2020):
+  // 4, 6, 7 en 18 kanalen; afmetingen 606 × 97 × 214 mm, 3,1 kg, 33 W, 33°.
+  { ...spot('ayra-comparkitjr', 'Ayra', 'Compar Kit JR', { width: 606, height: 214, depth: 97, weight: 3.1, power: 33, lamp: '4 spots × 3 × 3 W RGBW LED', lumens: 1000, lensMin: 33, lensMax: 33, panMax: 0, tiltMax: 0 }, [
+    { name: '4 kanalen', exact: true, channels: C(['red', 'Dimmer red'], ['green', 'Dimmer green'], ['blue', 'Dimmer blue'], ['white', 'Dimmer white']) },
+    { name: '6 kanalen', exact: true, channels: C(['intensity', 'Master dimmer'], ['shutter', 'Strobe'], ['none', 'Playback colour'], ['none', 'Background colour'], ['none', 'Show selection'], ['none', 'Playback speed']),
+      shutterMap: [[0, 5, 'open'], [6, 255, 'strobe']] },
+    { name: '7 kanalen', exact: true, channels: C(['intensity', 'Master dimmer'], ['shutter', 'Strobe'], ['red', 'Dimmer red'], ['green', 'Dimmer green'], ['blue', 'Dimmer blue'], ['white', 'Dimmer white'], ['macro', 'Colour macros']),
+      shutterMap: [[0, 5, 'open'], [6, 255, 'strobe']] },
+    { name: '18 kanalen', exact: true, channels: C(['intensity', 'Master dimmer'], ['shutter', 'Strobe'],
+        ...[1, 2, 3, 4].flatMap((n) => [['red', `Red ${n}`], ['green', `Green ${n}`], ['blue', `Blue ${n}`], ['white', `White ${n}`]])),
+      shutterMap: [[0, 5, 'open'], [6, 255, 'strobe']] },
+  ], { kind: 'led-bar', category: 'LED Bar' }), shape: 'bar4' },
+
   // ---------------- Elation (Fuze) ----------------
   spot('elation-fuzeprofile', 'Elation', 'Fuze Profile', { width: 407, height: 698, depth: 256, weight: 25, power: 540, lamp: '305 W RGBMA LED', cct: 6500, lumens: 10100, lensMin: 7, lensMax: 42, panMax: 540, tiltMax: 270 }, [
     { name: 'CMY 36 kanalen (≈)', channels: C('pan', 'panFine', 'tilt', 'tiltFine', 'cyan', 'magenta', 'yellow', 'ctc', ['none', 'Green / magenta'], ['none', 'Color macros'], ['gobo', 'Rotating gobo'], 'goboRot', ['gobo', 'Fixed gobo'], ['none', 'Animation wheel'], 'prism', ['prism', 'Prism rotation'], 'frost', 'iris', 'focus', 'zoom', 'shutter', 'intensity', 'intensityFine', ...BLADES(), ['none', 'Framing rotation'], 'speed', ['none', 'Dim curve'], 'control', ['none', 'Fan'], ['none', 'Reserved']), shutterMap: SH_SPOT, gobo: ROT_GOBOS },

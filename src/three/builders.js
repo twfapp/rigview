@@ -356,6 +356,32 @@ export function buildFixture(o, type) {
       add(head, new THREE.CylinderGeometry(hw * 0.41, hw * 0.41, 0.006, 40), GLASS(), [0, lensY - 0.006, 0]);
       add(head, new THREE.CylinderGeometry(lensR, lensR, 0.01, 40), lensMat, [0, lensY, 0]);
     }
+  } else if (type.shape === 'bar4') {
+    // Balk met 4 losse spotjes (Ayra Compar Kit JR, handleiding: 606 × 97 × 214 mm):
+    // klem in het midden, platte balk met display, per spotje een U-beugeltje met een korte ronde kop.
+    add(mount, new THREE.CylinderGeometry(0.022, 0.022, 0.05, 12), METAL(), [0, 0.025, 0]);
+    const L = 0.606, D = 0.097, barH = 0.045;
+    add(mount, rbox(L, barH, D, 0.012), body, [0, 0.05 + barH / 2, 0]);
+    add(mount, rbox(0.1, barH * 0.5, 0.004, 0.003), DISPLAY(), [0, 0.05 + barH / 2, D / 2 + 0.002]);
+    for (const sx of [-1, 1]) add(mount, rbox(0.006, barH * 0.6, D * 0.9, 0.002), dark, [sx * (L / 2 + 0.002), 0.05 + barH / 2, 0]);
+    pivotY = 0.05 + barH + 0.06;
+    yoke.position.y = pivotY;
+    mount.add(yoke);
+    yoke.add(head);
+    const xs = [-0.225, -0.075, 0.075, 0.225];
+    const r = 0.042, len = 0.085;
+    for (const x of xs) {
+      // U-beugeltje vanaf de balk
+      for (const s of [-1, 1]) add(yoke, rbox(0.008, 0.07, 0.022, 0.003), dark, [x + s * (r + 0.008), -0.035, 0]);
+      add(yoke, new THREE.CylinderGeometry(0.01, 0.01, 0.006, 12), METAL(), [x + (r + 0.013), 0, 0], [0, 0, Math.PI / 2]);
+      // kop met koelribben, frontring en lens
+      add(head, new THREE.CylinderGeometry(r, r * 0.92, len, 28), body, [x, 0, 0]);
+      for (let i = 0; i < 3; i++) add(head, new THREE.TorusGeometry(r * 1.02, 0.005, 6, 28).rotateX(Math.PI / 2), dark, [x, -len / 2 + 0.01 + i * 0.014, 0]);
+      add(head, new THREE.TorusGeometry(r, 0.006, 8, 28).rotateX(Math.PI / 2), METAL(), [x, len / 2, 0]);
+      add(head, new THREE.CylinderGeometry(r * 0.82, r * 0.82, 0.006, 28), GLASS(), [x, len / 2 + 0.002, 0]);
+      add(head, new THREE.CylinderGeometry(r * 0.6, r * 0.6, 0.006, 24), lensMat, [x, len / 2 + 0.005, 0]);
+    }
+    lensY = len / 2 + 0.006; lensR = 0.03;
   } else {
     // conventioneel/LED: klem + beugel + behuizing
     add(mount, new THREE.CylinderGeometry(0.022, 0.022, 0.07, 12), METAL(), [0, 0.035, 0]);

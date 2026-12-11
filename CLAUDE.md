@@ -12,7 +12,7 @@ Architectuur en versiegeschiedenis: zie `ARCHITECTUUR.md` (bij elke versie een r
     `applySlots` zet die per slotnummer (of op volgorde) in de wielen van het type (`gdtfSlots`).
   - Standaard-gobo's (`goboWords.json`, std-plaatjes) zijn alleen een noodoplossing als er geen GDTF-bestand is.
 - **Wij doen alleen de kanaalindeling en DMX-bereiken** (kanaal 1 = dit, kanaal 2 = dat), bij voorkeur exact uit de handleiding of de Hog-bibliotheek (ETC Fixture Library Hub).
-  - Exacte handgemaakte profielen staan in `src/data/extraFixtures.js` met `exact: true` (bv. Prolights Luma 1500SH, Ayra ERO 150BSW).
+  - Exacte handgemaakte profielen staan in `src/data/extraFixtures.js` met `exact: true` (bv. Prolights Luma 1500SH, Ayra ERO 150BSW, Ayra Compar Kit JR).
   - Modes met `(≈)` in de naam zijn geschat. Twijfel je of een indeling klopt: nalopen met de handleiding / Hog-bibliotheek en `exact: true` zetten.
   - 37-kanaals Luma = Hog-indeling (dimmer kanaal 8). De Hog is leidend.
 

@@ -63,6 +63,7 @@ export function catalogTypes(entry) {
       exact: m.exact || undefined,
       channels: m.channels.map(([attr, label]) => ({ attr, label })),
       physical: { width: p.width, height: p.height, depth: p.depth, weight: p.weight, power: p.power, lumens: p.lumens || null, lamp: p.lamp },
+      shape: entry.shape || undefined,
       source: entry.source,
       catalog: { id: entry.id, mode: m.name },
     };
