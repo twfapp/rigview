@@ -169,9 +169,11 @@ export const fixtureRenderMethods = {
 
       if (build) { this._updateFocusLine(v, pos, tmpDir); continue; }
       if (v.focusLine) v.focusLine.visible = false;
-      // bij gobo/prisma doet de lichtvlek het patroon; de echte lamp alleen nog als zacht strooilicht
-      const dim = v.fx && v.fx.blades ? 0.03 : v.fx && (v.fx.gTex || v.fx.g2Tex || v.fx.facets > 1 || v.fx.anim) ? 0.12 : 1;
-      if (I > 0.003) candidates.push({ v, score: I * (v.type.lumens || 5000), pos: pos.clone(), dir: tmpDir.clone(), half, dim });
+      // bij gobo/prisma doet de lichtvlek het patroon. Met een gobo de echte lamp helemaal uit:
+      // anders staat er een ronde spot achter het gobobeeld (Floris: "geen spot achter de gobo")
+      const gob = v.fx && (v.fx.gTex || v.fx.g2Tex);
+      const dim = gob ? 0 : v.fx && v.fx.blades ? 0.03 : v.fx && (v.fx.facets > 1 || v.fx.anim) ? 0.12 : 1;
+      if (I > 0.003 && dim > 0) candidates.push({ v, score: I * (v.type.lumens || 5000), pos: pos.clone(), dir: tmpDir.clone(), half, dim });
     }
 
     // lichtpool toewijzen
