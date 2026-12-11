@@ -1,5 +1,5 @@
 // DMX-engine in het venster: houdt universes bij en vertaalt DMX naar lichtstatus per fixture.
-import { wheelColor, wheelGobo, goboChoices, prismState } from './wheels.js';
+import { wheelColor, wheelGobo, goboChoices, prismState, goboShake } from './wheels.js';
 import { rotFromMap } from './capParse.js';
 import { state, getType, emit } from './store.js';
 import { cctToRgb, isMoving } from './library.js';
@@ -96,6 +96,7 @@ export function fixtureOutput(obj, timeSec) {
     // preview-gobo: index in de gobolijst van het type (Programmer)
     out.gobo = p.gobo != null ? (goboChoices(type)[p.gobo] || null) : null;
     out.goboSpin = p.goboSpin || 0;
+    out.goboShake = 0;
     out.gobo2 = null;
     out.prism = !!p.prism && type.channels.some((c) => c.attr === 'prism');
     out.prismFacets = out.prism ? (p.prismFacets || 3) : 0;
@@ -229,6 +230,8 @@ export function fixtureOutput(obj, timeSec) {
   const g1 = v.gobo != null ? wheelGobo(type, v.gobo) : null;
   const g2 = v.gobo2 != null && type.gobo2 ? wheelGobo(type, v.gobo2, type.gobo2) : null;
   out.gobo = g1 || g2; out.gobo2 = g1 && g2 ? g2 : null;
+  // shake: gobo schudt heen en weer (snelheid uit de waarde binnen de shake-stand)
+  out.goboShake = (g1 ? goboShake(type, v.gobo) : 0) || (g2 ? goboShake(type, v.gobo2, type.gobo2) : 0);
   out.goboIndex = null;
   if (v.goboRot != null && out.gobo) {
     // gangbare indeling: 0–127 stand (index), 128–189 draaien snel→langzaam, 190–193 stop, 194–255 andere kant langzaam→snel

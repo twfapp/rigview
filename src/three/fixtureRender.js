@@ -140,7 +140,10 @@ export const fixtureRenderMethods = {
       if (gTex) u.uGobo.value = gTex;
       u.uHasGobo2.value = g2Tex ? 1 : 0;
       if (g2Tex) u.uGobo2.value = g2Tex;
-      u.uGoboRot.value = v.goboAngle;
+      // gobo shake: snel heen en weer om de huidige stand (±14°), 3–9 keer per seconde
+      if (out.goboShake) { v.shakeT = (v.shakeT || 0) + (this._frameDt || 0.016) * (3 + 6 * out.goboShake) * Math.PI * 2; v.goboShakeOff = Math.sin(v.shakeT) * 0.24; }
+      else v.goboShakeOff = 0;
+      u.uGoboRot.value = v.goboAngle + v.goboShakeOff;
       // iris snijdt het beeld kleiner, frost (en eventueel focus) maakt het zacht
       let blur = out.frost || 0;
       if (out.focus != null && v.hitDist) {
@@ -230,7 +233,7 @@ export const fixtureRenderMethods = {
     if (fx.gTex) u.uGobo.value = fx.gTex;
     u.uHasGobo2.value = fx.g2Tex ? 1 : 0;
     if (fx.g2Tex) u.uGobo2.value = fx.g2Tex;
-    u.uGoboRot.value = v.goboAngle;
+    u.uGoboRot.value = v.goboAngle + (v.goboShakeOff || 0);
     u.uIris.value = fx.iris ?? 1;
     u.uBlur.value = fx.blur || 0;
     u.uAnim.value = fx.anim ? 1 : 0;

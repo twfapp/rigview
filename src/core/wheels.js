@@ -161,6 +161,17 @@ export function wheelGobo(type, v, list = type.gobo) {
   return stdGobo(1 + Math.floor(((v - 8) % 128) / (120 / 8)));
 }
 
+// Gobo shake: staat de waarde in een shake-stand ('Gobo 3 shake', 'Open shake', 'Gobo 1-7 shake')?
+// Geeft 0 (geen shake) of een snelheid 0,15–1 (binnen het bereik van langzaam naar snel).
+const SHAKE_RE = /shak|wobbl|vibrat/i;
+export function goboShake(type, v, list = type.gobo) {
+  if (!list || !list.length || v == null) return 0;
+  const s = list.find((x) => v >= x.from && v <= x.to);
+  if (!s || !SHAKE_RE.test(String(s.name || ''))) return 0;
+  const span = Math.max(1, s.to - s.from);
+  return 0.15 + 0.85 * ((v - s.from) / span);
+}
+
 // Kiesbare gobo's voor de Programmer (unieke afbeeldingen; anders het standaardwiel)
 export function goboChoices(type) {
   const out = [];
