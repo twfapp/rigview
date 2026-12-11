@@ -293,6 +293,7 @@ export function buildFixture(o, type) {
   };
 
   let lensY = 0.2, lensR = 0.08, pivotY = 0.2;
+  let heads = null; // meerdere losse koppen (bar4)
   const k = type.kind;
 
   if (isMoving(type)) {
@@ -358,30 +359,36 @@ export function buildFixture(o, type) {
     }
   } else if (type.shape === 'bar4') {
     // Balk met 4 losse spotjes (Ayra Compar Kit JR, handleiding: 606 × 97 × 214 mm):
-    // klem in het midden, platte balk met display, per spotje een U-beugeltje met een korte ronde kop.
+    // klem in het midden, platte balk met display. Elk spotje hangt in een eigen U-beugeltje en is een
+    // eigen kop met eigen richting, bundel en kleur (zie heads[] hieronder).
     add(mount, new THREE.CylinderGeometry(0.022, 0.022, 0.05, 12), METAL(), [0, 0.025, 0]);
     const L = 0.606, D = 0.097, barH = 0.045;
     add(mount, rbox(L, barH, D, 0.012), body, [0, 0.05 + barH / 2, 0]);
     add(mount, rbox(0.1, barH * 0.5, 0.004, 0.003), DISPLAY(), [0, 0.05 + barH / 2, D / 2 + 0.002]);
     for (const sx of [-1, 1]) add(mount, rbox(0.006, barH * 0.6, D * 0.9, 0.002), dark, [sx * (L / 2 + 0.002), 0.05 + barH / 2, 0]);
     pivotY = 0.05 + barH + 0.06;
-    yoke.position.y = pivotY;
-    mount.add(yoke);
-    yoke.add(head);
-    const xs = [-0.225, -0.075, 0.075, 0.225];
     const r = 0.042, len = 0.085;
-    for (const x of xs) {
-      // U-beugeltje vanaf de balk
-      for (const s of [-1, 1]) add(yoke, rbox(0.008, 0.07, 0.022, 0.003), dark, [x + s * (r + 0.008), -0.035, 0]);
-      add(yoke, new THREE.CylinderGeometry(0.01, 0.01, 0.006, 12), METAL(), [x + (r + 0.013), 0, 0], [0, 0, Math.PI / 2]);
-      // kop met koelribben, frontring en lens
-      add(head, new THREE.CylinderGeometry(r, r * 0.92, len, 28), body, [x, 0, 0]);
-      for (let i = 0; i < 3; i++) add(head, new THREE.TorusGeometry(r * 1.02, 0.005, 6, 28).rotateX(Math.PI / 2), dark, [x, -len / 2 + 0.01 + i * 0.014, 0]);
-      add(head, new THREE.TorusGeometry(r, 0.006, 8, 28).rotateX(Math.PI / 2), METAL(), [x, len / 2, 0]);
-      add(head, new THREE.CylinderGeometry(r * 0.82, r * 0.82, 0.006, 28), GLASS(), [x, len / 2 + 0.002, 0]);
-      add(head, new THREE.CylinderGeometry(r * 0.6, r * 0.6, 0.006, 24), lensMat, [x, len / 2 + 0.005, 0]);
-    }
     lensY = len / 2 + 0.006; lensR = 0.03;
+    heads = [];
+    [-0.225, -0.075, 0.075, 0.225].forEach((x, idx) => {
+      const hy = idx === 0 ? yoke : new THREE.Group();
+      const hh = idx === 0 ? head : new THREE.Group();
+      const lm = idx === 0 ? lensMat : new THREE.MeshBasicMaterial({ color: 0x111111, toneMapped: false });
+      hy.position.set(x, pivotY, 0);
+      mount.add(hy); hy.add(hh);
+      // U-beugeltje vanaf de balk (draait mee met pan), kop kantelt erin (tilt)
+      for (const s of [-1, 1]) add(hy, rbox(0.008, 0.07, 0.022, 0.003), dark, [s * (r + 0.008), -0.035, 0]);
+      add(hy, new THREE.CylinderGeometry(0.01, 0.01, 0.006, 12), METAL(), [r + 0.013, 0, 0], [0, 0, Math.PI / 2]);
+      add(hh, new THREE.CylinderGeometry(r, r * 0.92, len, 28), body, [0, 0, 0]);
+      for (let i = 0; i < 3; i++) add(hh, new THREE.TorusGeometry(r * 1.02, 0.005, 6, 28).rotateX(Math.PI / 2), dark, [0, -len / 2 + 0.01 + i * 0.014, 0]);
+      add(hh, new THREE.TorusGeometry(r, 0.006, 8, 28).rotateX(Math.PI / 2), METAL(), [0, len / 2, 0]);
+      add(hh, new THREE.CylinderGeometry(r * 0.82, r * 0.82, 0.006, 28), GLASS(), [0, len / 2 + 0.002, 0]);
+      add(hh, new THREE.CylinderGeometry(r * 0.6, r * 0.6, 0.006, 24), lm, [0, len / 2 + 0.005, 0]);
+      if (idx === 0) { heads.push({ yoke, head, emitter, lensMat, lensR }); return; }
+      const em = new THREE.Object3D(); em.position.y = lensY + 0.006; hh.add(em);
+      mergeByMaterial(hy, lm); mergeByMaterial(hh, lm);
+      heads.push({ yoke: hy, head: hh, emitter: em, lensMat: lm, lensR });
+    });
   } else {
     // conventioneel/LED: klem + beugel + behuizing
     add(mount, new THREE.CylinderGeometry(0.022, 0.022, 0.07, 12), METAL(), [0, 0.035, 0]);
@@ -463,7 +470,7 @@ export function buildFixture(o, type) {
     mount.scale.setScalar(modelScale);
   }
 
-  return { root, mount, yoke, head, emitter, lensMat, lensR, meshes, modelScale };
+  return { root, mount, yoke, head, emitter, lensMat, lensR, meshes, modelScale, heads };
 }
 
 // Tribune: oplopende rijen met stoelen (stoelen als één InstancedMesh → licht voor de grafische kaart).

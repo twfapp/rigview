@@ -30,6 +30,7 @@ export function commands() {
   const acct = accountStatus();
   return [
     // ---------- Bestand ----------
+    { menu: 'Bestand', label: 'Beginscherm (kies je show)…', key: `⇧${M}O`, run: () => import('../ui/startScreen.js').then((m) => m.showStart({ restored: true })), kw: 'start welkom recent shows kiezen' },
     { menu: 'Bestand', label: 'Nieuw ontwerp', key: `${M}N`, run: actions.newDoc, kw: 'leeg begin' },
     { menu: 'Bestand', label: 'Openen…', key: `${M}O`, run: actions.open, kw: 'rigview bestand laden' },
     { menu: 'Bestand', label: 'Opslaan', key: `${M}S`, run: () => saveDoc(), sep: true },

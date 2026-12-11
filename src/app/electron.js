@@ -41,7 +41,7 @@ export function initElectron() {
       printMaten: () => import('../io/printPlan.js').then((m) => m.printPlan({ only: ['maten', 'truss'] })),
       exportMagicQ: actions.exportMagicQ, hogPatch: actions.hogPatch,
       cut: cutSel, copy: copySel, paste: () => paste(), delete: actions.remove, findFixture: () => actions.showPanel('lib'),
-      new: newDoc, open: actions.open, save: () => saveDoc(), saveAs: () => saveDoc({ saveAs: true }), exportPatch, screenshot,
+      new: newDoc, open: actions.open, start: () => import('../ui/startScreen.js').then((m) => m.showStart({ restored: true })), save: () => saveDoc(), saveAs: () => saveDoc({ saveAs: true }), exportPatch, screenshot,
       undo, redo, duplicate: actions.duplicate, selectAll: () => select(fixtures().map((f) => f.id)),
       selectSameType: () => state.selection[0] && import('./actions/changeType.js').then((m) => m.selectSameType(state.selection[0])),
       changeType: () => import('./actions/changeType.js').then((m) => m.changeTypeDialog()),

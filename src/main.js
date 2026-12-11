@@ -104,5 +104,6 @@ setTimeout(() => import('./app/actions/realModels.js').then((m) => m.upgradeReal
 if (isElectron) initElectron();
 ctx.viewport.setTool('move');
 
-if (restored) toast('Laatste sessie hersteld');
+// beginscherm: kies je show (verder waar je was, recent, openen of nieuw)
+import('./ui/startScreen.js').then((m) => m.showStart({ restored })).catch(() => { if (restored) toast('Laatste sessie hersteld'); });
 setTimeout(() => ctx.viewport.frameObjects(), 60);

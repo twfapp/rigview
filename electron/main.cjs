@@ -55,6 +55,7 @@ function buildMenu() {
       { role: 'quit', label: 'Stop RigView' }] }] : []),
     { label: 'Bestand', submenu: [
       ...(isMac ? [] : [{ label: 'Instellingen…', accelerator: 'Ctrl+,', click: cmd('settings') }, { type: 'separator' }]),
+      { label: 'Beginscherm (kies je show)…', accelerator: 'Shift+CmdOrCtrl+O', click: cmd('start') },
       { label: 'Nieuw', accelerator: 'CmdOrCtrl+N', click: cmd('new') },
       { label: 'Openen…', accelerator: 'CmdOrCtrl+O', click: cmd('open') },
       { type: 'separator' },
@@ -163,6 +164,40 @@ ipcMain.handle('dmx:configure', (_e, cfg) => { receiver.configure(cfg); return t
 ipcMain.handle('dmx:sacnUniverses', (_e, list) => { receiver.setSacnUniverses(list); return true; });
 ipcMain.handle('dmx:interfaces', () => receiver.interfaces());
 
+// ---------- recente shows (voor het beginscherm) ----------
+const recentFile = () => path.join(app.getPath('userData'), 'recente-shows.json');
+function readRecent() { try { return JSON.parse(fs.readFileSync(recentFile(), 'utf8')).filter((p) => typeof p === 'string'); } catch (e) { return []; } }
+function addRecent(p) {
+  const l = [p, ...readRecent().filter((x) => x !== p)].slice(0, 15);
+  try { fs.writeFileSync(recentFile(), JSON.stringify(l)); } catch (e) { /* negeren */ }
+  try { app.addRecentDocument(p); } catch (e) { /* negeren */ }
+}
+// shows die los in Documenten / Bureaublad staan (ook als ze nog nooit via RigView geopend zijn)
+function looseShows() {
+  const home = require('os').homedir();
+  const out = [];
+  for (const d of ['Documents', 'Desktop']) {
+    try { for (const f of fs.readdirSync(path.join(home, d))) if (/\.rigview$/i.test(f)) out.push(path.join(home, d, f)); } catch (e) { /* geen toegang */ }
+  }
+  return out;
+}
+function showInfo(p, recent) {
+  let st = null; try { st = fs.statSync(p); } catch (e) { /* weg */ }
+  return { path: p, name: path.basename(p).replace(/\.(rigview|json)$/i, ''), folder: path.dirname(p).replace(require('os').homedir(), '~'), mtime: st ? st.mtimeMs : null, exists: !!st, recent };
+}
+ipcMain.handle('shows:list', () => {
+  const rec = readRecent();
+  const list = rec.map((p) => showInfo(p, true));
+  for (const p of looseShows()) if (!rec.includes(p)) list.push(showInfo(p, false));
+  return list.filter((x) => x.exists || x.recent);
+});
+ipcMain.handle('shows:open', (_e, p) => {
+  // alleen shows uit de lijst hierboven openen
+  if (!readRecent().includes(p) && !looseShows().includes(p)) return null;
+  try { const text = fs.readFileSync(p, 'utf8'); addRecent(p); return { path: p, text }; } catch (e) { return null; }
+});
+ipcMain.handle('shows:forget', (_e, p) => { try { fs.writeFileSync(recentFile(), JSON.stringify(readRecent().filter((x) => x !== p))); } catch (e) { /* negeren */ } return true; });
+
 ipcMain.handle('file:open', async () => {
   const r = await dialog.showOpenDialog(win, {
     title: 'Ontwerp openen',
@@ -171,6 +206,7 @@ ipcMain.handle('file:open', async () => {
   });
   if (r.canceled || !r.filePaths[0]) return null;
   const p = r.filePaths[0];
+  addRecent(p);
   return { path: p, text: fs.readFileSync(p, 'utf8') };
 });
 
@@ -197,6 +233,7 @@ ipcMain.handle('file:save', async (_e, { path: p, text, saveAs, defaultName }) =
     target = r.filePath;
   }
   fs.writeFileSync(target, text, 'utf8');
+  addRecent(target);
   backup(text, path.basename(target, '.rigview'));
   return { path: target };
 });

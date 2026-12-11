@@ -247,13 +247,28 @@ export function initRight(actions) {
     // Richten & kleur voor fixtures
     if (o.type === 'fixture') {
       if (!isMoving(t)) {
-        const aim = h('div', { class: 'sec' }, h('h4', {}, 'Richten'),
+        const aim = t.shape === 'bar4' ? null : h('div', { class: 'sec' }, h('h4', {}, 'Richten'),
           o.focus ? row('Richtpunt', vec3(o.focus, (v) => updateObject(o.id, { focus: v }, { label: 'Richtpunt' })))
             : h('div', { class: 'hint', style: { marginBottom: '6px' } }, 'Geen richtpunt; de lamp wijst recht uit de beugel.'),
           h('div', { class: 'btns', style: { marginTop: '8px' } },
             h('button', { class: 'btn primary sm', onclick: () => actions.aimSelected() }, icon('target'), 'Klik om te richten'),
             o.focus ? h('button', { class: 'btn sm', onclick: () => updateObject(o.id, { focus: null }, { label: 'Richtpunt gewist' }) }, 'Wissen') : null));
-        out.push(aim);
+        if (aim) out.push(aim);
+        // losse koppen (Compar Kit JR): per spot een eigen richting
+        if (t.shape === 'bar4') {
+          const cur = [0, 1, 2, 3].map((k) => ({ pan: 0, tilt: 0, ...((o.headAim || [])[k] || {}) }));
+          const setHead = (k, key, val) => { const n = cur.map((x) => ({ ...x })); n[k][key] = val; updateObject(o.id, { headAim: n }, { label: `Richting spot ${k + 1}` }); };
+          const preset = (arr, label) => updateObject(o.id, { headAim: arr }, { label });
+          const deg = (k, key, min, max) => numInput({ value: cur[k][key], step: 1, decimals: 0, unit: '°', min, max, onChange: (v) => setHead(k, key, v) });
+          out.push(h('div', { class: 'sec' }, h('h4', {}, 'Richting per spot'),
+            h('div', { class: 'hint', style: { marginBottom: '6px' } }, 'Elke spot staat in een eigen beugel. Kantelen = in de beugel, draaien = de beugel rond.'),
+            row('', h('div', { class: 'vec' }, h('span', { class: 'hint' }, 'Kantelen'), h('span', { class: 'hint' }, 'Draaien'))),
+            ...[0, 1, 2, 3].map((k) => row(`Spot ${k + 1}`, h('div', { class: 'vec' }, deg(k, 'tilt', -110, 110), deg(k, 'pan', -180, 180)))),
+            h('div', { class: 'btns', style: { marginTop: '8px' } },
+              h('button', { class: 'btn sm', onclick: () => preset([0, 1, 2, 3].map(() => ({ pan: 0, tilt: 0 })), 'Spots recht') }, 'Alles recht'),
+              h('button', { class: 'btn sm', onclick: () => preset([-36, -12, 12, 36].map((a) => ({ pan: 90, tilt: a })), 'Spots als waaier') }, 'Waaier'),
+              h('button', { class: 'btn sm', onclick: () => preset([30, -30, 30, -30].map((a) => ({ pan: 0, tilt: a })), 'Spots kruislings') }, 'Om en om'))));
+        }
       }
       const hasColor = t.channels.some((c) => ['red', 'cyan', 'colorWheel'].includes(c.attr));
       if (!hasColor) {

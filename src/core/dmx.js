@@ -77,7 +77,11 @@ function baseColor(type, obj) {
 const out = { intensity: 0, color: [1, 1, 1], pan: 0, tilt: 0, beam: 20, live: false, gobo: null, gobo2: null, goboSpin: 0, prism: false, prismFacets: 0, prismLinear: false, prismSpin: 0, iris: 1, frost: 0, focus: null };
 
 // Geeft een (hergebruikt) object terug: intensity 0..1, color rgb 0..1, pan/tilt in graden, beam in graden
-export function fixtureOutput(obj, timeSec) {
+// kleurkanalen die per kop/cel herhaald worden (bv. Compar Kit JR 18 kanalen: R G B W × 4)
+const CELL_ATTRS = new Set(['red', 'green', 'blue', 'white', 'amber', 'uv', 'lime', 'cyan', 'magenta', 'yellow']);
+
+// cell: welke kop (0, 1, 2, ...) bij een lamp met meerdere losse koppen; null = gewone lamp
+export function fixtureOutput(obj, timeSec, cell = null) {
   const type = getType(obj.typeId);
   const uni = obj.universe && universes.get(obj.universe);
   const live = !!(uni && obj.address && performance.now() - uni.last < LIVE_TIMEOUT && !state.doc.settings.ignoreLive);
@@ -119,8 +123,12 @@ export function fixtureOutput(obj, timeSec) {
   const v = {};
   let dims = null; // alle dimmerkanalen (master + per cel)
   let bl = null; // framing
+  // per kop: van herhaalde kleurkanalen alleen het kanaal van deze kop nemen
+  let cellPick = null;
+  if (cell != null) { cellPick = {}; chs.forEach((c, i) => { if (CELL_ATTRS.has(c.attr)) (cellPick[c.attr] || (cellPick[c.attr] = [])).push(i); }); }
   for (let i = 0; i < chs.length; i++) {
     let a = chs[i].attr;
+    if (cellPick && cellPick[a] && cellPick[a].length > cell && i !== cellPick[a][cell]) continue;
     const lbl = String(chs[i].label || '');
     // kanalen die dezelfde functie delen uit elkaar houden (2e wiel, prismarotatie, lineair prisma)
     // framing-blades: "Blade 1A", "Frame 2 Pos", "Framing shutter 3 Movement", "Blade rotation", ...

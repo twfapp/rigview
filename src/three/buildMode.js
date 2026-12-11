@@ -132,7 +132,7 @@ export const buildModeMethods = {
   // richtlijn van conventionele fixture naar zijn richtpunt (alleen in bouwstand)
   _updateFocusLine(v, pos, dir) {
     const o = v.obj;
-    const want = !v.moving && !!o.focus && state.doc.settings.focusLines !== false && !o.hidden;
+    const want = !v.moving && v.headIndex == null && !!o.focus && state.doc.settings.focusLines !== false && !o.hidden;
     if (!want) { if (v.focusLine) v.focusLine.visible = false; return; }
     if (!v.focusLine) {
       const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);

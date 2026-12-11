@@ -76,6 +76,11 @@ export const viewsMethods = {
     if (v.glow) v.glow.material.dispose();
     if (v.lensMat) v.lensMat.dispose();
     if (v.focusLine) { this.scene.remove(v.focusLine); v.focusLine.geometry.dispose(); }
+    for (const sv of v.subs || []) {
+      sv.beam.material.dispose(); this.scene.remove(sv.pool); sv.pool.geometry.dispose(); sv.pool.material.dispose();
+      sv.glow.material.dispose(); sv.lensMat.dispose();
+      if (sv.focusLine) { this.scene.remove(sv.focusLine); sv.focusLine.geometry.dispose(); }
+    }
     this.views.delete(id);
   },
 
@@ -162,8 +167,20 @@ export const viewsMethods = {
     label.position.set(0, 0, 0);
     f.root.add(label);
 
+    // meerdere losse koppen (Compar Kit JR): kop 1 is de fixture zelf, kop 2..n krijgen een eigen
+    // bundel, lichtvlek en gloed (zelfde velden als een view, zodat de render-code ze gewoon meeneemt)
+    const subs = (f.heads || []).slice(1).map((hd, i) => {
+      const b = createBeam(); b.userData.objId = o.id; b.scale.setScalar(1 / (f.modelScale || 1)); b.raycast = () => {};
+      hd.emitter.add(b);
+      const pl = createPool(); pl.userData.objId = o.id; pl.visible = false; this.scene.add(pl);
+      const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }));
+      gl.scale.setScalar(hd.lensR * 6); gl.raycast = () => {}; gl.renderOrder = 11; hd.emitter.add(gl);
+      return { ...hd, mount: f.mount, root: f.root, modelScale: f.modelScale, headIndex: i + 1, obj: o, type, beam: b, pool: pl, glow: gl, goboAngle: 0,
+        moving: false, dirtyBeam: true, lastDir: new THREE.Vector3(), beamLen: 10, out: { intensity: 0, color: new THREE.Color(), beam: 20 } };
+    });
+
     return {
-      ...f, obj: o, type, beam, pool, goboAngle: 0, glow, label, labelEl: div,
+      ...f, obj: o, type, beam, pool, goboAngle: 0, glow, label, labelEl: div, subs, headIndex: f.heads ? 0 : null,
       moving: isMoving(type), dirtyBeam: true,
       lastDir: new THREE.Vector3(), beamLen: 10, out: { intensity: 0, color: new THREE.Color(), beam: 20 },
     };

@@ -50,130 +50,12 @@ export const fixtureRenderMethods = {
     for (const v of this.views.values()) {
       if (v.obj.type !== 'fixture') continue;
       const o = v.obj;
-      const out = fixtureOutput(o, t);
-      // richting
-      let pan = out.pan, tilt = out.tilt;
-      if (!v.moving) {
-        if (o.focus) {
-          const a = this.aimAngles(o.id, o.focus);
-          if (a) { pan = a.pan; tilt = a.tilt; }
-        } else { pan = o.aimPan ?? 0; tilt = o.aimTilt ?? 0; }
+      const wasDirty = v.dirtyBeam;
+      this._updateHead(v, o, fixtureOutput(o, t, v.headIndex), build, haze, tmpDir, candidates);
+      for (const sv of v.subs || []) {
+        if (wasDirty) sv.dirtyBeam = true;
+        this._updateHead(sv, o, fixtureOutput(o, t, sv.headIndex), build, haze, tmpDir, candidates);
       }
-      if (v.gdtfAxes) { v.yoke.rotation.z = -pan * DEG; v.head.rotation.x = tilt * DEG; }
-      else { v.yoke.rotation.y = pan * DEG; v.head.rotation.x = tilt * DEG; }
-
-      const I = o.hidden ? 0 : out.intensity;
-      v.out.intensity = I;
-      v.out.color.setRGB(out.color[0], out.color[1], out.color[2]);
-      v.out.beam = out.beam;
-
-      // lens
-      v.lensMat.color.copy(v.out.color).multiplyScalar(build ? 0.12 + I * 0.9 : 0.04 + I * 1.6); // niet te fel: anders maakt de bloom er een blokje van
-      v.glow.material.color.copy(v.out.color).multiplyScalar(I * 1.1);
-      v.glow.visible = !build && I > 0.01;
-
-      // bundel
-      v.emitter.updateWorldMatrix(true, false);
-      const pos = v.emitter.getWorldPosition(this._tmpV2);
-      tmpDir.set(0, 1, 0).transformDirection(v.emitter.matrixWorld);
-      if (v.dirtyBeam || tmpDir.distanceToSquared(v.lastDir) > 1e-6 || !v.lastPos || pos.distanceToSquared(v.lastPos) > 1e-6) {
-        this.raycaster.set(pos, tmpDir);
-        this.raycaster.near = 0.05; this.raycaster.far = 60;
-        const hit = this.raycaster.intersectObjects(this.solids, false)[0];
-        // Kegel ruim voorbij het raakpunt laten lopen; de shader knipt hem zacht af op het vlak.
-        // (Bij een schuin vlak raakt de ene kant van de kegel eerder dan de andere.)
-        const u0 = v.beam.material.uniforms;
-        if (hit && hit.face) {
-          const nrm = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
-          if (nrm.dot(tmpDir) > 0) nrm.negate();
-          v.hitPoint = (v.hitPoint || new THREE.Vector3()).copy(hit.point);
-          v.hitNormal = (v.hitNormal || new THREE.Vector3()).copy(nrm);
-          v.hitDist = hit.distance;
-          v.hitObj = hit.object;
-          u0.uPlane.value.set(nrm.x, nrm.y, nrm.z, -nrm.dot(hit.point));
-          u0.uHasPlane.value = 1;
-          v.beamLen = Math.min(80, hit.distance * 2.5 + 2);
-        } else {
-          u0.uHasPlane.value = 0;
-          v.beamLen = 40;
-          v.hitPoint = null;
-          v.hitObj = null;
-        }
-        v.lastDir.copy(tmpDir);
-        v.lastPos = (v.lastPos || new THREE.Vector3()).copy(pos);
-        v.dirtyBeam = false;
-      }
-      const u = v.beam.material.uniforms;
-      const half = Math.min(80, out.beam) / 2 * DEG;
-      u.uLen.value = v.beamLen;
-      u.uTan.value = Math.tan(half);
-      u.uLens.value = v.lensR * 0.9 * (v.modelScale || 1);
-      u.uColor.value.copy(v.out.color);
-      const narrowBoost = Math.min(3, Math.sqrt(20 / Math.max(2, out.beam)));
-      u.uIntensity.value = I * narrowBoost * Math.min(2, (v.type.lumens || 5000) / 8000 + 0.4);
-      u.uHaze.value = haze;
-      u.uEdge.value = v.type.edge ?? 0.3;
-      v.beam.visible = I > 0.003 && haze > 0.001;
-
-      // gobo's (textuur laden zodra nodig) + rotatie
-      // nieuwe gobo nog aan het laden? Dan de vorige laten staan (anders flitst kort de open bundel)
-      const gEntry = out.gobo ? goboTexture(out.gobo) : null;
-      let gTex = gEntry && gEntry.ready ? gEntry.tex : null;
-      if (out.gobo && !gTex) gTex = v.lastGTex || null;
-      v.lastGTex = out.gobo ? gTex : null;
-      const g2Entry = out.gobo2 ? goboTexture(out.gobo2) : null;
-      let g2Tex = g2Entry && g2Entry.ready ? g2Entry.tex : null;
-      if (out.gobo2 && !g2Tex) g2Tex = v.lastG2Tex || null;
-      v.lastG2Tex = out.gobo2 ? g2Tex : null;
-      // gobo-rotatie: vaste stand (index) of draaien met de snelheid van de tafel
-      if (out.goboIndex != null) v.goboAngle = out.goboIndex;
-      else v.goboAngle += (out.goboSpin || 0) * (this._frameDt || 0.016);
-      // prisma: meerdere beelden van dezelfde gobo, draaiend of op een vaste stand
-      // prisma: vaste stand (index) of draaien; 'stop' houdt de huidige stand vast
-      if (out.prismIndex != null) v.prismAngle = out.prismIndex;
-      else v.prismAngle = (v.prismAngle || 0) + (out.prismSpin || 0) * (this._frameDt || 0.016);
-      const facets = out.prism ? out.prismFacets : 0;
-      const pAngle = v.prismAngle;
-      const env = setFacets(u, facets, out.prismLinear, pAngle);
-      u.uEnv.value = env;
-      u.uHasGobo.value = gTex ? 1 : 0;
-      if (gTex) u.uGobo.value = gTex;
-      u.uHasGobo2.value = g2Tex ? 1 : 0;
-      if (g2Tex) u.uGobo2.value = g2Tex;
-      // gobo shake: snel heen en weer om de huidige stand (±14°), 3–9 keer per seconde
-      if (out.goboShake) { v.shakeT = (v.shakeT || 0) + (this._frameDt || 0.016) * (3 + 6 * out.goboShake) * Math.PI * 2; v.goboShakeOff = Math.sin(v.shakeT) * 0.24; }
-      else v.goboShakeOff = 0;
-      u.uGoboRot.value = v.goboAngle + v.goboShakeOff;
-      // iris snijdt het beeld kleiner, frost (en eventueel focus) maakt het zacht
-      let blur = out.frost || 0;
-      if (out.focus != null && v.hitDist) {
-        const fd = 2 + out.focus * 28; // aanname: focus 0 = dichtbij (2 m), vol = ver (30 m)
-        blur = Math.max(blur, Math.min(1, Math.abs(Math.log(v.hitDist / fd)) * 0.35));
-      }
-      u.uIris.value = out.iris ?? 1;
-      u.uBlur.value = blur;
-      v.animPhase = ((v.animPhase || 0) + (out.animSpeed || 0) * (this._frameDt || 0.016)) % 1000;
-      u.uAnim.value = out.anim ? 1 : 0;
-      u.uAnimPhase.value = v.animPhase;
-      const bl = out.blades;
-      u.uFrames.value = bl ? 1 : 0;
-      if (bl) { u.uBladeA.value.set(...bl.a); u.uBladeB.value.set(...bl.b); u.uBladeRot.value = bl.rot; }
-      // met gobo of prisma: alleen de scherpe gobo-stralen tekenen, geen volle bundel eromheen
-      u.uMarch.value = gTex || g2Tex || facets > 1 || out.anim || out.blades || (out.iris ?? 1) < 0.97 ? 1 : 0;
-      const ql = state.doc?.settings?.quality || 'medium';
-      u.uSteps.value = (ql === 'low' ? 14 : ql === 'high' || ql === 'ultra' ? 32 : 22) * (facets > 1 ? 0.8 : 1);
-      v.fx = { gTex, g2Tex, facets, linear: out.prismLinear, pAngle, iris: out.iris ?? 1, blur, anim: !!out.anim, animPhase: v.animPhase, blades: out.blades };
-
-      // lichtvlek op het oppervlak
-      this._updatePool(v, I, out, half, pos, tmpDir, gTex, build);
-
-      if (build) { this._updateFocusLine(v, pos, tmpDir); continue; }
-      if (v.focusLine) v.focusLine.visible = false;
-      // bij gobo/prisma doet de lichtvlek het patroon. Met een gobo de echte lamp helemaal uit:
-      // anders staat er een ronde spot achter het gobobeeld (Floris: "geen spot achter de gobo")
-      const gob = v.fx && (v.fx.gTex || v.fx.g2Tex);
-      const dim = gob ? 0 : v.fx && v.fx.blades ? 0.03 : v.fx && (v.fx.facets > 1 || v.fx.anim) ? 0.12 : 1;
-      if (I > 0.003 && dim > 0) candidates.push({ v, score: I * (v.type.lumens || 5000), pos: pos.clone(), dir: tmpDir.clone(), half, dim });
     }
 
     // lichtpool toewijzen
@@ -194,6 +76,137 @@ export const fixtureRenderMethods = {
       const cd = (lumens / solid) * 0.0016; // de lichtvlek (pool) doet de rest
       l.intensity = Math.min(6000, cd) * c.v.out.intensity * c.dim;
     }
+  },
+
+  // één lichtbron bijwerken: een gewone fixture, of één kop van een fixture met meerdere koppen
+  _updateHead(v, o, out, build, haze, tmpDir, candidates) {
+    // richting
+    let pan = out.pan, tilt = out.tilt;
+    if (v.headIndex != null) {
+      // losse koppen (Compar Kit JR): elke spot zijn eigen richting t.o.v. de balk (geen richtpunt)
+      const ha = (o.headAim || [])[v.headIndex] || {};
+      pan = ha.pan || 0; tilt = ha.tilt || 0;
+    } else if (!v.moving) {
+      if (o.focus) {
+        const a = this.aimAngles(o.id, o.focus);
+        if (a) { pan = a.pan; tilt = a.tilt; }
+      } else { pan = o.aimPan ?? 0; tilt = o.aimTilt ?? 0; }
+    }
+    if (v.gdtfAxes) { v.yoke.rotation.z = -pan * DEG; v.head.rotation.x = tilt * DEG; }
+    else { v.yoke.rotation.y = pan * DEG; v.head.rotation.x = tilt * DEG; }
+
+    const I = o.hidden ? 0 : out.intensity;
+    v.out.intensity = I;
+    v.out.color.setRGB(out.color[0], out.color[1], out.color[2]);
+    v.out.beam = out.beam;
+
+    // lens
+    v.lensMat.color.copy(v.out.color).multiplyScalar(build ? 0.12 + I * 0.9 : 0.04 + I * 1.6); // niet te fel: anders maakt de bloom er een blokje van
+    v.glow.material.color.copy(v.out.color).multiplyScalar(I * 1.1);
+    v.glow.visible = !build && I > 0.01;
+
+    // bundel
+    v.emitter.updateWorldMatrix(true, false);
+    const pos = v.emitter.getWorldPosition(this._tmpV2);
+    tmpDir.set(0, 1, 0).transformDirection(v.emitter.matrixWorld);
+    if (v.dirtyBeam || tmpDir.distanceToSquared(v.lastDir) > 1e-6 || !v.lastPos || pos.distanceToSquared(v.lastPos) > 1e-6) {
+      this.raycaster.set(pos, tmpDir);
+      this.raycaster.near = 0.05; this.raycaster.far = 60;
+      const hit = this.raycaster.intersectObjects(this.solids, false)[0];
+      // Kegel ruim voorbij het raakpunt laten lopen; de shader knipt hem zacht af op het vlak.
+      // (Bij een schuin vlak raakt de ene kant van de kegel eerder dan de andere.)
+      const u0 = v.beam.material.uniforms;
+      if (hit && hit.face) {
+        const nrm = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+        if (nrm.dot(tmpDir) > 0) nrm.negate();
+        v.hitPoint = (v.hitPoint || new THREE.Vector3()).copy(hit.point);
+        v.hitNormal = (v.hitNormal || new THREE.Vector3()).copy(nrm);
+        v.hitDist = hit.distance;
+        v.hitObj = hit.object;
+        u0.uPlane.value.set(nrm.x, nrm.y, nrm.z, -nrm.dot(hit.point));
+        u0.uHasPlane.value = 1;
+        v.beamLen = Math.min(80, hit.distance * 2.5 + 2);
+      } else {
+        u0.uHasPlane.value = 0;
+        v.beamLen = 40;
+        v.hitPoint = null;
+        v.hitObj = null;
+      }
+      v.lastDir.copy(tmpDir);
+      v.lastPos = (v.lastPos || new THREE.Vector3()).copy(pos);
+      v.dirtyBeam = false;
+    }
+    const u = v.beam.material.uniforms;
+    const half = Math.min(80, out.beam) / 2 * DEG;
+    u.uLen.value = v.beamLen;
+    u.uTan.value = Math.tan(half);
+    u.uLens.value = v.lensR * 0.9 * (v.modelScale || 1);
+    u.uColor.value.copy(v.out.color);
+    const narrowBoost = Math.min(3, Math.sqrt(20 / Math.max(2, out.beam)));
+    u.uIntensity.value = I * narrowBoost * Math.min(2, (v.type.lumens || 5000) / 8000 + 0.4);
+    u.uHaze.value = haze;
+    u.uEdge.value = v.type.edge ?? 0.3;
+    v.beam.visible = I > 0.003 && haze > 0.001;
+
+    // gobo's (textuur laden zodra nodig) + rotatie
+    // nieuwe gobo nog aan het laden? Dan de vorige laten staan (anders flitst kort de open bundel)
+    const gEntry = out.gobo ? goboTexture(out.gobo) : null;
+    let gTex = gEntry && gEntry.ready ? gEntry.tex : null;
+    if (out.gobo && !gTex) gTex = v.lastGTex || null;
+    v.lastGTex = out.gobo ? gTex : null;
+    const g2Entry = out.gobo2 ? goboTexture(out.gobo2) : null;
+    let g2Tex = g2Entry && g2Entry.ready ? g2Entry.tex : null;
+    if (out.gobo2 && !g2Tex) g2Tex = v.lastG2Tex || null;
+    v.lastG2Tex = out.gobo2 ? g2Tex : null;
+    // gobo-rotatie: vaste stand (index) of draaien met de snelheid van de tafel
+    if (out.goboIndex != null) v.goboAngle = out.goboIndex;
+    else v.goboAngle += (out.goboSpin || 0) * (this._frameDt || 0.016);
+    // prisma: meerdere beelden van dezelfde gobo, draaiend of op een vaste stand
+    // prisma: vaste stand (index) of draaien; 'stop' houdt de huidige stand vast
+    if (out.prismIndex != null) v.prismAngle = out.prismIndex;
+    else v.prismAngle = (v.prismAngle || 0) + (out.prismSpin || 0) * (this._frameDt || 0.016);
+    const facets = out.prism ? out.prismFacets : 0;
+    const pAngle = v.prismAngle;
+    const env = setFacets(u, facets, out.prismLinear, pAngle);
+    u.uEnv.value = env;
+    u.uHasGobo.value = gTex ? 1 : 0;
+    if (gTex) u.uGobo.value = gTex;
+    u.uHasGobo2.value = g2Tex ? 1 : 0;
+    if (g2Tex) u.uGobo2.value = g2Tex;
+    // gobo shake: snel heen en weer om de huidige stand (±14°), 3–9 keer per seconde
+    if (out.goboShake) { v.shakeT = (v.shakeT || 0) + (this._frameDt || 0.016) * (3 + 6 * out.goboShake) * Math.PI * 2; v.goboShakeOff = Math.sin(v.shakeT) * 0.24; }
+    else v.goboShakeOff = 0;
+    u.uGoboRot.value = v.goboAngle + v.goboShakeOff;
+    // iris snijdt het beeld kleiner, frost (en eventueel focus) maakt het zacht
+    let blur = out.frost || 0;
+    if (out.focus != null && v.hitDist) {
+      const fd = 2 + out.focus * 28; // aanname: focus 0 = dichtbij (2 m), vol = ver (30 m)
+      blur = Math.max(blur, Math.min(1, Math.abs(Math.log(v.hitDist / fd)) * 0.35));
+    }
+    u.uIris.value = out.iris ?? 1;
+    u.uBlur.value = blur;
+    v.animPhase = ((v.animPhase || 0) + (out.animSpeed || 0) * (this._frameDt || 0.016)) % 1000;
+    u.uAnim.value = out.anim ? 1 : 0;
+    u.uAnimPhase.value = v.animPhase;
+    const bl = out.blades;
+    u.uFrames.value = bl ? 1 : 0;
+    if (bl) { u.uBladeA.value.set(...bl.a); u.uBladeB.value.set(...bl.b); u.uBladeRot.value = bl.rot; }
+    // met gobo of prisma: alleen de scherpe gobo-stralen tekenen, geen volle bundel eromheen
+    u.uMarch.value = gTex || g2Tex || facets > 1 || out.anim || out.blades || (out.iris ?? 1) < 0.97 ? 1 : 0;
+    const ql = state.doc?.settings?.quality || 'medium';
+    u.uSteps.value = (ql === 'low' ? 14 : ql === 'high' || ql === 'ultra' ? 32 : 22) * (facets > 1 ? 0.8 : 1);
+    v.fx = { gTex, g2Tex, facets, linear: out.prismLinear, pAngle, iris: out.iris ?? 1, blur, anim: !!out.anim, animPhase: v.animPhase, blades: out.blades };
+
+    // lichtvlek op het oppervlak
+    this._updatePool(v, I, out, half, pos, tmpDir, gTex, build);
+
+    if (build) { this._updateFocusLine(v, pos, tmpDir); return; }
+    if (v.focusLine) v.focusLine.visible = false;
+    // bij gobo/prisma doet de lichtvlek het patroon. Met een gobo de echte lamp helemaal uit:
+    // anders staat er een ronde spot achter het gobobeeld (Floris: "geen spot achter de gobo")
+    const gob = v.fx && (v.fx.gTex || v.fx.g2Tex);
+    const dim = gob ? 0 : v.fx && v.fx.blades ? 0.03 : v.fx && (v.fx.facets > 1 || v.fx.anim) ? 0.12 : 1;
+    if (I > 0.003 && dim > 0) candidates.push({ v, score: I * (v.type.lumens || 5000), pos: pos.clone(), dir: tmpDir.clone(), half, dim });
   },
 
   _updatePool(v, I, out, half, pos, dir, gTex, build) {
