@@ -7,6 +7,13 @@ import { wheelColor, wheelGobo } from '../core/wheels.js';
 import { canFix, fixGobo, fixColor } from './wheelFix.js';
 import { realModelStatus, fetchRealModel } from '../app/actions/realModels.js';
 
+// Echte naam van de lamp (merk + model + mode) in plaats van alleen de soort ("LED par")
+function lampName(t) {
+  const name = t.name || '';
+  const man = (t.manufacturer || '').trim();
+  return man && !name.toLowerCase().startsWith(man.toLowerCase()) ? `${man} ${name}` : name;
+}
+
 const GELS = [
   ['#ffffff', 'Open wit'], ['#ffd9a8', 'L205 ½ CTO'], ['#ffc27a', 'L204 CTO'], ['#cfe3ff', 'L202 ½ CTB'], ['#9cc2ff', 'L201 CTB'],
   ['#ff2a1a', 'L106 Rood'], ['#ff8a00', 'L105 Oranje'], ['#ffe600', 'L101 Geel'], ['#28e02c', 'L139 Groen'], ['#00d7ff', 'L118 Lichtblauw'],
@@ -133,7 +140,7 @@ export function initRight(actions) {
     const out = [];
     const t = o.type === 'fixture' ? getType(o.typeId) : null;
     out.push(h('div', { class: 'ph' },
-      h('div', { class: 'kind' }, t ? `${KINDS[t.kind]} · ${t.channels.length} kanalen` : TYPE_NAMES[o.type] || o.type),
+      h('div', { class: 'kind', title: t ? KINDS[t.kind] : '' }, t ? `${lampName(t)} · ${t.channels.length} kanalen` : TYPE_NAMES[o.type] || o.type),
       h('div', { class: 'title' }, o.type === 'fixture' ? `${o.fid ?? ''}  ${o.name || t.name}` : (o.name || TYPE_NAMES[o.type]))));
 
     // Algemeen
