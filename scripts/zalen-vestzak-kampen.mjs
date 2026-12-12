@@ -32,13 +32,16 @@ const zijL = pipe('Zijbuis links', [-3.6, 3.6, -1.75], 5.0, [0, 90, 0]);
 const zijR = pipe('Zijbuis rechts', [3.6, 3.6, -1.75], 5.0, [0, 90, 0]);
 
 // ---------- Lampen ----------
+// Nummers en soorten volgens de MA-patch van het theater (foto Floris 12-12-2026):
+// 101-106 Front (profiel), 191-194 Zaal, 201-206 Tegen, 301-306 Fresnel, 307-309 Profiel. Alles in kleur (RGB + amber + lime).
+// Losse techniek (Floris): 4x CLF Hercules (401-404) en 4x Prolights PixieWashXB (501-504).
 const T = {
-  profiel: 'gdtf-DF56BDDB-E119-4D7D-8829-B026D17AF1AB-1ch',    // Prolights EclProfile TWC 36° · 1ch (theater: 1 kanaal, LEE-kleur in de spot)
-  fresnel: 'gdtf-6EDEB3B8-2719-40C1-8AD9-EB2E78FEBDF6-1ch',    // Prolights EclFresnel JTW · 1ch (theater: 1 kanaal, LEE-kleur in de spot)
+  profiel: 'gdtf-DF56BDDB-E119-4D7D-8829-B026D17AF1AB-12ch',   // Prolights EclProfile TWC 36° · 12ch (kleur)
+  fresnel: 'gdtf-6EDEB3B8-2719-40C1-8AD9-EB2E78FEBDF6-12ch',   // Prolights EclFresnel JTW · 12ch (kleur)
   hercules: 'gdtf-61D1809E-D3CA-47C9-9409-218EBBE78C87-12_channel', // CLF Lighting Hercules · 12 channel
   pixie: 'gdtf-07E5F2A8-AB02-45EF-A407-2D6754BBC3B4-13ch',     // Prolights PixieWashXB · 13ch
 };
-const CH = { profiel: 1, fresnel: 1, hercules: 12, pixie: 13 };
+const CH = { profiel: 12, fresnel: 12, hercules: 12, pixie: 13 };
 let addr = 1;
 const fx = (parent, x, kind, fid, name, extra = {}) => {
   const f = add('fixture', { name, parent: parent.id, typeId: T[kind], fid, universe: 1, address: addr, hang: true, position: [x, -0.024, 0], ...extra });
@@ -47,34 +50,31 @@ const fx = (parent, x, kind, fid, name, extra = {}) => {
 };
 // Speelplekken (kan Floris later verschuiven): piano links, zang+gitaar midden, bas rechts
 const P = { piano: [-2.0, 1.3, -2.2], zang: [0, 1.5, -1.6], bas: [2.0, 1.5, -2.2] };
+const warm = { intensity: 0.85, color: '#fff1dc' };
 
-// Front: 6x EclProfile, 3 links + 3 rechts, kruisend (2 per muzikant)
-const fohL = [-3.4, -2.8, -2.2], fohR = [2.2, 2.8, 3.4];
-const doelL = [P.bas, P.zang, P.piano], doelR = [P.bas, P.zang, P.piano];
-fohL.forEach((x, i) => fx(foh, x, 'profiel', 101 + i, `Front L${i + 1}`, { focus: doelL[i], preview: { intensity: 0.85, color: '#fff1dc' } }));
-fohR.forEach((x, i) => fx(foh, x, 'profiel', 104 + i, `Front R${i + 1}`, { focus: doelR[i], preview: { intensity: 0.85, color: '#fff1dc' } }));
+// 101-106 Front: 6x EclProfile op de frontbuis, kruisend (2 per muzikant)
+const front = [[-3.4, P.bas], [-2.8, P.zang], [-2.2, P.piano], [2.2, P.bas], [2.8, P.zang], [3.4, P.piano]];
+front.forEach(([x, doel], i) => fx(foh, x, 'profiel', 101 + i, `Front ${i < 3 ? 'L' : 'R'}${(i % 3) + 1}`, { focus: doel, preview: warm }));
 
-// Zijbuizen: 4x EclFresnel per kant. Buis draait 90°: lokaal x = -(wereld z - (-1.75))
-const zs = [0.2, -1.1, -2.4, -3.7];
-[[zijL, -1, 201], [zijR, 1, 205]].forEach(([p, s, f0]) => zs.forEach((z, i) => {
-  const voor = i < 2; // voorste 2 = zijlicht, achterste 2 = tegenlicht
-  const focus = voor ? [-s * 1.0, 1.2, -1.9] : [-s * 0.6, 1.0, -0.6];
-  fx(p, -(z + 1.75), 'fresnel', f0 + i, `Zij ${s < 0 ? 'L' : 'R'}${i + 1}`, { focus, preview: { intensity: 0.7, color: voor ? '#ffb070' : '#3a5bff' } });
-}));
+// 201-206 Tegen: 3x EclFresnel per zijbuis (layout MA: 3 links, 3 rechts). Buis draait 90°: lokaal x = -(wereld z + 1.75)
+[[zijL, -1, 201], [zijR, 1, 204]].forEach(([p, s, f0]) => [-0.4, -1.75, -3.1].forEach((z, i) =>
+  fx(p, -(z + 1.75), 'fresnel', f0 + i, `Tegen ${s < 0 ? 'L' : 'R'}${i + 1}`, { focus: [-s * 0.8, 1.0, z + 1.2], preview: { intensity: 0.7, color: '#ff5a1e' } })));
 
-// Toplicht: 4x CLF Hercules op roede 3 (boven het midden van het speelvlak)
-[-2.1, -0.7, 0.7, 2.1].forEach((x, i) => fx(roeden[2], x, 'hercules', 301 + i, `Top ${i + 1}`, { focus: [x, 0, -2.2], preview: { intensity: 0.6, color: '#7a3cff' } }));
+// 301-306 Fresnel: 6x EclFresnel als bovenlicht/wash (plek GESCHAT: 3 op roede 2, 3 op roede 5)
+[[roeden[1], 301, -3.2], [roeden[4], 304, -0.8]].forEach(([p, f0, z]) => [-2.0, 0, 2.0].forEach((x, i) =>
+  fx(p, x, 'fresnel', f0 + i, `Fresnel ${f0 - 300 + i}`, { focus: [x, 0, z + (z < -2 ? 1.0 : -1.0)], preview: { intensity: 0.5, color: '#fff1dc' } })));
 
-// Beweging: 4x Prolights PixieWashXB achter op roede 1
-[-2.4, -0.8, 0.8, 2.4].forEach((x, i) => fx(roeden[0], x, 'pixie', 401 + i, `Pixie ${i + 1}`, { preview: { intensity: 0.8, color: '#ff3a8a', tilt: -35, pan: x < 0 ? 20 : -20, zoom: 0.3 } }));
+// 307-309 Profiel: 3x EclProfile als specials op de muzikanten (plek GESCHAT: roede 6)
+[[-2.0, P.piano], [0, P.zang], [2.0, P.bas]].forEach(([x, doel], i) => fx(roeden[5], x, 'profiel', 307 + i, `Profiel ${7 + i}`, { focus: doel, preview: { intensity: 0.6, color: '#fff1dc' } }));
 
-// Zaallicht: 12 LED-downlights in het plafond boven de tribune (3 kolommen x 4 rijen, zie tribunefoto).
-// Eigen universe 2, want zaallicht loopt via het theater.
-let hl = 0;
-for (const z of [2.0, 4.0, 6.0, 8.0]) for (const x of [-2.4, 0, 2.4]) {
-  hl++;
-  add('fixture', { name: `Zaallicht ${hl}`, parent: null, typeId: 'gen-house-led', fid: 900 + hl, universe: 2, address: hl, hang: true, position: [x, H - 0.15, z], preview: { intensity: 0 } });
-}
+// 401-404 Toplicht: CLF Hercules op roede 3 (losse techniek)
+[-2.1, -0.7, 0.7, 2.1].forEach((x, i) => fx(roeden[2], x, 'hercules', 401 + i, `Top ${i + 1}`, { focus: [x, 0, -2.2], preview: { intensity: 0.6, color: '#7a3cff' } }));
+
+// 501-504 Beweging: Prolights PixieWashXB achter op roede 1 (losse techniek)
+[-2.4, -0.8, 0.8, 2.4].forEach((x, i) => fx(roeden[0], x, 'pixie', 501 + i, `Pixie ${i + 1}`, { preview: { intensity: 0.8, color: '#ff3a8a', tilt: -35, pan: x < 0 ? 20 : -20, zoom: 0.3 } }));
+
+// 191-194 Zaallicht: 4 kanalen in de MA-patch (Zaal 1-4), hier 1 lamp per kanaal boven de tribune. Universe 2.
+[2.0, 4.0, 6.0, 8.0].forEach((z, i) => add('fixture', { name: `Zaal ${i + 1}`, parent: null, typeId: 'gen-house-led', fid: 191 + i, universe: 2, address: i + 1, hang: true, position: [0, H - 0.15, z], preview: { intensity: 0 } }));
 
 const doc = {
   app: 'RigView', version: 1, name: 'Vestzaktheater Kampen',
