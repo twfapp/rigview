@@ -8,6 +8,8 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutlinePass } from 'three/examples/jsm/postprocessing/OutlinePass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
@@ -181,6 +183,9 @@ export class Viewport {
     this.bloom = new UnrealBloomPass(size, 0.8, 0.55, 0.82);
     composer.addPass(this.bloom);
     composer.addPass(new OutputPass());
+    // randen gladmaken (truss, lampen): de renderer zelf heeft geen antialias i.v.m. de nabewerking
+    this.fxaa = new ShaderPass(FXAAShader);
+    composer.addPass(this.fxaa);
     this.composer = composer;
   }
 
@@ -191,6 +196,7 @@ export class Viewport {
     this.renderer.domElement.style.height = h + 'px';
     this.labelRenderer.setSize(w, h);
     this.composer.setSize(w, h);
+    if (this.fxaa) { const pr = this.renderer.getPixelRatio(); this.fxaa.material.uniforms.resolution.value.set(1 / (w * pr), 1 / (h * pr)); }
     const q = (QUALITY[state.doc?.settings?.quality] || QUALITY.medium);
     this.bloom.resolution.set(w * q.bloomRes, h * q.bloomRes);
     this.persp.aspect = w / h;
@@ -208,7 +214,8 @@ export class Viewport {
   // Resolutie = kwaliteit × automatische schaal (zakt bij lage fps) × interactie (lager tijdens draaien)
   _applyRes() {
     const q = QUALITY[state.doc?.settings?.quality] || QUALITY.medium;
-    const base = Math.min(q.pixelRatio, window.devicePixelRatio || 1);
+    const dpr = window.devicePixelRatio || 1;
+    const base = Math.min(dpr >= 1.75 ? Math.max(q.pixelRatio, q.retina || 1) : q.pixelRatio, dpr);
     const pr = Math.max(0.5, base * (this._dynScale || 1));
     if (Math.abs(pr - (this._pr || 0)) < 0.01) return;
     this._pr = pr;

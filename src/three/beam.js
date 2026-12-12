@@ -210,7 +210,7 @@ const frag = /* glsl */`
     float ds = (s1 - s0) / N;
     float j = hash(gl_FragCoord.xy);
     // verre bundels iets zachter samplen (scheelt flikkerende lijntjes)
-    gLod = clamp(log2(max(1.0, (s0 + s1) * 0.5 / 7.0)), 0.0, 2.5);
+    gLod = 1.0 + clamp(log2(max(1.0, (s0 + s1) * 0.5 / 7.0)), 0.0, 2.5); // +1: textuur is 1024 (was 512)
     float acc = 0.0;
     for (int i = 0; i < 72; i++) {
       if (float(i) >= N) break;
@@ -347,6 +347,9 @@ const poolFrag = /* glsl */`
     float z = dot(d, uDir);
     if (z <= 0.01) discard;
     vec2 q = vec2(dot(d, uRight), dot(d, uUp)) / (uLensR + z * uTan);
+    // scherpte meeschalen met de grootte op het scherm (juiste mipmap): geen trapjes/gaatjes in kleine gobo's
+    vec2 fq = fwidth(q) * 0.5 * 1024.0;
+    gLod = clamp(log2(max(max(fq.x, fq.y), 1.0)) - 0.6, 0.0, 6.0);
     float g = pattern(q);
     if (g <= 0.0) discard;
     float fall = 1.0 / (1.0 + z * z * 0.015);

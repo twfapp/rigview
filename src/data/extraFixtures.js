@@ -44,9 +44,13 @@ export const EXTRA_FIXTURES = [
     const shutter = [[0, 7, 'closed'], [8, 15, 'open'], [16, 131, 'strobe'], [132, 139, 'open'], [140, 181, 'strobe'], [182, 189, 'open'], [190, 231, 'strobe'], [232, 239, 'open'], [240, 247, 'strobe'], [248, 255, 'open']];
     const wheel = [{ from: 0, to: 15, color: '#ffffff', name: 'Open' }, ...Array.from({ length: 16 }, (_, i) => ({ from: 16 + i * 3, to: 18 + i * 3, name: `Colour ${i + 1}` })),
       { from: 64, to: 127, name: 'Kleurenwiel indexing' }, { from: 128, to: 189, name: 'Rotatie tegen de klok in' }, { from: 190, to: 193, name: 'Stop' }, { from: 194, to: 255, name: 'Rotatie met de klok mee' }];
-    const gobo = [{ from: 0, to: 7, img: null, name: 'Open' }, ...Array.from({ length: 6 }, (_, i) => ({ from: 8 + i * 9, to: 16 + i * 9, name: `Gobo ${i + 1}` })), { from: 62, to: 67, name: 'Gobo 7' },
+    // Gobo-afbeeldingen: overgetrokken uit de Bax Music-demovideo van de ERO 150BSW MKII (scripts/ero-gobos).
+    // Namen vast wiel volgens het officiële GDTF-profiel; maten van de beam reducers gemeten in de video.
+    const A = (f) => `Ayra/ero-150bsw-${f}.metal.svg`;
+    const fixNames = ['Beam 1/4', 'Beam 2/4', 'Beam 3/4', 'Beam 4/4', 'Bio', 'Radial shard'];
+    const gobo = [{ from: 0, to: 7, img: null, name: 'Open' }, ...fixNames.map((n, i) => ({ from: 8 + i * 9, to: 16 + i * 9, img: A(`vast-${i + 1}`), name: n })), { from: 62, to: 67, name: 'Gobo 7' },
       { from: 68, to: 127, name: 'Gobo 1-7 shake' }, { from: 128, to: 189, name: 'Wielrotatie' }, { from: 190, to: 193, name: 'Stop' }, { from: 194, to: 255, name: 'Wielrotatie' }];
-    const gobo2 = [{ from: 0, to: 7, img: null, name: 'Open' }, ...Array.from({ length: 6 }, (_, i) => ({ from: 8 + i * 9, to: 16 + i * 9, name: `Rotating gobo ${i + 1}` })),
+    const gobo2 = [{ from: 0, to: 7, img: null, name: 'Open' }, ...Array.from({ length: 6 }, (_, i) => ({ from: 8 + i * 9, to: 16 + i * 9, img: A(`rot-${i + 1}`), name: `Rotating gobo ${i + 1}` })),
       { from: 62, to: 127, name: 'Gobo 1-6 shake' }, { from: 128, to: 189, name: 'Wielrotatie' }, { from: 190, to: 193, name: 'Stop' }, { from: 194, to: 255, name: 'Wielrotatie' }];
     const common = { beam: { min: 11, max: 11 }, shutterMap: shutter, wheel, gobo, gobo2, prismMap: [{ from: 0, to: 7, facets: 0 }, { from: 8, to: 255, facets: 3 }], frostFrom: 129, exact: true };
     const mid = [['none', 'Show mode'], ['none', 'Pan/Tilt macro'], ['none', 'Macro speed'], ['colorWheel', 'Colour wheel'],

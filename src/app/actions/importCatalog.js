@@ -53,6 +53,24 @@ export async function refreshCatalogTypes() {
     n.name = fresh.name; // modelnaam volgt de catalogus (bv. 'ERO 150BSW (MKII)'), zodat modes onder één lamp staan
     upd.push(n);
   }
-  if (upd.length) { addToLibrary(upd); rebuildTypes(); emit('doc', { reason: 'types' }); emit('library'); }
-  return upd.length;
+  if (upd.length) addToLibrary(upd);
+  // dubbele kopieën (zelfde catalogus-mode onder een oud id) opruimen; lampen in het ontwerp gaan naar het actuele id
+  const { saveLibrary } = await import('../../core/userLibrary.js');
+  const all = loadLibrary(); const keep = new Map(); const alias = new Map();
+  for (const t of all) {
+    if (!t.catalog?.id) continue;
+    const k = `${t.catalog.id}|${t.name}|${t.channels.length}`;
+    const cur = keep.get(k);
+    if (!cur) { keep.set(k, t); continue; }
+    const entry = cat.byId.get(t.catalog.id);
+    const ids = new Set(entry ? catalogTypes(entry).map((x) => x.id) : []);
+    const [win, lose] = ids.has(t.id) && !ids.has(cur.id) ? [t, cur] : [cur, t];
+    keep.set(k, win); alias.set(lose.id, win.id);
+  }
+  if (alias.size) {
+    saveLibrary(all.filter((t) => !alias.has(t.id)));
+    for (const o of state.doc.objects) if (alias.has(o.typeId)) o.typeId = alias.get(o.typeId);
+  }
+  if (upd.length || alias.size) { rebuildTypes(); emit('doc', { reason: 'types' }); emit('library'); }
+  return upd.length + alias.size;
 }
