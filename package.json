@@ -1,7 +1,7 @@
 {
   "name": "rigview",
   "productName": "RigView",
-  "version": "1.1.18",
+  "version": "1.1.19",
   "description": "RigView – 3D lichtontwerp en live visualizer voor Hog 4 (Art-Net / sACN)",
   "main": "electron/main.cjs",
   "type": "module",
@@ -12,7 +12,8 @@
     "start": "vite build && electron .",
     "pack:mac": "vite build && electron-packager . RigView --platform=darwin --arch=arm64 --out=release --overwrite --app-bundle-id=nl.floris.rigview --icon=build/icon.icns --extend-info=build/extend-info.plist --ignore=\"^/(src|release|out|test|build|node_modules|ARCHITECTUUR.md|index.html|vite.config.js|README.md)$\"",
     "test:artnet": "node test/send-artnet.cjs",
-    "pack:mac-intel": "vite build && electron-packager . RigView --platform=darwin --arch=x64 --out=release --overwrite --app-bundle-id=nl.floris.rigview --icon=build/icon.icns --extend-info=build/extend-info.plist --ignore=\"^/(src|release|out|test|build|node_modules|ARCHITECTUUR.md|index.html|vite.config.js|README.md)$\""
+    "pack:mac-intel": "vite build && electron-packager . RigView --platform=darwin --arch=x64 --out=release --overwrite --app-bundle-id=nl.floris.rigview --icon=build/icon.icns --extend-info=build/extend-info.plist --ignore=\"^/(src|release|out|test|build|node_modules|ARCHITECTUUR.md|index.html|vite.config.js|README.md)$\" && npm run sign:mac",
+    "sign:mac": "codesign --force --deep --sign \"RigView (lokaal)\" release/RigView-darwin-x64/RigView.app"
   },
   "author": "Floris Hulsebos",
   "license": "UNLICENSED",
