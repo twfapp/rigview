@@ -3,7 +3,7 @@
 // bibliotheek (± 2300 fixtures) en – na inloggen – heel GDTF Share. Bovenaan wissel je naar 'Objecten'
 // (truss, toneel, decor). Slepen naar 3D, dubbelklik = toevoegen, rechtsklik = menu.
 import { h, icon, clear, contextMenu, toast } from './dom.js';
-import { state, on, emit, getType, select, rebuildTypes } from '../core/store.js';
+import { state, on, emit, getType, select, rebuildTypes, fixtures } from '../core/store.js';
 import { OBJECT_CATALOG, KINDS } from '../core/library.js';
 import { loadFixtureCatalog, fixtureCatalog } from '../io/catalog.js';
 import { gsIndex, gsIndexState, loadGsIndex } from '../core/gdtfShareIndex.js';
@@ -67,7 +67,14 @@ export function initLibraryPanel(actions) {
   function buildModels() {
     const models = [];
     const typeModels = new Map(); // eigen/generieke types gegroepeerd op naam zonder mode
+    // GDTF-download van een lamp waarvan RigView zelf een exact profiel in Mijn bibliotheek heeft: niet dubbel tonen
+    // (tenzij hij in dit ontwerp gebruikt wordt). Bv. Ayra ERO 150BSW: GDTF wijkt af van handleiding en Hog.
+    const exactMine = new Set([...state.types.values()].filter((t) => t.library && t.exact && t.source === 'rigview')
+      .map((t) => `${canonMan(t.manufacturer)}|${squash(String(t.name).split(' · ')[0].replace(/\s*\(mk\s*ii\)/i, 'mkii'))}`));
+    const usedTypes = new Set(fixtures().map((o) => o.typeId));
     for (const t of state.types.values()) {
+      if (t.library && t.source === 'gdtf' && !usedTypes.has(t.id)
+        && exactMine.has(`${canonMan(t.manufacturer)}|${squash(String(t.name).split(' · ')[0])}`)) continue;
       const man = t.builtin ? 'Generiek' : (t.manufacturer || 'Eigen');
       const [base, modeName] = String(t.name).split(' · ');
       const key = `${man}|${t.builtin ? t.id : base}`;

@@ -45,11 +45,12 @@ export async function refreshCatalogTypes() {
     // kanaalfuncties ook verversen (betere herkenning), maar alleen als de indeling even lang is
     const sameLen = fresh.channels.length === t.channels.length;
     const chChanged = sameLen && JSON.stringify(fresh.channels) !== JSON.stringify(t.channels);
-    if (!chChanged && fresh.catalog?.mode === t.catalog.mode && keys.every((k) => JSON.stringify(fresh[k] ?? null) === JSON.stringify(t[k] ?? null))) continue;
+    if (!chChanged && fresh.catalog?.mode === t.catalog.mode && fresh.name === t.name && keys.every((k) => JSON.stringify(fresh[k] ?? null) === JSON.stringify(t[k] ?? null))) continue;
     const n = { ...t };
     keys.forEach((k) => { if (fresh[k] !== undefined) n[k] = fresh[k]; else delete n[k]; });
     if (chChanged) n.channels = fresh.channels;
-    if (fresh.catalog?.mode !== t.catalog.mode) { n.name = fresh.name; n.catalog = { ...t.catalog, mode: fresh.catalog.mode }; }
+    if (fresh.catalog?.mode !== t.catalog.mode) n.catalog = { ...t.catalog, mode: fresh.catalog.mode };
+    n.name = fresh.name; // modelnaam volgt de catalogus (bv. 'ERO 150BSW (MKII)'), zodat modes onder één lamp staan
     upd.push(n);
   }
   if (upd.length) { addToLibrary(upd); rebuildTypes(); emit('doc', { reason: 'types' }); emit('library'); }
