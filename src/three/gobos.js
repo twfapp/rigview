@@ -48,9 +48,24 @@ function drawQlc(img, forceMetal = false) {
     if (d.data[(y * N + x) * 4 + 3] > 128) cover++;
   }
   const shapesAreMetal = forceMetal || cover / Math.max(1, inside) > 0.5;
-  const rr = (N * 0.462) ** 2; // .metal.svg: buiten de opening is altijd metaal
+  // Buiten de getekende schijf is het metaal (anders een dun lichtrandje rond de gobo). Straal van de schijf:
+  // per richting van buiten naar binnen tot de eerste dekkende pixel, daarvan de mediaan.
+  let rr = Infinity;
+  if (shapesAreMetal) {
+    const rs = [];
+    for (let k = 0; k < 72; k++) {
+      const an = (k / 72) * Math.PI * 2, cx = Math.cos(an), cy = Math.sin(an);
+      for (let r = N / 2 - 1; r > N * 0.3; r--) {
+        const x = Math.round(N / 2 + cx * r), y = Math.round(N / 2 + cy * r);
+        if (d.data[(y * N + x) * 4 + 3] > 128) { rs.push(r); break; }
+      }
+    }
+    rs.sort((a, b) => a - b);
+    const rMed = rs.length > 36 ? rs[rs.length >> 1] : N * 0.462;
+    rr = (Math.min(rMed, N * 0.49) - 1) ** 2;
+  }
   for (let i = 0; i < d.data.length; i += 4) {
-    if (forceMetal) { const p = i / 4, x = p % N, y = (p / N) | 0; if ((x - N / 2) ** 2 + (y - N / 2) ** 2 > rr) { d.data[i] = d.data[i + 1] = d.data[i + 2] = 0; d.data[i + 3] = 255; continue; } }
+    if (rr < Infinity) { const p = i / 4, x = p % N, y = (p / N) | 0; if ((x - N / 2) ** 2 + (y - N / 2) ** 2 > rr) { d.data[i] = d.data[i + 1] = d.data[i + 2] = 0; d.data[i + 3] = 255; continue; } }
     const a = d.data[i + 3] / 255;
     const lum = (d.data[i] + d.data[i + 1] + d.data[i + 2]) / 765;
     const shape = a * (1 - lum); // donkere, dekkende vorm
