@@ -254,6 +254,13 @@ export function initRight(actions) {
             h('button', { class: 'btn primary sm', onclick: () => actions.aimSelected() }, icon('target'), 'Klik om te richten'),
             o.focus ? h('button', { class: 'btn sm', onclick: () => updateObject(o.id, { focus: null }, { label: 'Richtpunt gewist' }) }, 'Wissen') : null));
         if (aim) out.push(aim);
+        // LED-strip: lengte per strip (de lichtstrook loopt over de hele lengte)
+        if (t.shape === 'strip') {
+          const L = +o.length || (t.physical?.width || 2000) / 1000;
+          out.push(h('div', { class: 'sec' }, h('h4', {}, 'LED-strip'),
+            row('Lengte', numInput({ value: L, step: 0.1, decimals: 2, unit: 'm', min: 0.2, max: 50, onChange: (v) => updateObject(o.id, { length: v }, { label: 'Lengte strip' }) })),
+            h('div', { class: 'hint' }, 'Liggend (niet hangend) = licht omhoog, bv. op een balkonrand. Hangend = licht omlaag.')));
+        }
         // losse koppen (Compar Kit JR): per spot een eigen richting
         if (t.shape === 'bar4') {
           const cur = [0, 1, 2, 3].map((k) => ({ pan: 0, tilt: 0, ...((o.headAim || [])[k] || {}) }));

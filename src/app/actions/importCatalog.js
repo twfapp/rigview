@@ -35,10 +35,12 @@ export async function refreshCatalogTypes() {
     const strip = (n) => String(n || '').replace(/\s*\(≈\)\s*$/, '');
     const all = catalogTypes(entry);
     const fresh0 = all.find((x) => x.id === t.id || x.catalog?.mode === t.catalog.mode) || all.find((x) => strip(x.catalog?.mode) === strip(t.catalog.mode));
-    if (!fresh0) continue;
+    // mode hernoemd (bv. geschat '20 kanalen (≈)' → exact '20 kanalen (zoals Hog)'): zelfde aantal kanalen + exact
+    const fresh1 = fresh0 || (!t.catalog.mode?.includes('≈') ? null : all.find((x) => x.exact && x.channels.length === t.channels.length));
+    if (!fresh1) continue;
     // exacte handgemaakte profielen met echte GDTF-afbeeldingen: bereiken uit RigView, plaatjes van de fabrikant
-    const viaSlots = !!(t.gdtfSlots && fresh0.exact);
-    const fresh = viaSlots ? applySlots({ ...fresh0, gdtfSlots: t.gdtfSlots }) : fresh0;
+    const viaSlots = !!(t.gdtfSlots && fresh1.exact);
+    const fresh = viaSlots ? applySlots({ ...fresh1, gdtfSlots: t.gdtfSlots }) : fresh1;
     const keys = (t.gdtfWheels && !viaSlots) || t.wheelsEdited ? ['shutterMap', 'frostFrom'] : ['wheel', 'gobo', 'gobo2', 'shutterMap', 'prismMap', 'frostFrom', 'beam', 'goboRotMode', 'prismSpin', 'goboRotMap', 'prismRotMap', 'goboRotFnMap', 'exact']; // GDTF-wielen niet overschrijven
     // kanaalfuncties ook verversen (betere herkenning), maar alleen als de indeling even lang is
     const sameLen = fresh.channels.length === t.channels.length;

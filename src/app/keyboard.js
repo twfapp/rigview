@@ -26,7 +26,7 @@ window.addEventListener('keydown', (e) => {
   if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && k === 'y') { e.preventDefault(); redo(); return; }
   if (mod && k === 's') { e.preventDefault(); saveDoc({ saveAs: e.shiftKey }); return; }
-  if (mod && k === 'o') { e.preventDefault(); actions.open(); return; }
+  if (mod && k === 'o') { e.preventDefault(); if (e.shiftKey) import('../ui/startScreen.js').then((m) => m.showStart({ restored: true })); else actions.open(); return; }
   if (mod && k === 'n') { e.preventDefault(); newDoc(); return; }
   if (mod && k === ',') { e.preventDefault(); openSettings(); return; }
   if (mod && k === 'd') { e.preventDefault(); actions.duplicate(); return; }

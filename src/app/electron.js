@@ -33,6 +33,7 @@ export function initElectron() {
     const typing = a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && !['range', 'checkbox', 'color'].includes(a.type);
     const native = { cut: 'cut', copy: 'copy', paste: 'paste', selectAll: 'selectAll', undo: 'undo', redo: 'redo', delete: 'delete' };
     if (typing && native[c]) { document.execCommand(native[c]); return; }
+    if (c.startsWith('run:')) { import('./nativeMenu.js').then((m) => m.runNativeMenu(c.slice(4))); return; }
     if (c.startsWith('panel:')) { actions.togglePanel(c.slice(6)); return; }
     if (c.startsWith('preset:')) { import('../ui/layout.js').then((L) => L.applyPreset(c.slice(7))); return; }
     const m = {
@@ -53,6 +54,8 @@ export function initElectron() {
   });
   api.onRequestClose(async () => { if (await confirmDiscard()) { markCleanExit(); api.confirmClose(); } });
   const title = () => api.setTitle(`${state.doc.name}${state.dirty ? ' •' : ''} — RigView`);
+  // menu's in de Mac-menubalk; de balk in het venster zelf verdwijnt dan
+  import('./nativeMenu.js').then((m) => { if (m.initNativeMenu() && api.platform === 'darwin') document.body.classList.add('native-menu'); });
   on('dirty', title); on('file', (p) => { title(); if (p) localStorage.setItem('rigview:autosave-path', p); }); title();
 }
 

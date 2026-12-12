@@ -357,6 +357,15 @@ export function buildFixture(o, type) {
       add(head, new THREE.CylinderGeometry(hw * 0.41, hw * 0.41, 0.006, 40), GLASS(), [0, lensY - 0.006, 0]);
       add(head, new THREE.CylinderGeometry(lensR, lensR, 0.01, 40), lensMat, [0, lensY, 0]);
     }
+  } else if (type.shape === 'strip') {
+    // LED-strip in aluminium profiel (zaal-ledstrips langs balkon, plafond, trap): echte lengte per strip
+    // (o.length in m, anders de bibliotheekmaat). Licht komt uit de hele melkwitte strook.
+    const L = Math.max(0.2, +o.length || (type.physical?.width || 2000) / 1000);
+    pivotY = 0.012; yoke.position.y = pivotY; mount.add(yoke); yoke.add(head);
+    add(head, rbox(L, 0.018, 0.05, 0.004), METAL(), [0, -0.009, 0]);
+    lensY = 0.002; lensR = 0.01;
+    add(head, new THREE.BoxGeometry(L - 0.01, 0.006, 0.04), lensMat, [0, lensY, 0]);
+    for (const sx of [-1, 1]) add(head, new THREE.BoxGeometry(0.008, 0.02, 0.052), dark, [sx * L / 2, -0.008, 0]);
   } else if (type.shape === 'bar4') {
     // Balk met 4 losse spotjes (Ayra Compar Kit JR, handleiding: 606 × 97 × 214 mm):
     // klem in het midden, platte balk met display. Elk spotje hangt in een eigen U-beugeltje en is een
@@ -461,7 +470,7 @@ export function buildFixture(o, type) {
   let modelScale = 1;
   const ph = type.physical;
   const dims = ph ? [ph.width, ph.height, ph.depth].filter((x) => x > 20) : [];
-  if (dims.length) {
+  if (dims.length && type.shape !== 'strip') {
     const box = new THREE.Box3().setFromObject(mount);
     const size = box.getSize(new THREE.Vector3());
     const modelMax = Math.max(size.x, size.y, size.z);

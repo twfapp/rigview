@@ -9,6 +9,7 @@ import { loadFixtureCatalog, fixtureCatalog } from '../io/catalog.js';
 import { gsIndex, gsIndexState, loadGsIndex } from '../core/gdtfShareIndex.js';
 import { removeFromLibrary } from '../core/userLibrary.js';
 import { registerPanel, renderPanel } from './docks.js';
+import OFFICIAL_LIST from '../data/officialGdtf.json';
 
 const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[-_/`'’]/g, ' ').replace(/[^a-z0-9+ ]/g, '').replace(/\s+/g, ' ').trim();
 // Zelfde merk met andere schrijfwijze samenvoegen (beamZ/BeamZ, ADJ/American DJ, …)
@@ -26,6 +27,10 @@ const canonMan = (m) => {
   manCache.set(m, out);
   return out;
 };
+// merken die Floris het meest gebruikt: officiële GDTF-profielen krijgen voorrang
+const TRUSTED = new Set(['Ayra', 'Prolights', 'Elation']);
+// modelnaam zonder spaties/merk, voor vergelijken ('Astra Hybrid330' = 'AstraHybrid330')
+const squash = (n) => norm(n).replace(/^(ayra|prolights|elation)\s+/, '').replace(/\s+/g, '');
 const az = (a, b) => a.localeCompare(b, 'nl', { sensitivity: 'base', numeric: true });
 
 const KIND_FILTERS = [
@@ -78,9 +83,32 @@ export function initLibraryPanel(actions) {
         modes: f.modes.map((m) => ({ name: m.name, ch: m.channels.length, item: { kind: 'catalog', id: f.id, mode: m.name } })) });
     }
     // GDTF Share (alleen als ingelogd en de lijst geladen is)
-    const gs = gsIndex();
+    let gs = gsIndex();
+    // Ayra, Prolights en Elation: alleen de nieuwste revisie van elk GDTF-profiel tonen (officieel van de fabrikant/Share)
+    if (gs) {
+      const newest = new Map();
+      for (const f of gs) {
+        if (!TRUSTED.has(canonMan(f.manufacturer))) continue;
+        const k = `${canonMan(f.manufacturer)}|${squash(f.fixture)}`;
+        if (!newest.has(k) || (f.date || 0) > (newest.get(k).date || 0)) newest.set(k, f);
+      }
+      gs = gs.filter((f) => !TRUSTED.has(canonMan(f.manufacturer)) || newest.get(`${canonMan(f.manufacturer)}|${squash(f.fixture)}`) === f);
+    }
+    const official = new Set(OFFICIAL_LIST.models); // merk|model waarvoor een officieel GDTF-profiel bestaat (ook offline)
+    if (gs) for (const f of gs) if (TRUSTED.has(canonMan(f.manufacturer))) official.add(`${canonMan(f.manufacturer)}|${squash(f.fixture)}`);
+    // geschatte (≈) RigView-profielen verbergen als er een officieel GDTF-profiel van hetzelfde model is
+    // omgekeerd: heeft RigView een exacte versie (handleiding + Hog), dan het afwijkende GDTF-profiel niet tonen
+    const exactCat = new Set();
+    for (const m of models) if (m.src === 'cat' && TRUSTED.has(canonMan(m.man)) && fixtureCatalog()?.byId.get(m.catId)?.modes.some((md) => md.exact)) exactCat.add(`${canonMan(m.man)}|${squash(m.name)}`);
+    if (gs && exactCat.size) gs = gs.filter((f) => !exactCat.has(`${canonMan(f.manufacturer)}|${squash(f.fixture)}`));
+    for (let i = models.length - 1; i >= 0; i--) {
+      const m = models[i];
+      if (m.src !== 'cat' || !TRUSTED.has(canonMan(m.man))) continue;
+      const guessed = m.modes.length && m.modes.every((md) => /≈/.test(md.name));
+      if (guessed && official.has(`${canonMan(m.man)}|${squash(m.name)}`)) models.splice(i, 1);
+    }
     if (gs) for (const f of gs) {
-      models.push({ key: `g:${f.rid}`, man: f.manufacturer, name: f.fixture, kind: guessKind(f.fixture), src: 'gdtf',
+      models.push({ key: `g:${f.rid}`, man: f.manufacturer, name: f.fixture, kind: guessKind(f.fixture), src: TRUSTED.has(canonMan(f.manufacturer)) ? 'official' : 'gdtf',
         modes: (f.modes?.length ? f.modes : [{ name: 'Standaard' }]).map((m) => ({ name: m.name || m, ch: m.dmxfootprint || null, item: { kind: 'gdtfshare', rid: f.rid, fixture: f.fixture, manufacturer: f.manufacturer, mode: m.name || m } })) });
     }
     return models;
@@ -125,7 +153,7 @@ export function initLibraryPanel(actions) {
       { label: 'Meerdere op een truss hangen…', key: '⇧ dubbelklik', onClick: () => import('../app/actions/hangMany.js').then((x) => x.hangDialog({ item })) },
       rigSel ? { label: `Ophangen aan ${rigSel.name || 'truss'}`, onClick: () => actions.addItem(item) } : null,
       m.src === 'cat' ? { label: 'In Mijn bibliotheek zetten (alle modes)', onClick: async () => { const { importCatalog } = await import('../app/actions/importCatalog.js'); await importCatalog(m.catId); } } : null,
-      m.src === 'gdtf' ? { label: 'Downloaden naar Mijn bibliotheek', onClick: async () => { const { importGdtfShare } = await import('../app/actions/importGdtfShare.js'); try { await importGdtfShare(item); } catch (er) { toast(`Downloaden mislukt: ${er.message}`); } } } : null,
+      (m.src === 'gdtf' || m.src === 'official') ? { label: 'Downloaden naar Mijn bibliotheek', onClick: async () => { const { importGdtfShare } = await import('../app/actions/importGdtfShare.js'); try { await importGdtfShare(item); } catch (er) { toast(`Downloaden mislukt: ${er.message}`); } } } : null,
       m.src === 'cat' ? { label: 'Specificaties bekijken…', onClick: () => actions.fixtureBrowser('catalog', m.catId) } : null,
       '-',
       { label: 'In ontwerp selecteren', disabled: !state.doc.objects.some((o) => o.type === 'fixture' && m.modes.some((x) => x.typeId === o.typeId || getType(o.typeId)?.catalog?.id === m.catId)),
@@ -138,7 +166,7 @@ export function initLibraryPanel(actions) {
     ].filter(Boolean), { title: `${m.man} · ${m.name}` });
   }
 
-  const SRC_TAG = { mine: null, doc: 'ontwerp', gen: null, cat: null, gdtf: 'GDTF' };
+  const SRC_TAG = { mine: null, doc: 'ontwerp', gen: null, cat: null, gdtf: 'GDTF', official: 'GDTF officieel' };
   function modelRow(m, depth) {
     const multi = m.modes.length > 1;
     const isOpen = open.has(m.key);
@@ -148,7 +176,7 @@ export function initLibraryPanel(actions) {
       h('span', { class: 'tw' }, multi ? (isOpen ? '▾' : '▸') : ''),
       h('span', { class: `kd k-${m.kind}` }),
       h('span', { class: 'nm' }, m.name),
-      SRC_TAG[m.src] ? h('span', { class: 'tag' }, SRC_TAG[m.src]) : null,
+      SRC_TAG[m.src] ? h('span', { class: `tag ${m.src}` }, SRC_TAG[m.src]) : (m.src === 'cat' && m.modes.every((md) => /≈/.test(md.name)) ? h('span', { class: 'tag guess', title: 'Kanaalindeling geschat (geen handleiding/GDTF gevonden). Controleer met de Hog of gebruik GDTF officieel.' }, 'geschat') : null),
       h('span', { class: 'meta' }, multi ? `${m.modes.length} modes` : (m.modes[0].ch ? `${m.modes[0].ch} k` : '')));
     row.addEventListener('click', () => { if (multi) { isOpen ? open.delete(m.key) : open.add(m.key); draw(); } });
     row.addEventListener('contextmenu', (e) => itemMenu(e, m));
@@ -204,7 +232,7 @@ export function initLibraryPanel(actions) {
     let shown = 0;
     let letter = '';
     for (const man of mans) {
-      const ms = byMan.get(man).sort((a, b) => az(a.name, b.name) || (a.src === 'gdtf') - (b.src === 'gdtf'));
+      const ms = byMan.get(man).sort((a, b) => az(a.name, b.name) || (a.src === 'gdtf' || a.src === 'official') - (b.src === 'gdtf' || b.src === 'official'));
       const L = man === 'Generiek' ? '' : man[0].toUpperCase().replace(/[^A-Z]/, '#');
       if (!words.length && L && L !== letter) { letter = L; body.append(h('div', { class: 'lib-letter', 'data-letter': L }, L)); }
       body.append(brandRow(man, ms, `m:${man}`, man === 'Generiek' ? 'generic' : ''));

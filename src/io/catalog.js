@@ -7,7 +7,11 @@ let loading = null;
 export async function loadFixtureCatalog() {
   if (catalog) return catalog;
   if (!loading) loading = Promise.all([import('../data/fixture-catalog.json'), import('../data/extraFixtures.js')]).then(([m, x]) => {
-    catalog = { ...m.default, fixtures: [...m.default.fixtures, ...x.EXTRA_FIXTURES] };
+    // modes met minder kanalen dan hun naam zegt (pixel-/matrixmodes die de bron niet uitgeschreven heeft,
+    // bv. Sixbar 1000 '36ch' met 1 kanaal) zijn kapot: de footprint klopt dan niet. Die tonen we niet.
+    const ok = (md) => { const n = /(\d+)\s*(?:-\s*)?(?:ch|kan|channel|kanal)/i.exec(md.name); return !n || md.channels.length >= +n[1]; };
+    const base = m.default.fixtures.map((f) => (f.modes.every(ok) ? f : { ...f, modes: f.modes.filter(ok) })).filter((f) => f.modes.length);
+    catalog = { ...m.default, fixtures: [...base, ...x.EXTRA_FIXTURES] };
     catalog.count = catalog.fixtures.length;
     catalog.byId = new Map(catalog.fixtures.map((f) => [f.id, f]));
     return catalog;

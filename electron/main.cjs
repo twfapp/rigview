@@ -123,6 +123,41 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
+// Menu's uit RigView zelf (zelfde lijst als ⌘K) in de Mac-menubalk
+ipcMain.on('menu:set', (_e, tpl) => {
+  try {
+    const isMac = process.platform === 'darwin';
+    const conv = (it) => {
+      if (it.type === 'separator') return { type: 'separator' };
+      const o = { label: it.label };
+      if (it.submenu) { o.submenu = it.submenu.map(conv); return o; }
+      if (it.accelerator) o.accelerator = it.accelerator;
+      if (it.registerAccelerator === false) o.registerAccelerator = false;
+      if (it.enabled === false) o.enabled = false;
+      if (it.type === 'checkbox') { o.type = 'checkbox'; o.checked = !!it.checked; }
+      o.click = () => send('menu', 'run:' + it.id);
+      return o;
+    };
+    const menus = (Array.isArray(tpl) ? tpl : []).map((m) => {
+      const sub = m.items.map(conv);
+      if (m.label === 'Beeld') sub.push({ type: 'separator' }, { role: 'togglefullscreen', label: 'Volledig scherm' }, { role: 'toggleDevTools', label: 'Ontwikkelaarstools' });
+      if (m.label === 'Vensters') sub.push({ type: 'separator' }, { role: 'minimize', label: 'Minimaliseren' }, { role: 'zoom', label: 'Zoomen' });
+      const o = { label: m.label, submenu: sub };
+      if (m.label === 'Vensters') o.role = 'windowMenu';
+      if (m.label === 'Help') o.role = 'help';
+      return o;
+    });
+    const appMenu = isMac ? [{ label: 'RigView', submenu: [
+      { role: 'about', label: 'Over RigView' }, { type: 'separator' },
+      { label: 'Instellingen…', accelerator: 'Cmd+,', click: () => send('menu', 'settings') },
+      { label: 'GDTF Share-account…', click: () => send('menu', 'account') }, { type: 'separator' },
+      { role: 'services', label: 'Voorzieningen' }, { type: 'separator' },
+      { role: 'hide', label: 'Verberg RigView' }, { role: 'hideOthers', label: 'Verberg andere' }, { role: 'unhide', label: 'Toon alles' }, { type: 'separator' },
+      { role: 'quit', label: 'Stop RigView' }] }] : [];
+    Menu.setApplicationMenu(Menu.buildFromTemplate([...appMenu, ...menus]));
+  } catch (err) { console.error('menu', err); }
+});
+
 app.whenReady().then(() => {
   // Ligt er al een nieuwere versie klaar? Dan eerst die installeren (duurt een paar seconden).
   if (app.isPackaged) {

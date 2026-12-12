@@ -37,19 +37,26 @@ export const EXTRA_FIXTURES = [
     { name: '21 kanalen (≈)', channels: C('pan', 'panFine', 'tilt', 'tiltFine', 'speed', 'intensity', 'intensityFine', 'shutter', 'colorWheel', ['gobo', 'Fixed gobo wheel'], ['gobo', 'Rotating gobo wheel'], 'goboRot', ['none', 'Gobo rotation fine'], 'prism', ['prism', 'Prism rotation'], 'frost', 'focus', 'zoom', ['none', 'Zoom fine'], ['none', 'Effects'], 'control'), shutterMap: SH_SPOT, wheel: WHEEL8, gobo: ROT_GOBOS },
     { name: '17 kanalen (≈)', channels: C('pan', 'tilt', 'speed', 'intensity', 'shutter', 'colorWheel', ['gobo', 'Fixed gobo wheel'], ['gobo', 'Rotating gobo wheel'], 'goboRot', 'prism', ['prism', 'Prism rotation'], 'frost', 'focus', 'zoom', ['none', 'Effects'], ['none', 'Auto programs'], 'control'), shutterMap: SH_SPOT, wheel: WHEEL8, gobo: ROT_GOBOS },
   ]),
-  // ERO 150BSW: 17-kanaals indeling exact volgens de handleiding (v1.1, 07-10-2019)
-  spot('ayra-ero150bsw', 'Ayra', 'ERO 150BSW', { width: 290, height: 453, depth: 256, weight: 12, power: 189, lamp: '150 W wit LED', lumens: 4500, lensMin: 11, lensMax: 11, panMax: 540, tiltMax: 270 }, [
-    { name: '17 kanalen', beam: { min: 11, max: 11 },
-      channels: C('pan', 'tilt', 'speed', ['none', 'Show mode'], ['none', 'Pan/Tilt macro'], ['none', 'Macro speed'], ['colorWheel', 'Colour wheel'],
-        ['gobo', 'Gobo wheel 1 (vast)'], ['gobo', 'Gobo wheel 2 (roterend)'], ['goboRot', 'Gobo rotation'], ['frost', 'Angle / Frost'],
-        ['prism', 'Prism'], ['prism', 'Prism rotation'], 'focus', ['shutter', 'Shutter / strobe'], 'intensity', ['control', 'Special functions']),
-      shutterMap: [[0, 7, 'closed'], [8, 15, 'open'], [16, 131, 'strobe'], [132, 139, 'open'], [140, 181, 'strobe'], [182, 189, 'open'], [190, 231, 'strobe'], [232, 239, 'open'], [240, 247, 'strobe'], [248, 255, 'open']],
-      wheel: [{ from: 0, to: 15, color: '#ffffff', name: 'Open' }, ...Array.from({ length: 12 }, (_, i) => ({ from: 16 + i * 3, to: 18 + i * 3, name: `Colour ${i + 1}` })), { from: 52, to: 127, name: 'Colour (tussenstanden)' }, { from: 128, to: 189, name: 'Rainbow anti-clockwise' }, { from: 190, to: 193, name: 'Stop' }, { from: 194, to: 255, name: 'Rainbow clockwise' }],
-      gobo: [{ from: 0, to: 7, img: null, name: 'Open' }, ...Array.from({ length: 6 }, (_, i) => ({ from: 8 + i * 9, to: 16 + i * 9, name: `Gobo ${i + 1}` })), { from: 62, to: 67, name: 'Gobo 7' }, { from: 68, to: 127, name: 'Gobo 1-7 shake' }, { from: 128, to: 189, name: 'Wheel rotation' }, { from: 190, to: 193, name: 'Stop' }, { from: 194, to: 255, name: 'Wheel rotation' }],
-      gobo2: [{ from: 0, to: 7, img: null, name: 'Open' }, ...Array.from({ length: 6 }, (_, i) => ({ from: 8 + i * 9, to: 16 + i * 9, name: `Rotating gobo ${i + 1}` })), { from: 62, to: 127, name: 'Gobo 1-6 shake' }, { from: 128, to: 189, name: 'Wheel rotation' }, { from: 190, to: 193, name: 'Stop' }, { from: 194, to: 255, name: 'Wheel rotation' }],
-      prismMap: [{ from: 0, to: 7, facets: 0 }, { from: 8, to: 255, facets: 3 }],
-      frostFrom: 129 },
-  ]),
+  // ERO 150BSW (MKII): exact volgens de Nederlandse handleiding MKII (v1.0, 13-06-2022) én het Hog-profiel
+  // 'Ayra Ero 150 20ch' van Floris (zelfde indeling). 17 en 20 kanalen; kleurenwiel met 16 kleuren.
+  // De handleiding noemt de kleuren alleen 'colour 1–16' (geen kleurnamen); echte kleuren: officieel GDTF-profiel.
+  (() => {
+    const shutter = [[0, 7, 'closed'], [8, 15, 'open'], [16, 131, 'strobe'], [132, 139, 'open'], [140, 181, 'strobe'], [182, 189, 'open'], [190, 231, 'strobe'], [232, 239, 'open'], [240, 247, 'strobe'], [248, 255, 'open']];
+    const wheel = [{ from: 0, to: 15, color: '#ffffff', name: 'Open' }, ...Array.from({ length: 16 }, (_, i) => ({ from: 16 + i * 3, to: 18 + i * 3, name: `Colour ${i + 1}` })),
+      { from: 64, to: 127, name: 'Kleurenwiel indexing' }, { from: 128, to: 189, name: 'Rotatie tegen de klok in' }, { from: 190, to: 193, name: 'Stop' }, { from: 194, to: 255, name: 'Rotatie met de klok mee' }];
+    const gobo = [{ from: 0, to: 7, img: null, name: 'Open' }, ...Array.from({ length: 6 }, (_, i) => ({ from: 8 + i * 9, to: 16 + i * 9, name: `Gobo ${i + 1}` })), { from: 62, to: 67, name: 'Gobo 7' },
+      { from: 68, to: 127, name: 'Gobo 1-7 shake' }, { from: 128, to: 189, name: 'Wielrotatie' }, { from: 190, to: 193, name: 'Stop' }, { from: 194, to: 255, name: 'Wielrotatie' }];
+    const gobo2 = [{ from: 0, to: 7, img: null, name: 'Open' }, ...Array.from({ length: 6 }, (_, i) => ({ from: 8 + i * 9, to: 16 + i * 9, name: `Rotating gobo ${i + 1}` })),
+      { from: 62, to: 127, name: 'Gobo 1-6 shake' }, { from: 128, to: 189, name: 'Wielrotatie' }, { from: 190, to: 193, name: 'Stop' }, { from: 194, to: 255, name: 'Wielrotatie' }];
+    const common = { beam: { min: 11, max: 11 }, shutterMap: shutter, wheel, gobo, gobo2, prismMap: [{ from: 0, to: 7, facets: 0 }, { from: 8, to: 255, facets: 3 }], frostFrom: 129, exact: true };
+    const mid = [['none', 'Show mode'], ['none', 'Pan/Tilt macro'], ['none', 'Macro speed'], ['colorWheel', 'Colour wheel'],
+      ['gobo', 'Gobo wheel 1 (vast)'], ['gobo', 'Gobo wheel 2 (roterend)'], ['goboRot', 'Gobo rotation'], ['frost', 'Angle / Frost'],
+      ['prism', 'Prism'], ['prism', 'Prism rotation'], 'focus', ['shutter', 'Shutter / strobe'], ['intensity', 'Dimmer']];
+    return spot('ayra-ero150bsw', 'Ayra', 'ERO 150BSW (MKII)', { width: 290, height: 453, depth: 256, weight: 12, power: 189, lamp: '150 W wit LED', lumens: 4500, lensMin: 11, lensMax: 11, panMax: 540, tiltMax: 270 }, [
+      { name: '17 kanalen', channels: C('pan', 'tilt', 'speed', ...mid, ['control', 'Special functions']), ...common },
+      { name: '20 kanalen (zoals Hog)', channels: C('pan', 'panFine', 'tilt', 'tiltFine', 'speed', ...mid, ['none', 'No function'], ['control', 'Special functions']), ...common },
+    ]);
+  })(),
   spot('ayra-vision180beam', 'Ayra', 'Vision 180 Beam', { width: 300, height: 480, depth: 230, weight: 14, power: 250, lamp: '180 W LED', lumens: 5000, lensMin: 2, lensMax: 4, panMax: 540, tiltMax: 270 }, [
     { name: '16 kanalen (≈)', channels: C('pan', 'panFine', 'tilt', 'tiltFine', 'speed', 'intensity', 'shutter', 'colorWheel', 'gobo', 'prism', ['prism', 'Prism rotation'], ['prism', 'Prism 2'], 'frost', 'focus', ['none', 'Auto programs'], 'control'), shutterMap: SH_SPOT, wheel: WHEEL8, gobo: FIX_GOBOS },
   ], { kind: 'moving-beam' }),

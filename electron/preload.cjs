@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('rigview', {
   platform: process.platform,
   onFrames: (cb) => ipcRenderer.on('dmx:frames', (_e, frames) => cb(frames)),
   onStatus: (cb) => ipcRenderer.on('dmx:status', (_e, s) => cb(s)),
+  setMenu: (tpl) => ipcRenderer.send('menu:set', tpl),
   onMenu: (cb) => ipcRenderer.on('menu', (_e, c) => cb(c)),
   onRequestClose: (cb) => ipcRenderer.on('app:request-close', () => cb()),
   configureDmx: (cfg) => ipcRenderer.invoke('dmx:configure', cfg),

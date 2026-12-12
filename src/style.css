@@ -595,3 +595,10 @@ body.panel-drag #sideL, body.panel-drag #sideR, body.panel-drag #bottom { box-sh
 .start-screen .st-x:hover { color: var(--bad); background: var(--panel); }
 .start-screen .st-right { padding: 16px 20px; display: flex; flex-direction: column; gap: 8px; }
 .start-screen .st-act.primary { background: color-mix(in srgb, var(--accent) 14%, var(--panel-2)); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+
+/* Mac-app: menu's staan in de echte menubalk bovenin het scherm */
+body.native-menu #topbar .menubar { display: none; }
+
+/* bibliotheek: officiële GDTF-profielen en geschatte profielen */
+.lib-row .tag.official { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+.lib-row .tag.guess { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
