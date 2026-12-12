@@ -280,8 +280,12 @@ export function patchConflicts() {
     const start = f.address, end = f.address + footprint(f) - 1;
     if (end > 512) bad.add(f.id);
     const list = byUni.get(f.universe) || [];
-    for (const g of list) if (start <= g.end && end >= g.start) { bad.add(f.id); bad.add(g.id); }
-    list.push({ id: f.id, start, end });
+    for (const g of list) {
+      // zelfde soort lamp op precies hetzelfde adres = parallel (bv. zaallicht: 3 lampen op 1 kanaal), geen conflict
+      if (start === g.start && f.typeId === g.typeId) continue;
+      if (start <= g.end && end >= g.start) { bad.add(f.id); bad.add(g.id); }
+    }
+    list.push({ id: f.id, start, end, typeId: f.typeId });
     byUni.set(f.universe, list);
   }
   return bad;

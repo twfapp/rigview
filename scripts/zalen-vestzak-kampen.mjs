@@ -73,8 +73,10 @@ front.forEach(([x, doel], i) => fx(foh, x, 'profiel', 101 + i, `Front ${i < 3 ? 
 // 501-504 Beweging: Prolights PixieWashXB achter op roede 1 (losse techniek)
 [-2.4, -0.8, 0.8, 2.4].forEach((x, i) => fx(roeden[0], x, 'pixie', 501 + i, `Pixie ${i + 1}`, { preview: { intensity: 0.8, color: '#ff3a8a', tilt: -35, pan: x < 0 ? 20 : -20, zoom: 0.3 } }));
 
-// 191-194 Zaallicht: 4 kanalen in de MA-patch (Zaal 1-4), hier 1 lamp per kanaal boven de tribune. Universe 2.
-[2.0, 4.0, 6.0, 8.0].forEach((z, i) => add('fixture', { name: `Zaal ${i + 1}`, parent: null, typeId: 'gen-house-led', fid: 191 + i, universe: 2, address: i + 1, hang: true, position: [0, H - 0.15, z], preview: { intensity: 0 } }));
+// 191-194 Zaallicht: 12 downlights, 4 rijen x 3 boven de tribune. Elke rij = 1 kanaal (MA: Zaal 1-4). Universe 2.
+// De 3 lampen van een rij delen fixturenummer en adres (parallel).
+[2.0, 4.0, 6.0, 8.0].forEach((z, i) => [-2.4, 0, 2.4].forEach((x, j) =>
+  add('fixture', { name: `Zaal ${i + 1}${'abc'[j]}`, parent: null, typeId: 'gen-house-led', fid: 191 + i, universe: 2, address: i + 1, hang: true, position: [x, H - 0.15, z], preview: { intensity: 0 } })));
 
 const doc = {
   app: 'RigView', version: 1, name: 'Vestzaktheater Kampen',
