@@ -13,6 +13,12 @@ import { theaterDoc, blankDoc, DEMO_SPOT_CATALOG } from '../core/templates.js';
 
 export async function confirmDiscard() {
   if (!state.dirty) return true;
+  // in de Mac-app: de echte macOS-vraag
+  if (window.rigview?.askSave) {
+    const a = await window.rigview.askSave(state.doc.name || 'Naamloos');
+    if (a === 'save') return saveDoc();
+    return a === 'discard';
+  }
   return new Promise((res) => {
     modal({ title: 'Niet-opgeslagen wijzigingen', body: h('p', {}, `Wil je de wijzigingen in “${state.doc.name}” eerst opslaan?`),
       actions: [

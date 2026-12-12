@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('rigview', {
   saveFile: (args) => ipcRenderer.invoke('file:save', args),
   exportFile: (args) => ipcRenderer.invoke('file:export', args),
   printPdf: (args) => ipcRenderer.invoke('print:pdf', args),
+  askSave: (name) => ipcRenderer.invoke('app:askSave', name),
   confirmClose: () => ipcRenderer.invoke('app:confirmClose'),
   setTitle: (t) => ipcRenderer.invoke('app:setTitle', t),
   openExternal: (u) => ipcRenderer.invoke('app:openExternal', u),

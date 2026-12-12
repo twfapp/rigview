@@ -356,6 +356,14 @@ ipcMain.handle('update:install', async () => {
   updater.install(u);
   return true;
 });
+// Opslaan-vraag als echt Mac-venster (blad onder de titelbalk). Antwoord: 'save' | 'discard' | 'cancel'
+ipcMain.handle('app:askSave', async (_e, name) => {
+  const r = await dialog.showMessageBox(win, {
+    type: 'warning', buttons: ['Opslaan', 'Annuleer', 'Niet opslaan'], defaultId: 0, cancelId: 1,
+    message: `Wil je de wijzigingen in “${name}” bewaren?`, detail: 'Als je niet bewaart, gaan je wijzigingen verloren.',
+  });
+  return ['save', 'cancel', 'discard'][r.response] || 'cancel';
+});
 ipcMain.handle('app:confirmClose', () => { if (win) { win.__forceClose = true; win.close(); } });
 ipcMain.handle('app:setTitle', (_e, t) => { if (win) win.setTitle(t); });
 ipcMain.handle('app:openExternal', (_e, url) => shell.openExternal(url));
