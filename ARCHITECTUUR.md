@@ -174,3 +174,4 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 - 1.1.23: `.metal.svg`-gobo's: alles buiten de opening telt als metaal (geen dun lichtrandje meer rond de ERO-gobo's).
 - 1.1.24: gobo's die als metaal getekend zijn (ook GDTF/QLC): alles buiten de getekende schijf telt als metaal; de straal wordt per afbeelding gemeten. Geen dun lichtrandje meer rond de gobo.
 - 1.1.25: Eigenschappen-paneel toont bovenaan de echte lampnaam (merk + model + mode, bv. "CLF Lighting Hercules · 12 channel · 12 kanalen") in plaats van alleen de soort ("LED par"). Nieuw: scripts/zalen-vestzak-kampen.mjs bouwt een tourzaal (Vestzaktheater Kampen) als .rigview-bestand.
+- 1.1.26: maatlabels (bouwstand) van verwijderde objecten bleven op het scherm staan, ook na het openen van een andere show; ze worden nu opgeruimd (_disposeView). Vestzak-bouwscript: zwarte box met gordijnen, tribune 10 rijen x 6+6.

@@ -10,26 +10,26 @@ const add = (type, props) => { const o = { id: id(type === 'fixture' ? 'f' : 'o'
 
 const BLACK = '#0d0d10';
 // ---------- Zaal ----------
-// Toneel: speelvlak 6,50 x 4,50 m, vlakke vloer (balletvloer zwart). Voorrand toneel = z 0, publiek in +z.
-add('floor', { name: 'Zaalvloer', width: 11, depth: 15, position: [0, 0, 2.1], color: '#18181b', locked: true });
+// Eén zwarte box: vlakke vloer, speelvlak 6,50 x 4,50 m, geen toneeltoren/backstage/afstopping.
+// Langs alle randen alleen zwarte gordijnen. Voorrand speelvlak = z 0, publiek in +z.
+const H = 4.6;            // plafond iets boven de gridbuizen (4,00 m)
+const W = 8.0;            // zaalbreedte tussen de gordijnen
+const ZB = -4.6, ZE = 9.6; // gordijn achter het speelvlak / achterwand (regie)
+add('floor', { name: 'Zaalvloer', width: W, depth: ZE - ZB, position: [0, 0, (ZB + ZE) / 2], color: '#18181b', locked: true });
 add('stage', { name: 'Speelvlak (balletvloer)', position: [0, 0, -2.25], width: 6.5, depth: 4.5, height: 0.02, color: '#101012', locked: true });
-// Zwarte box: fond op rail, zijzwart, zwarte zaalwanden
-const H = 4.6; // plafond iets boven de gridbuizen (4,00 m)
-add('wall', { name: 'Fond (zwart, op rail)', position: [0, 0, -4.7], width: 10.4, height: H, thickness: 0.06, color: BLACK, locked: true });
-add('wall', { name: 'Zaal · wand links', position: [-5.2, 0, 2.15], rotation: [0, 90, 0], width: 13.9, height: H, thickness: 0.1, color: BLACK, locked: true });
-add('wall', { name: 'Zaal · wand rechts', position: [5.2, 0, 2.15], rotation: [0, -90, 0], width: 13.9, height: H, thickness: 0.1, color: BLACK, locked: true });
-add('wall', { name: 'Zaal · achterwand (regie)', position: [0, 0, 9.1], rotation: [0, 180, 0], width: 10.4, height: H, thickness: 0.1, color: '#2a2a2e', locked: true });
-// Zijzwart (poten) naast het speelvlak
-for (const s of [-1, 1]) for (const z of [-0.6, -3.0]) add('wall', { name: `Zijzwart ${s < 0 ? 'links' : 'rechts'}`, position: [s * 3.95, 0, z], rotation: [0, 90, 0], width: 1.2, height: 4.0, thickness: 0.04, color: BLACK, locked: true });
-// Tribune: 120 stoelen (hier 8 rijen x 16), steil oplopend, middenpad
-add('seating', { name: 'Tribune (120 stoelen)', position: [0, 0, 1.0], width: 9.9, rows: 8, rowDepth: 0.9, rise: 0.28, seatWidth: 0.55, aisle: 1.0, color: '#7a1c24', locked: true });
+add('wall', { name: 'Zwart gordijn achter', position: [0, 0, ZB], width: W, height: H, thickness: 0.05, color: BLACK, locked: true });
+add('wall', { name: 'Zwart gordijn links', position: [-W / 2, 0, (ZB + ZE) / 2], rotation: [0, 90, 0], width: ZE - ZB, height: H, thickness: 0.05, color: BLACK, locked: true });
+add('wall', { name: 'Zwart gordijn rechts', position: [W / 2, 0, (ZB + ZE) / 2], rotation: [0, -90, 0], width: ZE - ZB, height: H, thickness: 0.05, color: BLACK, locked: true });
+add('wall', { name: 'Achterwand (regie)', position: [0, 0, ZE], rotation: [0, 180, 0], width: W, height: H, thickness: 0.1, color: '#2a2a2e', locked: true });
+// Tribune: 120 stoelen = 10 rijen x 12 (6 links + 6 rechts van de trap), zie tribunefoto
+add('seating', { name: 'Tribune (120 stoelen)', position: [0, 0, 0.8], width: 7.6, rows: 10, rowDepth: 0.85, rise: 0.26, seatWidth: 0.55, aisle: 1.0, color: '#7a1c24', locked: true });
 
 // ---------- Grid (buizen op 4,00 m) ----------
 const pipe = (name, pos, len, rot = [0, 0, 0]) => add('pipe', { name, position: pos, rotation: rot, length: len, diameter: 0.048, locked: true });
 const roeden = [-4.0, -3.2, -2.4, -1.6, -0.8, 0.0].map((z, i) => pipe(`Roede ${i + 1}`, [0, 4.0, z], 7.0));
-const foh = pipe('Frontbuis (boven tribune)', [0, 4.0, 3.0], 8.0);
-const zijL = pipe('Zijbuis links', [-3.7, 3.6, -1.75], 5.0, [0, 90, 0]);
-const zijR = pipe('Zijbuis rechts', [3.7, 3.6, -1.75], 5.0, [0, 90, 0]);
+const foh = pipe('Frontbuis (boven tribune)', [0, 4.0, 3.0], 7.6);
+const zijL = pipe('Zijbuis links', [-3.6, 3.6, -1.75], 5.0, [0, 90, 0]);
+const zijR = pipe('Zijbuis rechts', [3.6, 3.6, -1.75], 5.0, [0, 90, 0]);
 
 // ---------- Lampen ----------
 const T = {
@@ -71,7 +71,7 @@ const zs = [0.2, -1.1, -2.4, -3.7];
 // Zaallicht: 12 LED-downlights in het plafond boven de tribune (3 kolommen x 4 rijen, zie tribunefoto).
 // Eigen universe 2, want zaallicht loopt via het theater.
 let hl = 0;
-for (const z of [2.0, 4.0, 6.0, 8.0]) for (const x of [-2.6, 0, 2.6]) {
+for (const z of [2.0, 4.0, 6.0, 8.0]) for (const x of [-2.4, 0, 2.4]) {
   hl++;
   add('fixture', { name: `Zaallicht ${hl}`, parent: null, typeId: 'gen-house-led', fid: 900 + hl, universe: 2, address: hl, hang: true, position: [x, H - 0.15, z], preview: { intensity: 0 } });
 }

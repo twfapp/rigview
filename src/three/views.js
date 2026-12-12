@@ -67,6 +67,7 @@ export const viewsMethods = {
 
   _disposeView(id, v) {
     if (v.label) { v.label.element.remove(); }
+    if (v.dimEl) v.dimEl.remove(); // maatlabel (CSS2D haalt het element zelf niet uit de pagina)
     // kinderen niet weggooien, enkel ontkoppelen (worden apart opnieuw gehangen)
     for (const ch of [...v.root.children]) if (ch.userData.objId && ch.userData.objId !== id) this.world.attach(ch);
     v.root.parent && v.root.parent.remove(v.root);
