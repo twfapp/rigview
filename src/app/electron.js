@@ -53,10 +53,10 @@ export function initElectron() {
     m && m();
   });
   api.onRequestClose(async () => { if (state.dirty ? await confirmDiscard() : (!api.askQuit || await api.askQuit())) { markCleanExit(); api.confirmClose(); } });
-  const title = () => api.setTitle(`${state.doc.name}${state.dirty ? ' •' : ''} — RigView`);
+  const title = () => { api.setTitle(`${state.doc.name}${state.dirty ? ' •' : ''} — RigView`); api.docInfo?.({ name: state.doc.name, path: state.filePath || null }); };
   // menu's in de Mac-menubalk; de balk in het venster zelf verdwijnt dan
   import('./nativeMenu.js').then((m) => { if (m.initNativeMenu() && api.platform === 'darwin') document.body.classList.add('native-menu'); });
-  on('dirty', title); on('file', (p) => { title(); if (p) localStorage.setItem('rigview:autosave-path', p); }); title();
+  on('dirty', title); on('doc', (e) => { if (e?.reason === 'load') title(); }); on('file', (p) => { title(); if (p) localStorage.setItem('rigview:autosave-path', p); }); title();
 }
 
   // Update-melding: Claude heeft een nieuwe versie klaargezet

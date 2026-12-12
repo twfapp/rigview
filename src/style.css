@@ -602,3 +602,11 @@ body.native-menu #topbar .menubar { display: none; }
 /* bibliotheek: officiële GDTF-profielen en geschatte profielen */
 .lib-row .tag.official { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
 .lib-row .tag.guess { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+
+/* beginvenster (eigen klein venster in de Mac-app) */
+body.start-win { overflow: hidden; background: var(--panel); }
+body.start-win .start-screen { position: static; inset: auto; display: block; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; height: 100vh; }
+body.start-win .st-card { width: 100%; height: 100vh; max-height: none; border: 0; border-radius: 0; box-shadow: none; }
+body.start-win .st-head { padding-left: 84px; -webkit-app-region: drag; user-select: none; }
+body.start-win .st-list { max-height: none; flex: 1; }
+body.start-win button { -webkit-app-region: no-drag; }

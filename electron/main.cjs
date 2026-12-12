@@ -13,6 +13,7 @@ const pending = new Map(); // key -> frame (laatste per universe)
 function createWindow() {
   win = new BrowserWindow({
     width: 1600, height: 980, minWidth: 1100, minHeight: 700,
+    show: false, // eerst het kleine beginvenster; het grote venster komt na de keuze
     backgroundColor: '#0b0d11',
     title: 'RigView',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
@@ -34,10 +35,48 @@ function createWindow() {
   win.on('close', (e) => {
     if (win.__forceClose) return;
     e.preventDefault();
+    if (!win.isVisible()) showMain(); // vraag (opslaan/stoppen) moet zichtbaar zijn
+    if (startWin && !startWin.isDestroyed()) { startWin.__chosen = true; startWin.close(); }
     win.webContents.send('app:request-close');
   });
   win.on('closed', () => { win = null; });
 }
+
+// ---------- Beginvenster (klein, eigen venster) ----------
+let startWin = null, rendererReady = false, pendingChoice = null;
+function showMain() { if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } }
+function createStartWindow() {
+  if (startWin && !startWin.isDestroyed()) { startWin.show(); startWin.focus(); return; }
+  startWin = new BrowserWindow({
+    width: 880, height: 500, resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
+    backgroundColor: '#14171d', title: 'RigView', show: false, center: true,
+    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
+    trafficLightPosition: { x: 14, y: 18 },
+    webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false },
+  });
+  if (process.env.RIGVIEW_DEV) startWin.loadURL('http://localhost:5199/start.html');
+  else startWin.loadFile(path.join(__dirname, '..', 'dist', 'start.html'));
+  startWin.webContents.on('will-navigate', (e) => e.preventDefault());
+  startWin.once('ready-to-show', () => startWin && startWin.show());
+  startWin.on('closed', () => {
+    const chosen = startWin && startWin.__chosen; startWin = null;
+    if (!chosen) showMain(); // venster dicht zonder keuze = verder waar je was
+  });
+}
+ipcMain.handle('start:info', () => {
+  let name = null;
+  try { name = JSON.parse(fs.readFileSync(autoFile(), 'utf8')).name || null; } catch (e) { /* geen sessie */ }
+  return { version: app.getVersion(), name: (win && win.__docName) || name, path: win && win.__docPath, mainOpen: !!(win && win.isVisible()) };
+});
+ipcMain.handle('start:choose', (_e, choice) => {
+  if (rendererReady && win) win.webContents.send('start:choice', choice); else pendingChoice = choice;
+  showMain();
+  if (startWin && !startWin.isDestroyed()) { startWin.__chosen = true; startWin.close(); }
+  return true;
+});
+ipcMain.handle('start:ready', () => { rendererReady = true; const c = pendingChoice; pendingChoice = null; return c; });
+ipcMain.on('start:open', () => createStartWindow());
+ipcMain.on('doc:info', (_e, info) => { if (win) { win.__docName = info && info.name; win.__docPath = info && info.path; } });
 
 function send(channel, payload) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
@@ -165,6 +204,7 @@ app.whenReady().then(() => {
   }
   buildMenu();
   createWindow();
+  createStartWindow();
 
   // Tijdens gebruik elke 30 s kijken of Claude een update heeft neergezet
   setInterval(() => {
@@ -186,7 +226,7 @@ app.whenReady().then(() => {
     send('dmx:frames', frames);
   }, 33); // max ~30 Hz naar het venster
 
-  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); else if (win && !win.isVisible() && !startWin) showMain(); });
 });
 
 app.on('window-all-closed', () => {

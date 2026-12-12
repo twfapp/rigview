@@ -6,7 +6,7 @@
 //   src/io     – openen/opslaan/exporteren
 // Zie ARCHITECTUUR.md voor “welk onderdeel staat in welk bestand”.
 import { ingestFrames } from './core/dmx.js';
-import { state, loadDoc } from './core/store.js';
+import { state, loadDoc, setDirty } from './core/store.js';
 import { theaterDoc, DEMO_SPOT_CATALOG } from './core/templates.js';
 import { Viewport } from './three/viewport.js';
 import { initTopbar } from './ui/topbar.js';
@@ -40,7 +40,13 @@ if (isElectron && navigator.platform.toLowerCase().includes('mac')) document.bod
 let restored = false;
 try {
   const auto = readAutosave();
-  if (auto) { loadDoc(JSON.parse(auto), localStorage.getItem('rigview:autosave-path') || null); restored = true; }
+  if (auto) {
+    const ap = localStorage.getItem('rigview:autosave-path') || null;
+    const d = JSON.parse(auto);
+    loadDoc(d, ap); restored = true;
+    // nooit als bestand opgeslagen: telt als niet-opgeslagen, zodat afsluiten/nieuwe show eerst vraagt
+    if (!ap && (d.objects || []).length > 1) setDirty(true);
+  }
 } catch (e) { /* negeren */ }
 if (!restored) loadDoc(theaterDoc());
 // demo-spot (echte lamp) in Mijn bibliotheek zetten als die er nog niet is
@@ -105,5 +111,11 @@ if (isElectron) initElectron();
 ctx.viewport.setTool('move');
 
 // beginscherm: kies je show (verder waar je was, recent, openen of nieuw)
-import('./ui/startScreen.js').then((m) => m.showStart({ restored })).catch(() => { if (restored) toast('Laatste sessie hersteld'); });
+if (isElectron && window.rigview.startReady) {
+  // Mac-app: het beginvenster is een eigen klein venster; de keuze komt hier binnen
+  import('./ui/startScreen.js').then(async (m) => {
+    window.rigview.onStartChoice((c) => m.runChoice(c));
+    const c = await window.rigview.startReady(); if (c) m.runChoice(c);
+  });
+} else import('./ui/startScreen.js').then((m) => m.showStart({ restored })).catch(() => { if (restored) toast('Laatste sessie hersteld'); });
 setTimeout(() => ctx.viewport.frameObjects(), 60);

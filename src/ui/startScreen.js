@@ -34,7 +34,25 @@ function done(opened = false) {
   setTimeout(() => ctx.viewport.frameObjects(), 50);
 }
 
+// Keuze uit het aparte beginvenster (Mac-app) uitvoeren in het grote venster
+export async function runChoice(c) {
+  if (!c || c.kind === 'continue') return;
+  const pick = async (fn) => { if (!(await confirmDiscard())) return; await fn(); };
+  if (c.kind === 'show') {
+    if (state.filePath === c.path) return;
+    return pick(async () => { const r = await window.rigview.showsOpen(c.path); if (r && loadText(r.text, r.path)) done(true); });
+  }
+  if (c.kind === 'open') return pick(async () => { if (await openDoc()) done(true); });
+  if (c.kind === 'new') return pick(() => { loadDoc(blankDoc()); done(); });
+  if (c.kind === 'demo') return pick(async () => {
+    try { const { importCatalog } = await import('../app/actions/importCatalog.js'); await importCatalog(DEMO_SPOT_CATALOG, { quiet: true }); } catch (e) { /* dan generiek */ }
+    loadDoc(theaterDoc()); done();
+  });
+}
+
 export async function showStart({ restored = false } = {}) {
+  // in de Mac-app: eigen klein venster
+  if (isElectron && window.rigview.openStart) { window.rigview.openStart(); return; }
   closeStart();
   const list = h('div', { class: 'st-list' }, h('div', { class: 'hint' }, 'Shows zoeken…'));
   const cur = state.doc?.name;
