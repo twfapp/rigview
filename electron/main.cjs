@@ -364,6 +364,11 @@ ipcMain.handle('app:askSave', async (_e, name) => {
   });
   return ['save', 'cancel', 'discard'][r.response] || 'cancel';
 });
+// Stop-vraag als er niets te bewaren is
+ipcMain.handle('app:askQuit', async () => {
+  const r = await dialog.showMessageBox(win, { type: 'question', buttons: ['Stop', 'Annuleer'], defaultId: 0, cancelId: 1, message: 'RigView stoppen?' });
+  return r.response === 0;
+});
 ipcMain.handle('app:confirmClose', () => { if (win) { win.__forceClose = true; win.close(); } });
 ipcMain.handle('app:setTitle', (_e, t) => { if (win) win.setTitle(t); });
 ipcMain.handle('app:openExternal', (_e, url) => shell.openExternal(url));

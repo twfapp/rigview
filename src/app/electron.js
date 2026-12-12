@@ -52,7 +52,7 @@ export function initElectron() {
     }[c];
     m && m();
   });
-  api.onRequestClose(async () => { if (await confirmDiscard()) { markCleanExit(); api.confirmClose(); } });
+  api.onRequestClose(async () => { if (state.dirty ? await confirmDiscard() : (!api.askQuit || await api.askQuit())) { markCleanExit(); api.confirmClose(); } });
   const title = () => api.setTitle(`${state.doc.name}${state.dirty ? ' •' : ''} — RigView`);
   // menu's in de Mac-menubalk; de balk in het venster zelf verdwijnt dan
   import('./nativeMenu.js').then((m) => { if (m.initNativeMenu() && api.platform === 'darwin') document.body.classList.add('native-menu'); });
