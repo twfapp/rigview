@@ -163,8 +163,9 @@ export const buildModeMethods = {
   },
 
   // ---------- maten op de vloer (Bouwen) ----------
-  // Toneel: breedte vóór de voorrand en diepte langs de linkerkant, hartlijn. Per truss/trekstang: de lijn
-  // eronder op de vloer (of op het toneel) met naam, lengte en hoogte, en de afstand vanaf de voorrand.
+  // Toneel: breedte vóór de voorrand, hartlijn; de diepte staat als 'achterrand' in de maatketting. Per truss/buis een stippellijn eronder
+  // op de vloer (of op het toneel). Dwarse trussen: één maatketting links met de afstand vanaf de voorrand.
+  // Trussen in de diepte (zijbuizen): afstand tot de hartlijn. Labels schuiven uit elkaar (_declutterFloorDims).
   _updateFloorDims(show) {
     const objs = state.doc.objects.filter((o) => !o.hidden && (o.type === 'stage' || o.type === 'truss' || o.type === 'pipe'));
     const v3 = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3();
@@ -198,55 +199,128 @@ export const buildModeMethods = {
       l.raycast = () => {}; l.renderOrder = 5;
       G.add(l); return l;
     };
-    const label = (text, pos, cls = '') => {
+    const label = (text, pos, cls = '', prio = 1) => {
       const el = document.createElement('div');
       el.className = `floor-dim ${cls}`;
-      el.textContent = text;
-      const o = new CSS2DObject(el); o.position.copy(pos); G.add(o); return o;
+      const t = document.createElement('span'); t.textContent = text; el.append(t);
+      const o = new CSS2DObject(el); o.position.copy(pos); o.userData.prio = prio; G.add(o); return o;
     };
     // maatlijn met haakse streepjes aan de uiteinden
-    const dim = (a, b, text, tickDir) => {
+    const dim = (a, b, text, tickDir, prio = 1) => {
       line([a, b]);
       const t = tickDir.clone().multiplyScalar(0.18);
       line([a.clone().sub(t), a.clone().add(t)]); line([b.clone().sub(t), b.clone().add(t)]);
-      label(text, a.clone().add(b).multiplyScalar(0.5), 'dim');
+      label(text, a.clone().add(b).multiplyScalar(0.5), 'dim', prio);
     };
+    const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
     const stage = info.find((i) => i.o.type === 'stage');
     const y0 = 0.015;
-    let front = null, stageTop = 0, inStage = () => false;
+    // trussen/buizen: uiteinden op de vloer, en of ze dwars (links-rechts) of in de diepte lopen
+    const rigs = info.filter((i) => i.o.type !== 'stage').map((r) => {
+      const half = (r.o.length || 3) / 2;
+      const a = new THREE.Vector3(-half, 0, 0).applyQuaternion(r.q).add(r.p);
+      const b = new THREE.Vector3(half, 0, 0).applyQuaternion(r.q).add(r.p);
+      const u = b.clone().sub(a).normalize();
+      return { ...r, a, b, deep: Math.abs(u.z) > 0.7 };
+    });
+    let front = null, stageTop = 0, inStage = () => false, cx = 0, L = 0, R = 0;
+    // buitenkant van alles (toneel + trussen) links en rechts: maatlijnen komen daarbuiten
+    let minX = Infinity, maxX = -Infinity;
+    rigs.forEach((r) => { minX = Math.min(minX, r.a.x, r.b.x); maxX = Math.max(maxX, r.a.x, r.b.x); });
     if (stage) {
       const s = stage.o, p = stage.p;
       const w = s.width || 12, d = s.depth || 8;
       stageTop = p.y + (s.height || 1);
-      front = p.z + d / 2;
-      const L = p.x - w / 2, R = p.x + w / 2, B = p.z - d / 2;
+      front = p.z + d / 2; cx = p.x;
+      L = p.x - w / 2; R = p.x + w / 2;
+      const B = p.z - d / 2;
+      minX = Math.min(minX, L); maxX = Math.max(maxX, R);
       inStage = (x, z) => x >= L && x <= R && z >= B && z <= front;
-      const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1);
-      dim(new THREE.Vector3(L, y0, front + 0.7), new THREE.Vector3(R, y0, front + 0.7), `${s.name || 'Toneel'} breed ${fmt(w)} m`, Z);
-      dim(new THREE.Vector3(L - 0.7, y0, B), new THREE.Vector3(L - 0.7, y0, front), `diep ${fmt(d)} m`, X);
+      dim(new THREE.Vector3(L, y0, front + 0.7), new THREE.Vector3(R, y0, front + 0.7), `${s.name || 'Toneel'} breed ${fmt(w)} m`, Z, 3);
       // hartlijn over het toneel
       line([new THREE.Vector3(p.x, stageTop + 0.012, front + 0.3), new THREE.Vector3(p.x, stageTop + 0.012, B)], true, 0x9fd0ff);
-      label('hartlijn', new THREE.Vector3(p.x, stageTop + 0.012, front + 0.15), 'axis');
+      label('hartlijn', new THREE.Vector3(p.x, stageTop + 0.012, front + 0.15), 'axis', 2);
     }
-    // trussen van voor naar achter; elke afstand-maatlijn in een eigen kolom links van het toneel (niet over elkaar)
-    const rigs = info.filter((i) => i.o.type !== 'stage').sort((p, q2) => q2.p.z - p.p.z);
-    const colX0 = stage ? stage.p.x - (stage.o.width || 12) / 2 - 1.3 : null;
-    rigs.forEach((r, k) => {
-      const o = r.o, half = (o.length || 3) / 2;
-      const a = new THREE.Vector3(-half, 0, 0).applyQuaternion(r.q).add(r.p);
-      const b = new THREE.Vector3(half, 0, 0).applyQuaternion(r.q).add(r.p);
+    // projectie van elke truss op de vloer (of op het toneel)
+    rigs.forEach((r) => {
       const yy = inStage(r.p.x, r.p.z) ? stageTop + 0.012 : y0;
-      a.y = b.y = yy;
-      line([a, b], true, 0xffc04d); // waar de truss boven hangt
-      // afstand vanaf de voorrand (naam staat al bij de truss zelf)
-      if (front != null && Math.abs(front - r.p.z) > 0.05) {
-        const x = colX0 - k * 0.55;
-        const nm = o.name || (o.type === 'truss' ? 'Truss' : 'Trekstang');
-        dim(new THREE.Vector3(x, y0, front), new THREE.Vector3(x, y0, r.p.z), `${nm} ${fmt(Math.abs(front - r.p.z))} m`, new THREE.Vector3(1, 0, 0));
-        line([new THREE.Vector3(x, y0, r.p.z), new THREE.Vector3(Math.min(a.x, b.x), y0, r.p.z)], true, 0x6fb0ff); // hulplijn naar de truss
-        line([new THREE.Vector3(x, y0, front), new THREE.Vector3(colX0 + 0.6, y0, front)], false, 0x6fb0ff); // voorrand doortrekken
-      }
+      line([r.a.clone().setY(yy), r.b.clone().setY(yy)], true, 0xffc04d);
     });
+    if (front == null) return;
+    // Dwarse trussen: één ketting links naast alles, met per truss een streepje en de afstand vanaf de voorrand.
+    const colX = minX - 0.8;
+    const cross = rigs.filter((r) => !r.deep).sort((p, q2) => q2.p.z - p.p.z);
+    const back = stage ? front - (stage.o.depth || 8) : null;
+    if (cross.length || stage) {
+      const zs = cross.map((r) => r.p.z).concat(front, back ?? front);
+      line([new THREE.Vector3(colX, y0, Math.min(...zs)), new THREE.Vector3(colX, y0, Math.max(...zs))]);
+      line([new THREE.Vector3(colX - 0.25, y0, front), new THREE.Vector3(L, y0, front)]); // voorrand doortrekken
+      label('voorrand', new THREE.Vector3(colX - 0.3, y0, front), 'axis left', 2);
+      if (stage) { // achterrand van het toneel = diepte
+        line([new THREE.Vector3(colX - 0.25, y0, back), new THREE.Vector3(L, y0, back)]);
+        label(`achterrand toneel ${fmt(stage.o.depth || 8)} m`, new THREE.Vector3(colX - 0.3, y0, back), 'axis left', 2);
+      }
+      cross.forEach((r) => {
+        const dz = front - r.p.z;
+        const nm = r.o.name || (r.o.type === 'truss' ? 'Truss' : 'Trekstang');
+        const x0 = Math.min(r.a.x, r.b.x);
+        line([new THREE.Vector3(colX - 0.12, y0, r.p.z), new THREE.Vector3(colX + 0.12, y0, r.p.z)]);
+        line([new THREE.Vector3(colX, y0, r.p.z), new THREE.Vector3(x0, y0, r.p.z)], true); // hulplijn naar de truss
+        const txt = Math.abs(dz) < 0.05 ? `${nm} op de voorrand` : `${nm} ${fmt(Math.abs(dz))} m${dz < 0 ? ' vóór' : ''}`;
+        label(txt, new THREE.Vector3(colX - 0.3, y0, r.p.z), 'dim left', 1);
+      });
+    }
+    // Trussen in de diepte (zijbuizen): afstand tot de hartlijn, op de hoogte van hun midden
+    rigs.filter((r) => r.deep).forEach((r) => {
+      const nm = r.o.name || (r.o.type === 'truss' ? 'Truss' : 'Trekstang');
+      // maatlijn bij het achterste uiteinde: het midden van het toneel staat al vol
+      const xx = (r.a.x + r.b.x) / 2, z = Math.min(r.a.z, r.b.z) + 0.4;
+      if (Math.abs(xx - cx) < 0.05) { label(`${nm} op de hartlijn`, new THREE.Vector3(xx, y0, z), 'dim', 1); return; }
+      const yy = inStage(cx, z) ? stageTop + 0.012 : y0;
+      const a = new THREE.Vector3(cx, yy, z), b = new THREE.Vector3(xx, yy, z);
+      line([a, b]);
+      const t = Z.clone().multiplyScalar(0.18);
+      line([a.clone().sub(t), a.clone().add(t)]); line([b.clone().sub(t), b.clone().add(t)]);
+      label(`${nm} ${fmt(Math.abs(xx - cx))} m van hart`, a.clone().lerp(b, 0.72), 'dim', 1); // naar buiten, zodat links en rechts niet botsen
+    });
+  },
+
+  // Vloermaten mogen niet over elkaar (of over de trussnamen) vallen: schuif een label omhoog/omlaag
+  // naar de eerste vrije plek. Wordt aangeroepen nadat de HTML-labels hun plek hebben gekregen.
+  _declutterFloorDims() {
+    const G = this.floorDims;
+    if (!G || !G.children.length) return;
+    // te verschuiven: de vloermaten en de naamlabels van trussen/toneel (anders staan die in 3D op elkaar)
+    const els = [];
+    G.traverse((x) => { if (x.isCSS2DObject && x.element.style.display !== 'none') els.push({ el: x.element.firstChild, prio: x.userData.prio || 1 }); });
+    for (const v of this.views.values()) {
+      const el = v.dimEl;
+      if (el && el.isConnected && el.style.display !== 'none' && el.textContent) els.push({ el: el.firstElementChild || el, prio: 0 });
+    }
+    // eerst alles lezen (één keer opmaak), dan pas schrijven
+    const items = els.map((it) => {
+      const b = it.el.getBoundingClientRect(), d0 = it.el._dy || 0; // plek zonder de vorige verschuiving
+      return { ...it, r: { left: b.left, right: b.right, width: b.width, height: b.height, top: b.top - d0, bottom: b.bottom - d0 } };
+    }).filter((i) => i.r.width)
+      .sort((a, b) => b.prio - a.prio || a.r.top - b.r.top);
+    const placed = [];
+    for (const it of items) {
+      // kleinste verschuiving: eerst omlaag tot net onder wat in de weg zit (zo blijft de volgorde van achter
+      // naar voor), lukt dat niet binnen een paar regels, dan omhoog
+      const H = it.r.height;
+      const blocker = (dy) => placed.find((p) => it.r.left < p.r + 2 && it.r.right > p.l - 2 && it.r.top + dy < p.b + 1 && it.r.bottom + dy > p.t - 1);
+      let dy = 0, ok = false;
+      for (let k = 0; k < 12; k++) { const bl = blocker(dy); if (!bl) { ok = true; break; } dy = bl.b + 1 - it.r.top; if (dy > 5 * H) break; }
+      if (!ok) {
+        dy = 0;
+        for (let k = 0; k < 12; k++) { const bl = blocker(dy); if (!bl) { ok = true; break; } dy = bl.t - 1 - it.r.bottom; if (dy < -5 * H) break; }
+      }
+      if (!ok) dy = 0;
+      it.el.style.opacity = ok ? '' : '0.35';
+      it.el.style.translate = dy ? `0 ${Math.round(dy)}px` : ''; // los van transform, die zet de labelrenderer
+      it.el._dy = Math.round(dy);
+      placed.push({ l: it.r.left, r: it.r.right, t: it.r.top + it.el._dy, b: it.r.bottom + it.el._dy });
+    }
   },
 
   // richtlijn van conventionele fixture naar zijn richtpunt (alleen in bouwstand)

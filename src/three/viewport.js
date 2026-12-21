@@ -282,6 +282,7 @@ export class Viewport {
     if (key !== this._labelKey || this._labelsDirty || (this._labelTick = (this._labelTick || 0) + 1) % 30 === 0) {
       this._labelKey = key; this._labelsDirty = false;
       this.labelRenderer.render(this.scene, this.camera);
+      this._declutterFloorDims?.();
     }
   }
 
