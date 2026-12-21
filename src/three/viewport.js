@@ -157,7 +157,7 @@ export class Viewport {
     c.addEventListener('end', () => { this._interacting = false; });
 
     const t = new TransformControls(this.camera, this.renderer.domElement);
-    t.setSize(0.9);
+    t.setSize(1.1);
     t.addEventListener('dragging-changed', (e) => {
       this.orbit.enabled = !e.value;
       if (e.value) this._beginTransform();
@@ -251,8 +251,7 @@ export class Viewport {
     }
     this.applyViewMode();
     this.grid.visible = s.floorGrid !== false;
-    this.hemi.intensity = 0.05 + s.ambient * 3.5;
-    this.scene.environmentIntensity = 0.02 + s.ambient * 1.2;
+    this._applyBuildLight(); // werklicht (Stage) of helderheid (Bouwen)
     this.bloom.strength = s.bloom ?? 0.8;
     this.transform.setTranslationSnap(s.snap ? s.snapMove : null);
     this.transform.setRotationSnap(s.snap ? s.snapRotate * DEG : null);

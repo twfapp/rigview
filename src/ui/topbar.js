@@ -21,7 +21,7 @@ export function initTopbar(el, actions) {
     move: tb('move', 'Verplaatsen (W)', () => actions.setTool('move')),
     rotate: tb('rotate', 'Draaien (E)', () => actions.setTool('rotate')),
   };
-  const measureB = tb('ruler', 'Meten (M)', () => (actions.viewport().measure ? actions.viewport().endMeasure({ keep: false }) : actions.viewport().startMeasure()));
+  const measureB = tb('ruler', 'Meten (M)', () => actions.viewport().toggleMeasure());
   const aimB = tb('target', 'Richten op klik (A) — selecteer eerst fixtures', () => actions.aimSelected());
   const modeB = {
     stage: h('button', { class: 'tb', title: 'Stage: licht, haze en bundels (Tab wisselt)', onclick: () => setSetting('viewMode', 'stage') }, icon('bulb'), h('span', { class: 'lbl' }, 'Stage')),

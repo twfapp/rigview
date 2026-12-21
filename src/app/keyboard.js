@@ -46,8 +46,8 @@ window.addEventListener('keydown', (e) => {
   if (k === 'u') { actions.togglePanel('universe'); return; }
   if (k === 'o') { actions.togglePanel('scene'); return; }
   if (k === 'tab') { e.preventDefault(); setSetting('viewMode', state.doc.settings.viewMode === 'build' ? 'stage' : 'build'); return; }
-  if (k === 'm') { ctx.viewport.measure ? ctx.viewport.endMeasure({ keep: false }) : ctx.viewport.startMeasure(); return; }
-  if (k === 'escape') { if (ctx.viewport.measure || ctx.viewport.measureLine.visible) { ctx.viewport.endMeasure({ keep: false }); return; } if (ctx.viewport.aimMode) ctx.viewport.endAim(); else select([]); return; }
+  if (k === 'm') { ctx.viewport.toggleMeasure(); return; }
+  if (k === 'escape') { if (ctx.viewport.aimMode) { ctx.viewport.endAim(); return; } if (ctx.viewport.measureEscape()) return; select([]); return; }
   if (k === 'w') actions.setTool('move');
   if (k === 'e') actions.setTool('rotate');
   if (k === 'q') actions.setTool('select');
@@ -61,9 +61,23 @@ window.addEventListener('keydown', (e) => {
   if (k === '4') ctx.viewport.setView('side');
   if (k.startsWith('arrow') && state.selection.length) {
     e.preventDefault();
-    const st = e.shiftKey ? 0.5 : 0.05;
+    // stap = rasterstap (S), Shift = 10× zo groot; ⌥ ↑/↓ = hoogte
+    const base = state.doc.settings.snap ? (state.doc.settings.snapMove || 0.05) : 0.05;
+    const st = e.shiftKey ? base * 10 : base;
     const d = { arrowleft: [-st, 0, 0], arrowright: [st, 0, 0], arrowup: e.altKey ? [0, st, 0] : [0, 0, -st], arrowdown: e.altKey ? [0, -st, 0] : [0, 0, st] }[k];
-    updateMany(state.selection, (o) => ({ position: o.position.map((v, i) => +(v + d[i]).toFixed(3)) }), { label: 'Verschoven' });
+    const ids = state.selection.filter((id) => !getObj(id)?.locked);
+    // lampen aan een truss: ← → schuift langs de truss (blijft op de truss), ↑ ↓ doet niets
+    const rigOf = (o) => { const p = o.parent && getObj(o.parent); return p && (p.type === 'truss' || p.type === 'pipe') ? p : null; };
+    updateMany(ids, (o) => {
+      const rig = o.type === 'fixture' && rigOf(o);
+      if (rig) {
+        if (!d[0]) return {};
+        const half = (rig.length || 3) / 2;
+        return { position: [+Math.max(-half, Math.min(half, o.position[0] + d[0])).toFixed(3), o.position[1], o.position[2]] };
+      }
+      return { position: o.position.map((v, i) => +(v + d[i]).toFixed(3)) };
+    }, { label: 'Verschoven' });
+    ctx.viewport.flashMoveInfo(ids);
   }
 });
 }

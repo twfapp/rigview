@@ -86,6 +86,9 @@ const pages = {
       row('Fixture-labels', check(...ds('labels'), 'Nummers bij de lampen (L)')),
       row('Maten', check(...ds('dimensions'), 'Lengtes en hoogtes in de Bouwen-stand')),
       row('Richtlijnen', check(...ds('focusLines'), 'Stippellijn naar het richtpunt in de Bouwen-stand'))),
+    sec('Bouwen-stand',
+      row('Helderheid', slider(...ds('buildBrightness'), 0.3, 3, 0.05, pct), 'Los van het werklicht in Stage. Ook te regelen in de balk linksboven in Bouwen.'),
+      row('Achtergrond', seg(...ds('buildBg'), [['dark', 'Donker'], ['grey', 'Grijs'], ['light', 'Licht']]))),
   ],
 
   vensters: () => {
@@ -210,7 +213,7 @@ const pages = {
 
   toetsen: () => [sec('Sneltoetsen', h('div', { class: 'keys' }, ...[
     ['W / E / Q', 'Verplaatsen / draaien / selecteren'], ['Tab', 'Stage ↔ Bouwen'], ['1 2 3 4', '3D / boven / voor / zij'],
-    ['F', 'Inzoomen op selectie'], ['A', 'Richten op klik'], ['M', 'Meten'], ['S', 'Uitlijnen aan/uit'], ['L', 'Labels aan/uit'],
+    ['F', 'Inzoomen op selectie'], ['A', 'Richten op klik'], ['M', 'Meten (⇧ recht, ⌥ niet vastklikken, Esc stopt / wist)'], ['← → ↑ ↓', 'Verschuiven met de rasterstap (⇧ ×10, ⌥ ↑↓ hoogte; lamp op truss: ← → langs de truss)'], ['S', 'Uitlijnen aan/uit'], ['L', 'Labels aan/uit'],
     ['⌘K', 'Zoek een functie (alles is hier te vinden)'], ['⌘D', 'Dupliceren'], ['⌘C / ⌘X / ⌘V', 'Kopiëren / knippen / plakken'], ['⌫', 'Verwijderen'], ['⌘F', 'Fixture zoeken in bibliotheek'],
     ['B / O / I / P / U', 'Venster Bibliotheek / Ontwerp / Eigenschappen / Patch / Universes aan/uit'], ['Rechtsklik', 'Menu (ook ctrl+klik of twee vingers op de trackpad)'], ['⌘Z / ⇧⌘Z', 'Ongedaan maken / opnieuw'], ['⌘S', 'Opslaan'], ['⌘,', 'Instellingen'],
     ['⇧ / ⌘ + klik', 'Meerdere selecteren'], ['⌘ + slepen', 'Rechthoek-selectie'], ['⌥ + klik', 'Truss van een fixture kiezen'],

@@ -161,6 +161,7 @@ export const selectionMethods = {
   },
 
   startAim(cb) {
+    if (this.measure) this.endMeasure();
     this.aimMode = cb;
     this.renderer.domElement.classList.add('aiming');
     emit('aim', true);
@@ -212,11 +213,29 @@ export const selectionMethods = {
 
   setTool(tool) {
     state.tool = tool;
-    if (tool === 'select') { this.transform.enabled = false; this.transform.getHelper().visible = false; return; }
-    this.transform.enabled = true;
-    this.transform.getHelper().visible = !!this.transform.object;
-    this.transform.setMode(tool === 'rotate' ? 'rotate' : 'translate');
-    this.transform.setSpace(tool === 'rotate' ? 'local' : 'world');
+    const t = this.transform;
+    if (tool === 'select') { t.enabled = false; t.getHelper().visible = false; return; }
+    t.enabled = true;
+    t.getHelper().visible = !!t.object;
+    t.setMode(tool === 'rotate' ? 'rotate' : 'translate');
+    // Lampen aan een truss/trekstang schuiven alleen langs die truss: één pijl, in de richting van de truss.
+    const rig = tool === 'move' && this._sharedRig();
+    t.setSpace(tool === 'rotate' || rig ? 'local' : 'world');
+    t.showX = true; t.showY = !rig; t.showZ = !rig;
+    if (rig && t.object === this.pivot) {
+      this.pivot.quaternion.copy(this.views.get(rig).root.getWorldQuaternion(new THREE.Quaternion()));
+      this.pivot.updateMatrixWorld();
+    }
+  },
+
+  // Id van de truss/trekstang waar alle geselecteerde lampen aan hangen (anders null)
+  _sharedRig() {
+    const sel = state.selection.filter((id) => this.views.has(id) && !getObj(id)?.locked);
+    if (!sel.length) return null;
+    const p = getObj(sel[0])?.parent;
+    const po = p && getObj(p);
+    if (!po || (po.type !== 'truss' && po.type !== 'pipe') || !this.views.has(p)) return null;
+    return sel.every((id) => getObj(id)?.type === 'fixture' && getObj(id).parent === p) ? p : null;
   },
 
   _beginTransform() {
@@ -228,6 +247,7 @@ export const selectionMethods = {
         return { id, root: r, pos: r.getWorldPosition(new THREE.Vector3()), quat: r.getWorldQuaternion(new THREE.Quaternion()) };
       });
     this._pivotStart = { pos: this.pivot.position.clone(), quat: this.pivot.quaternion.clone() };
+    this._moveInfoStart();
   },
 
   _onTransformChange() {
@@ -243,7 +263,15 @@ export const selectionMethods = {
         m.root.quaternion.copy(pq.invert().multiply(wq));
       }
     }
+    // lampen aan een truss blijven binnen de lengte van die truss
+    for (const m of this._moving || []) {
+      const o = getObj(m.id), p = o?.parent && getObj(o.parent);
+      if (!p || (p.type !== 'truss' && p.type !== 'pipe') || state.tool === 'rotate') continue;
+      const half = (p.length || 3) / 2;
+      m.root.position.x = Math.max(-half, Math.min(half, m.root.position.x));
+    }
     for (const v of this.views.values()) v.dirtyBeam = true;
+    this._moveInfoUpdate();
   },
 
   _endTransform() {
@@ -257,6 +285,7 @@ export const selectionMethods = {
       emit('object', { id: m.id, patch: { position: o.position, rotation: o.rotation } });
     }
     this._moving = null;
+    this._moveInfoEnd();
     commit(state.tool === 'rotate' ? 'Gedraaid' : 'Verplaatst', { structural: false });
   }
   ,

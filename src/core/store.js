@@ -34,6 +34,8 @@ export const DEFAULT_SETTINGS = {
   viewMode: 'stage',     // stage | build
   dimensions: true,      // maten tonen in bouwstand
   focusLines: true,      // richtlijnen in bouwstand
+  buildBrightness: 1,    // helderheid in bouwstand (0,3–3)
+  buildBg: 'grey',       // achtergrond bouwstand: dark | grey | light
 };
 
 export const state = {
