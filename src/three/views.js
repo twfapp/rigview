@@ -157,6 +157,12 @@ export const viewsMethods = {
       e.stopPropagation();
       if (e.button === 2 || (e.ctrlKey && /mac/i.test(navigator.platform))) return;
       select(o.id, { toggle: e.shiftKey || e.metaKey });
+      // nummer vastpakken en slepen = lamp verplaatsen (handig in het bovenaanzicht, waar het nummer op de lamp ligt)
+      if (e.button === 0 && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && state.tool === 'move' && !o.locked && !this.measure && !this.aimMode) {
+        this._objDrag = { id: o.id, x: e.clientX, y: e.clientY, started: false, pointerId: e.pointerId };
+        this.orbit.enabled = false;
+        try { this.renderer.domElement.setPointerCapture(e.pointerId); } catch { /* knop al los */ }
+      }
     });
     div.addEventListener('contextmenu', (e) => {
       e.preventDefault(); e.stopPropagation();

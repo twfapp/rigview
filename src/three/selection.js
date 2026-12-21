@@ -63,10 +63,13 @@ export const selectionMethods = {
     // Lamp direct slepen (gereedschap Verplaatsen): pak de lamp vast en sleep hem langs zijn truss,
     // naar een andere truss, of (losse lamp) over de vloer. Slepen op een lege plek draait de camera.
     el.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.altKey || state.tool !== 'move' || this.measure || this.aimMode || this.transform.axis) return;
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.altKey || state.tool !== 'move' || this.measure || this.aimMode) return;
       const id = this._pick(e);
       const o = id && getObj(id);
       if (!o || o.type !== 'fixture' || o.locked) return;
+      // pijl van de geselecteerde lamp onder de muis: die gaat voor, behalve als je een andere (niet geselecteerde) lamp vastpakt
+      if (this.transform.axis && state.selection.includes(id)) return;
+      if (this.transform.axis) this.transform.enabled = false; // pijlen even uit, anders verschuift de geselecteerde lamp
       this.orbit.enabled = false;
       this._objDrag = { id, x: e.clientX, y: e.clientY, started: false, pointerId: e.pointerId };
     }, true);
@@ -86,6 +89,7 @@ export const selectionMethods = {
       if (!d) return;
       this._objDrag = null;
       this.orbit.enabled = true;
+      if (state.tool !== 'select') this.transform.enabled = true;
       if (d.started) { this._endObjDrag(d); down = null; }
     };
     el.addEventListener('pointerup', endDrag);
@@ -370,20 +374,33 @@ export const selectionMethods = {
     const s = state.doc.settings;
     const step = s.snap ? (s.snapMove || 0.05) : 0;
     const q = (x) => (step ? Math.round(x / step) * step : x);
-    const at = this.placementAt(e.clientX, e.clientY);
+    let at = this.placementAt(e.clientX, e.clientY);
+    // hangende lamp: staat de muis niet boven een andere truss (bv. op de lamp zelf, onder de truss),
+    // dan volgt de lamp de muis langs zijn eigen truss. Verhangen gebeurt alleen boven een andere truss.
+    // Kom je onderweg langs een andere truss en ga je er weer af, dan gaat de lamp terug naar zijn eigen truss.
+    // Blijft de muis vlak bij de eigen truss (of de lamp eronder), dan telt een truss die ervoor of erachter
+    // in beeld staat niet: pas als je duidelijk naar een andere truss gaat, wordt de lamp verhangen.
+    if (d.origParent) {
+      const lx = this._alongRig(d.origParent, e);
+      if (lx != null && (!at?.rigId || at.rigId === d.origParent || this._nearRig(d.origParent, lx, e) < 45)) at = { rigId: d.origParent, local: { x: lx } };
+    }
     if (at?.rigId) {
       const rv = this.views.get(at.rigId);
       const rig = getObj(at.rigId);
       const half = (rig.length || 3) / 2;
       const x = Math.max(-half, Math.min(half, q(at.local.x)));
-      if (v.root.parent !== rv.root) { rv.root.add(v.root); v.root.rotation.set(0, 0, 0); v.root.position.set(x, rv.root.userData.hangY ?? -0.15, 0); d.group = []; }
+      if (v.root.parent !== rv.root) {
+        rv.root.add(v.root);
+        if (at.rigId === d.origParent) { this._applyTransform(v.root, getObj(d.id)); v.root.position.x = x; }
+        else { v.root.rotation.set(0, 0, 0); v.root.position.set(x, rv.root.userData.hangY ?? -0.15, 0); }
+      }
       else v.root.position.x = x; // zelfde truss: hoogte/afstand van de lamp blijven zoals ze zijn
       d.rig = at.rigId;
       // meeschuivende lampen: zelfde verschuiving langs dezelfde truss
       if (d.rig === d.origParent) {
         const dx = x - d.startX[d.id];
         d.group.forEach((id) => { const gv = this.views.get(id); gv.root.position.x = Math.max(-half, Math.min(half, d.startX[id] + dx)); gv.dirtyBeam = true; });
-      }
+      } else d.group.forEach((id) => { this.views.get(id).root.position.x = d.startX[id]; }); // naar andere truss: alleen deze lamp
     } else if (!d.origParent) {
       // losse lamp: horizontaal schuiven op zijn eigen hoogte (staat hij op de vloer, dan blijft hij daar)
       if (v.root.parent !== this.world) { this.world.add(v.root); v.root.position.copy(this._moving[0].pos); v.root.quaternion.copy(this._moving[0].quat); }
@@ -397,6 +414,34 @@ export const selectionMethods = {
     // hangende lamp boven een lege plek: blijft op zijn laatste plek (niet per ongeluk loskoppelen)
     for (const x of this.views.values()) x.dirtyBeam = true;
     this._moveInfoUpdate();
+  },
+
+  // Plek langs een truss (lokale x) die het dichtst bij de muisstraal ligt
+  _alongRig(rigId, e) {
+    const rv = this.views.get(rigId);
+    if (!rv) return null;
+    rv.root.updateMatrixWorld(true);
+    const o = rv.root.getWorldPosition(new THREE.Vector3());
+    const u = new THREE.Vector3(1, 0, 0).transformDirection(rv.root.matrixWorld);
+    this.raycaster.setFromCamera(this._ndc(e), this.camera);
+    const r = this.raycaster.ray;
+    const w0 = o.clone().sub(r.origin);
+    const b = u.dot(r.direction), dd = u.dot(w0), ee = r.direction.dot(w0);
+    const den = 1 - b * b;
+    if (den < 1e-4) return null; // kijkrichting langs de truss: geen zinnige plek
+    const t = (b * ee - dd) / den;
+    return rv.root.worldToLocal(o.addScaledVector(u, t)).x;
+  },
+
+  // Afstand in pixels van de muis tot de truss op plek lx, inclusief de ruimte waar de lamp onder hangt
+  _nearRig(rigId, lx, e) {
+    const rv = this.views.get(rigId);
+    const r = this.renderer.domElement.getBoundingClientRect();
+    const toScr = (y) => { const w = rv.root.localToWorld(new THREE.Vector3(lx, y, 0)).project(this.camera); return [(w.x + 1) / 2 * r.width + r.left, (1 - w.y) / 2 * r.height + r.top]; };
+    const [ax, ay] = toScr(0.15), [bx, by] = toScr(-0.7);
+    const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((e.clientX - ax) * dx + (e.clientY - ay) * dy) / L2));
+    return Math.hypot(e.clientX - (ax + t * dx), e.clientY - (ay + t * dy));
   },
 
   _endObjDrag(d) {

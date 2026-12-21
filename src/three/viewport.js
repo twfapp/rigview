@@ -40,6 +40,14 @@ export class Viewport {
     this._tmpV2 = new THREE.Vector3();
     this._tmpQ = new THREE.Quaternion();
     this.raycaster = new THREE.Raycaster();
+    // Boven/voor/zij (orthografisch, near = -200): three.js zet de straal dan midden in het beeld, waardoor
+    // trussen en lampen boven dat punt niet te klikken/slepen waren. Straal ver naar achteren laten beginnen.
+    const setFromCamera = this.raycaster.setFromCamera.bind(this.raycaster);
+    this.raycaster.setFromCamera = (coords, camera) => {
+      setFromCamera(coords, camera);
+      this.raycaster.near = 0; this.raycaster.far = Infinity; // de bundels zetten near/far voor hun eigen stralen
+      if (camera.isOrthographicCamera) this.raycaster.ray.origin.addScaledVector(this.raycaster.ray.direction, -1000);
+    };
     this.aimMode = null;
     this.fps = 0;
 
