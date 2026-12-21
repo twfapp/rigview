@@ -10,6 +10,9 @@ import { createBeam, glowTexture, setFacets } from './beam.js';
 import { DEG, QUALITY } from './constants.js';
 import { goboTexture } from './gobos.js';
 
+// lichtstroom van één lichtbron: bij een balk met cellen (pixbar) gedeeld door het aantal cellen
+const lumensOf = (v) => (v.type.lumens || 5000) / (v.type.shape === 'pixbar' ? Math.max(1, v.type.cells || 8) : 1);
+
 export const fixtureRenderMethods = {
   _buildLightPool() {
     const q = (QUALITY[state.doc?.settings?.quality] || QUALITY.medium);
@@ -71,7 +74,7 @@ export const fixtureRenderMethods = {
       l.color.copy(c.v.out.color);
       l.angle = Math.min(1.45, c.half * 1.08);
       l.penumbra = Math.min(0.95, 0.12 + (c.v.type.edge ?? 0.3) * 0.8);
-      const lumens = c.v.type.lumens || 5000;
+      const lumens = lumensOf(c.v);
       const solid = 2 * Math.PI * (1 - Math.cos(Math.max(0.02, c.half)));
       const cd = (lumens / solid) * 0.0016; // de lichtvlek (pool) doet de rest
       l.intensity = Math.min(6000, cd) * c.v.out.intensity * c.dim;
@@ -82,7 +85,10 @@ export const fixtureRenderMethods = {
   _updateHead(v, o, out, build, haze, tmpDir, candidates) {
     // richting
     let pan = out.pan, tilt = out.tilt;
-    if (v.headIndex != null) {
+    // cellen van één balk (pixbar) delen beugel en kop: alleen cel 1 zet de richting
+    const cellBar = v.headIndex != null && v.type.shape === 'pixbar';
+    if (cellBar && v.headIndex > 0) { /* richting al gezet door cel 1 */ }
+    else if (v.headIndex != null && !cellBar) {
       // losse koppen (Compar Kit JR): elke spot zijn eigen richting t.o.v. de balk (geen richtpunt)
       const ha = (o.headAim || [])[v.headIndex] || {};
       pan = ha.pan || 0; tilt = ha.tilt || 0;
@@ -92,7 +98,8 @@ export const fixtureRenderMethods = {
         if (a) { pan = a.pan; tilt = a.tilt; }
       } else { pan = o.aimPan ?? 0; tilt = o.aimTilt ?? 0; }
     }
-    if (v.gdtfAxes) { v.yoke.rotation.z = -pan * DEG; v.head.rotation.x = tilt * DEG; }
+    if (cellBar && v.headIndex > 0) { /* gedeelde kop */ }
+    else if (v.gdtfAxes) { v.yoke.rotation.z = -pan * DEG; v.head.rotation.x = tilt * DEG; }
     else { v.yoke.rotation.y = pan * DEG; v.head.rotation.x = tilt * DEG; }
 
     const I = o.hidden ? 0 : out.intensity;
@@ -143,7 +150,7 @@ export const fixtureRenderMethods = {
     u.uLens.value = v.lensR * 0.9 * (v.modelScale || 1);
     u.uColor.value.copy(v.out.color);
     const narrowBoost = Math.min(3, Math.sqrt(20 / Math.max(2, out.beam)));
-    u.uIntensity.value = I * narrowBoost * Math.min(2, (v.type.lumens || 5000) / 8000 + 0.4);
+    u.uIntensity.value = I * narrowBoost * Math.min(2, lumensOf(v) / 8000 + 0.4);
     u.uHaze.value = haze;
     u.uEdge.value = v.type.edge ?? 0.3;
     v.beam.visible = I > 0.003 && haze > 0.001;
@@ -206,7 +213,7 @@ export const fixtureRenderMethods = {
     // anders staat er een ronde spot achter het gobobeeld (Floris: "geen spot achter de gobo")
     const gob = v.fx && (v.fx.gTex || v.fx.g2Tex);
     const dim = gob ? 0 : v.fx && v.fx.blades ? 0.03 : v.fx && (v.fx.facets > 1 || v.fx.anim) ? 0.12 : 1;
-    if (I > 0.003 && dim > 0) candidates.push({ v, score: I * (v.type.lumens || 5000), pos: pos.clone(), dir: tmpDir.clone(), half, dim });
+    if (I > 0.003 && dim > 0) candidates.push({ v, score: I * lumensOf(v), pos: pos.clone(), dir: tmpDir.clone(), half, dim });
   },
 
   _updatePool(v, I, out, half, pos, dir, gTex, build) {
@@ -237,7 +244,7 @@ export const fixtureRenderMethods = {
     u.uLensR.value = v.beam.material.uniforms.uLens.value * v.emitter.matrixWorld.getMaxScaleOnAxis();
     u.uColor.value.copy(v.out.color);
     // helderheid: lichtstroom verdeeld over de bundel, begrensd zodat het niet uitbrandt
-    const lumens = v.type.lumens || 5000;
+    const lumens = lumensOf(v);
     const solid = 2 * Math.PI * (1 - Math.cos(Math.max(0.02, half)));
     const k = Math.min(1.1, Math.sqrt((lumens / 8000) * (0.2 / solid)) * 0.22);
     u.uIntensity.value = I * k;

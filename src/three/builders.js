@@ -398,6 +398,36 @@ export function buildFixture(o, type) {
       mergeByMaterial(hy, lm); mergeByMaterial(hh, lm);
       heads.push({ yoke: hy, head: hh, emitter: em, lensMat: lm, lensR });
     });
+  } else if (type.shape === 'pixbar') {
+    // LED-bar met losse cellen (bv. 8 cellen × 3 leds): één balk in een beugel, elke cel is een eigen
+    // lichtbron met eigen kleur en bundel (heads[]); de cellen delen de richting van de balk.
+    const n = Math.max(1, type.cells || 8), per = Math.max(1, type.ledsPerCell || 3);
+    const W = 1.0, len = 0.11, hgt = 0.09;
+    add(mount, new THREE.CylinderGeometry(0.022, 0.022, 0.07, 12), METAL(), [0, 0.035, 0]);
+    add(mount, rbox(0.07, 0.03, 0.05, 0.008), dark, [0, 0.075, 0]);
+    pivotY = 0.24; yoke.position.y = pivotY; mount.add(yoke);
+    const beugel = W + 0.1;
+    add(yoke, rbox(beugel, 0.025, 0.045, 0.006), dark, [0, -pivotY + 0.1, 0]);
+    for (const sx of [-1, 1]) {
+      add(yoke, rbox(0.02, pivotY - 0.09, 0.045, 0.006), dark, [sx * beugel / 2, -(pivotY - 0.09) / 2 + 0.01, 0]);
+      add(yoke, new THREE.CylinderGeometry(0.022, 0.022, 0.02, 16), METAL(), [sx * (beugel / 2 + 0.014), 0, 0], [0, 0, Math.PI / 2]);
+    }
+    yoke.add(head);
+    add(head, rbox(W, len, hgt, 0.012), body, [0, 0, 0]);
+    lensY = len / 2 + 0.006;
+    const cw = W / n, ledR = Math.min(cw / per, hgt) * 0.36;
+    lensR = Math.min(cw, hgt) * 0.45;
+    // dunne scheidingsrichels tussen de cellen
+    for (let i = 1; i < n; i++) add(head, new THREE.BoxGeometry(0.004, 0.008, hgt * 0.8), dark, [-W / 2 + cw * i, lensY - 0.002, 0]);
+    heads = [];
+    for (let c = 0; c < n; c++) {
+      const cx = -W / 2 + cw * (c + 0.5);
+      const lm = c === 0 ? lensMat : new THREE.MeshBasicMaterial({ color: 0x111111, toneMapped: false });
+      for (let j = 0; j < per; j++) add(head, new THREE.CylinderGeometry(ledR, ledR, 0.01, 16), lm, [cx + (j - (per - 1) / 2) * (cw / per), lensY, 0]);
+      if (c === 0) { emitter.position.x = cx; heads.push({ yoke, head, emitter, lensMat, lensR }); continue; }
+      const em = new THREE.Object3D(); em.position.set(cx, lensY + 0.006, 0); head.add(em);
+      heads.push({ yoke, head, emitter: em, lensMat: lm, lensR });
+    }
   } else {
     // conventioneel/LED: klem + beugel + behuizing
     add(mount, new THREE.CylinderGeometry(0.022, 0.022, 0.07, 12), METAL(), [0, 0.035, 0]);
