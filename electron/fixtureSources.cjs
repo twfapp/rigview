@@ -1,7 +1,8 @@
 // RigView – online fixturebronnen (draait in het hoofdproces, dus geen CORS-gedoe).
 //  • Open Fixture Library: gratis, geen account. Bestanden komen van GitHub.
 //  • GDTF Share: officiële fabrieksbestanden, met je (gratis) gdtf-share.com-account.
-const { app, safeStorage } = require('electron');
+const { app } = require('electron');
+const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 
@@ -63,18 +64,34 @@ async function oflManufacturers() {
 
 // ---------- GDTF Share ----------
 let gsCookie = null;
-const credFile = () => path.join(app.getPath('userData'), 'gdtf-share.bin');
-
+// Login bewaren ZONDER de macOS-sleutelhanger: die vroeg bij het opstarten om toestemming en liet RigView
+// vastlopen tot je antwoordde (safeStorage is synchroon). Nu: AES-256-GCM met een eigen sleutel in de
+// app-map (alleen leesbaar voor jou). Het oude gdtf-share.bin wordt niet meer gelezen: één keer opnieuw inloggen.
+const credFile = () => path.join(app.getPath('userData'), 'gdtf-share-login.json');
+const oldCredFile = () => path.join(app.getPath('userData'), 'gdtf-share.bin');
+const keyFile = () => path.join(app.getPath('userData'), 'rigview-local.key');
+let credCache = null;
+function localKey() {
+  try { const k = fs.readFileSync(keyFile()); if (k.length === 32) return k; } catch (e) { /* nog niet gemaakt */ }
+  const k = crypto.randomBytes(32);
+  fs.writeFileSync(keyFile(), k, { mode: 0o600 });
+  return k;
+}
 function saveCreds(user, password) {
-  const raw = JSON.stringify({ user, password });
-  const data = safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(raw) : Buffer.from(raw);
-  fs.writeFileSync(credFile(), data);
+  credCache = { user, password };
+  const iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv('aes-256-gcm', localKey(), iv);
+  const data = Buffer.concat([c.update(JSON.stringify({ user, password }), 'utf8'), c.final()]);
+  fs.writeFileSync(credFile(), JSON.stringify({ v: 2, user, iv: iv.toString('base64'), tag: c.getAuthTag().toString('base64'), data: data.toString('base64') }), { mode: 0o600 });
 }
 function loadCreds() {
+  if (credCache) return credCache;
   try {
-    const buf = fs.readFileSync(credFile());
-    const raw = safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(buf) : buf.toString();
-    return JSON.parse(raw);
+    const f = JSON.parse(fs.readFileSync(credFile(), 'utf8'));
+    const d = crypto.createDecipheriv('aes-256-gcm', localKey(), Buffer.from(f.iv, 'base64'));
+    d.setAuthTag(Buffer.from(f.tag, 'base64'));
+    credCache = JSON.parse(Buffer.concat([d.update(Buffer.from(f.data, 'base64')), d.final()]).toString('utf8'));
+    return credCache;
   } catch (e) { return null; }
 }
 
@@ -124,6 +141,6 @@ async function gsDownload(rid) {
 }
 
 function gsStatus() { const c = loadCreds(); return { saved: !!c, user: c?.user || '' }; }
-function gsLogout() { gsCookie = null; try { fs.unlinkSync(credFile()); } catch (e) {} return true; }
+function gsLogout() { gsCookie = null; credCache = null; for (const f of [credFile(), oldCredFile()]) { try { fs.unlinkSync(f); } catch (e) { /* al weg */ } } return true; }
 
 module.exports = { oflIndex, oflFixture, gsLogin, gsList, gsDownload, gsStatus, gsLogout };

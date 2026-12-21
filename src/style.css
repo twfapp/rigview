@@ -647,3 +647,9 @@ body.start-win button { -webkit-app-region: no-drag; }
 .pc-tbl tr.click { cursor: pointer; } .pc-tbl tr.click:hover { background: var(--panel-3); }
 .scan-review { max-height: 60vh; overflow: auto; }
 #viewport canvas.gl.dragging-obj { cursor: grabbing; }
+
+/* maten op de vloer (Bouwen) */
+.floor-dim { pointer-events: none; font: 600 11px var(--mono); white-space: nowrap; padding: 1px 6px; border-radius: 4px; }
+.floor-dim.dim { color: #fff; background: rgba(46,111,216,.9); }
+.floor-dim.rig { color: #1a1203; background: rgba(255,192,77,.92); transform: translateY(14px); }
+.floor-dim.axis { color: #cfe6ff; background: rgba(14,18,26,.75); font-weight: 500; }

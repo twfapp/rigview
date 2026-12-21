@@ -82,6 +82,22 @@ function send(channel, payload) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
 }
 
+// Op de Mac geldt registerAccelerator:false niet: een losse toets in het menu wordt daar tóch een menutoets
+// en gaat dan dubbel af (RigView zelf + menu). Daarom op de Mac zulke toetsen alleen in de naam tonen.
+function macKeysInLabel(items) {
+  if (process.platform !== 'darwin' || !Array.isArray(items)) return items;
+  for (const it of items) {
+    if (!it || typeof it !== 'object') continue;
+    if (Array.isArray(it.submenu)) macKeysInLabel(it.submenu);
+    if (it.accelerator && it.registerAccelerator === false) {
+      const k = { Backspace: '⌫', Escape: 'Esc', Tab: '⇥' }[it.accelerator] || it.accelerator;
+      it.label = `${it.label}   (${k})`;
+      delete it.accelerator; delete it.registerAccelerator;
+    }
+  }
+  return items;
+}
+
 function buildMenu() {
   const isMac = process.platform === 'darwin';
   const cmd = (c) => () => send('menu', c);
@@ -159,7 +175,7 @@ function buildMenu() {
       { label: 'Handleiding', click: cmd('help') },
     ] },
   ];
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+  Menu.setApplicationMenu(Menu.buildFromTemplate(macKeysInLabel(template)));
 }
 
 // Menu's uit RigView zelf (zelfde lijst als ⌘K) in de Mac-menubalk
@@ -193,7 +209,7 @@ ipcMain.on('menu:set', (_e, tpl) => {
       { role: 'services', label: 'Voorzieningen' }, { type: 'separator' },
       { role: 'hide', label: 'Verberg RigView' }, { role: 'hideOthers', label: 'Verberg andere' }, { role: 'unhide', label: 'Toon alles' }, { type: 'separator' },
       { role: 'quit', label: 'Stop RigView' }] }] : [];
-    Menu.setApplicationMenu(Menu.buildFromTemplate([...appMenu, ...menus]));
+    Menu.setApplicationMenu(Menu.buildFromTemplate(macKeysInLabel([...appMenu, ...menus])));
   } catch (err) { console.error('menu', err); }
 });
 

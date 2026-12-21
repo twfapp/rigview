@@ -129,7 +129,7 @@ export const viewsMethods = {
     this.scene.add(pool);
 
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }));
-    glow.scale.setScalar(f.lensR * 6);
+    glow.scale.setScalar(f.glowR || f.lensR * 6);
     glow.raycast = () => {};
     glow.renderOrder = 11;
     f.emitter.add(glow);
@@ -181,7 +181,7 @@ export const viewsMethods = {
       hd.emitter.add(b);
       const pl = createPool(); pl.userData.objId = o.id; pl.visible = false; this.scene.add(pl);
       const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false }));
-      gl.scale.setScalar(hd.lensR * 6); gl.raycast = () => {}; gl.renderOrder = 11; hd.emitter.add(gl);
+      gl.scale.setScalar(f.glowR || hd.lensR * 6); gl.raycast = () => {}; gl.renderOrder = 11; hd.emitter.add(gl);
       return { ...hd, mount: f.mount, root: f.root, modelScale: f.modelScale, headIndex: i + 1, obj: o, type, beam: b, pool: pl, glow: gl, goboAngle: 0,
         moving: false, dirtyBeam: true, lastDir: new THREE.Vector3(), beamLen: 10, out: { intensity: 0, color: new THREE.Color(), beam: 20 } };
     });

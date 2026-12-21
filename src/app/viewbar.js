@@ -26,7 +26,7 @@ export function initViewbar() {
   const brOut = h('output', {}, '');
   const br = h('input', { type: 'range', min: 0.3, max: 3, step: 0.05, title: 'Helderheid in de Bouwen-stand' });
   br.addEventListener('input', () => { brOut.textContent = `${Math.round(+br.value * 100)}%`; setSetting('buildBrightness', +br.value); });
-  br.addEventListener('keydown', (e) => e.stopPropagation());
+  br.addEventListener('change', () => br.blur()); // focus terug, zodat de sneltoetsen meteen weer werken
   const bgBtns = [['dark', 'Donker'], ['grey', 'Grijs'], ['light', 'Licht']].map(([v, t]) =>
     h('button', { class: 'tb', 'data-bg': v, title: `Achtergrond ${t.toLowerCase()}`, onclick: () => setSetting('buildBg', v) }, t));
   const buildLight = h('div', { class: 'seg build-light-ctl', title: 'Helderheid en achtergrond in de Bouwen-stand' },

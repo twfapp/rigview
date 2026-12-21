@@ -18,8 +18,14 @@ import { copySel, cutSel, paste } from './clipboard.js';
 
 export function initKeyboard() {
 window.addEventListener('keydown', (e) => {
-  const tag = document.activeElement?.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  // Alleen echte tekstvelden houden de toetsen tegen. Een schuifje (helderheid, programmer-faders), vinkje of
+  // knop dat nog focus heeft niet: anders werkten B, I, W enz. niet meer na één klik op een schuifje.
+  const ae = document.activeElement;
+  const tag = ae?.tagName;
+  const NON_TEXT = ['range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'color', 'file'];
+  if (tag === 'TEXTAREA' || tag === 'SELECT' || ae?.isContentEditable || (tag === 'INPUT' && !NON_TEXT.includes(ae.type))) return;
+  // pijltjes op een schuifje: die zijn voor het schuifje zelf
+  if (tag === 'INPUT' && ae.type === 'range' && e.key.startsWith('Arrow')) return;
   if (document.querySelector('.modal-bg')) return;
   const mod = e.metaKey || e.ctrlKey;
   const k = e.key.toLowerCase();

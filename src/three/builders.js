@@ -292,7 +292,7 @@ export function buildFixture(o, type) {
     return m;
   };
 
-  let lensY = 0.2, lensR = 0.08, pivotY = 0.2;
+  let lensY = 0.2, lensR = 0.08, pivotY = 0.2, glowR = 0;
   let heads = null; // meerdere losse koppen (bar4)
   const k = type.kind;
 
@@ -417,6 +417,7 @@ export function buildFixture(o, type) {
     lensY = len / 2 + 0.006;
     const cw = W / n, ledR = Math.min(cw / per, hgt) * 0.36;
     lensR = Math.min(cw, hgt) * 0.45;
+    glowR = cw * 0.9; // gloed per cel niet breder dan de cel zelf: de 3 leds per cel blijven los te zien
     // dunne scheidingsrichels tussen de cellen
     for (let i = 1; i < n; i++) add(head, new THREE.BoxGeometry(0.004, 0.008, hgt * 0.8), dark, [-W / 2 + cw * i, lensY - 0.002, 0]);
     heads = [];
@@ -500,7 +501,15 @@ export function buildFixture(o, type) {
   let modelScale = 1;
   const ph = type.physical;
   const dims = ph ? [ph.width, ph.height, ph.depth].filter((x) => x > 20) : [];
-  if (dims.length && type.shape !== 'strip') {
+  // balken: de opgegeven breedte is die van de balk zelf, zonder de beugel eromheen
+  // (anders werd een balk van 1 m maar ±87 cm getekend)
+  const barLike = k === 'led-bar' && type.shape !== 'strip' && type.shape !== 'bar4';
+  if (dims.length && barLike) {
+    const box = new THREE.Box3().setFromObject(head);
+    const w = box.getSize(new THREE.Vector3()).x;
+    if (w > 0.01) modelScale = Math.max(0.25, Math.min(4, (ph.width || Math.max(...dims)) / 1000 / w));
+    mount.scale.setScalar(modelScale);
+  } else if (dims.length && type.shape !== 'strip') {
     const box = new THREE.Box3().setFromObject(mount);
     const size = box.getSize(new THREE.Vector3());
     const modelMax = Math.max(size.x, size.y, size.z);
@@ -509,7 +518,7 @@ export function buildFixture(o, type) {
     mount.scale.setScalar(modelScale);
   }
 
-  return { root, mount, yoke, head, emitter, lensMat, lensR, meshes, modelScale, heads };
+  return { root, mount, yoke, head, emitter, lensMat, lensR, glowR, meshes, modelScale, heads };
 }
 
 // Tribune: oplopende rijen met stoelen (stoelen als één InstancedMesh → licht voor de grafische kaart).
