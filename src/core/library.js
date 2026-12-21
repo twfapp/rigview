@@ -204,6 +204,9 @@ export function findAttrIndex(t, attr) {
 }
 
 export function isMoving(t) { return MOVING_KINDS.has(t.kind); }
+// Balken (ledbar, cel-balk, strip, Compar-balk) kantelen alleen in hun beugel: richten = alleen tilt,
+// de balk blijft evenwijdig aan de truss.
+export function aimsTiltOnly(t) { return !!t && !MOVING_KINDS.has(t.kind) && (t.kind === 'led-bar' || ['pixbar', 'strip', 'bar4'].includes(t.shape)); }
 
 export function cctToRgb(k) {
   // Benadering Tanner Helland

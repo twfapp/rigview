@@ -1,6 +1,6 @@
 import { h, icon, clear, numInput, row, toast } from './dom.js';
 import { state, on, getObj, getType, updateObject, updateMany, selectedObjs, footprint, findFreeAddress, autoPatch, patchConflicts, select, children } from '../core/store.js';
-import { KINDS, isMoving } from '../core/library.js';
+import { KINDS, isMoving, aimsTiltOnly } from '../core/library.js';
 import { registerPanel, isPanelShown } from './docks.js';
 import { universes, isUniverseLive, fixtureOutput } from '../core/dmx.js';
 import { wheelColor, wheelGobo } from '../core/wheels.js';
@@ -184,6 +184,13 @@ export function initRight(actions) {
       row('Positie', vec3(o.position, (v) => updateObject(o.id, { position: v }, { label: 'Positie' }))),
       row('Rotatie', vec3(o.rotation, (v) => updateObject(o.id, { rotation: v }, { label: 'Rotatie' }), { step: 1, unit: '°', decimals: 1 })));
     const wp = actions.worldPosition(o.id);
+    if (parent && (parent.type === 'truss' || parent.type === 'pipe')) {
+      // plek op de truss zoals je hem op locatie meet: vanaf het linker- of rechteruiteinde
+      const L = parent.length || 3;
+      const setX = (x) => updateObject(o.id, { position: [+Math.max(-L / 2, Math.min(L / 2, x)).toFixed(3), o.position[1], o.position[2]] }, { label: 'Positie op truss' });
+      pos.append(row('Vanaf links', numInput({ value: +(o.position[0] + L / 2).toFixed(3), unit: 'm', min: 0, max: L, step: 0.05, onChange: (v) => setX(v - L / 2) })),
+        row('Vanaf rechts', numInput({ value: +(L / 2 - o.position[0]).toFixed(3), unit: 'm', min: 0, max: L, step: 0.05, onChange: (v) => setX(L / 2 - v) })));
+    }
     if (parent && wp) pos.append(h('div', { class: 'hint', style: { marginTop: '6px' } }, `In de zaal: X ${wp.x.toFixed(2)} · hoogte ${wp.y.toFixed(2)} · Z ${wp.z.toFixed(2)} m`));
     if (o.type === 'fixture') {
       pos.append(row('Montage', h('div', { class: 'seg' },
@@ -254,9 +261,15 @@ export function initRight(actions) {
     // Richten & kleur voor fixtures
     if (o.type === 'fixture') {
       if (!isMoving(t)) {
-        const aim = t.shape === 'bar4' ? null : h('div', { class: 'sec' }, h('h4', {}, 'Richten'),
+        // balken kantelen alleen: tilt in graden (0 = recht uit de beugel), of een richtpunt (dan alleen de tilt ernaartoe)
+        const tiltOnly = aimsTiltOnly(t);
+        const curTilt = () => (o.focus ? (actions.viewport().aimAngles(o.id, o.focus, { tiltOnly: true })?.tilt ?? 0) : (o.aimTilt ?? 0));
+        const tiltRow = tiltOnly && t.shape !== 'bar4' ? row('Tilt', numInput({ value: +curTilt().toFixed(1), unit: '°', step: 5, decimals: 1, min: -180, max: 180,
+          onChange: (v) => updateObject(o.id, { focus: null, aimPan: 0, aimTilt: v }, { label: 'Tilt' }) })) : null;
+        const aim = t.shape === 'bar4' ? null : h('div', { class: 'sec' }, h('h4', {}, tiltOnly ? 'Richten (alleen kantelen)' : 'Richten'),
+          tiltRow,
           o.focus ? row('Richtpunt', vec3(o.focus, (v) => updateObject(o.id, { focus: v }, { label: 'Richtpunt' })))
-            : h('div', { class: 'hint', style: { marginBottom: '6px' } }, 'Geen richtpunt; de lamp wijst recht uit de beugel.'),
+            : h('div', { class: 'hint', style: { marginBottom: '6px' } }, tiltOnly ? 'Geen richtpunt; de balk kantelt met de tilt hierboven.' : 'Geen richtpunt; de lamp wijst recht uit de beugel.'),
           h('div', { class: 'btns', style: { marginTop: '8px' } },
             h('button', { class: 'btn primary sm', onclick: () => actions.aimSelected() }, icon('target'), 'Klik om te richten'),
             o.focus ? h('button', { class: 'btn sm', onclick: () => updateObject(o.id, { focus: null }, { label: 'Richtpunt gewist' }) }, 'Wissen') : null));

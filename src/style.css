@@ -646,3 +646,4 @@ body.start-win button { -webkit-app-region: no-drag; }
 .pc-tbl td, .pc-tbl th, .scan-review td, .scan-review th { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
 .pc-tbl tr.click { cursor: pointer; } .pc-tbl tr.click:hover { background: var(--panel-3); }
 .scan-review { max-height: 60vh; overflow: auto; }
+#viewport canvas.gl.dragging-obj { cursor: grabbing; }

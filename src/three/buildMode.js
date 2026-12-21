@@ -410,7 +410,8 @@ export const buildModeMethods = {
     if (!o || !v) return null;
     const lines = [];
     const wp = v.root.getWorldPosition(new THREE.Vector3());
-    const parent = o.parent && getObj(o.parent);
+    const pid = v.root.parent?.userData?.objId;
+    const parent = pid && getObj(pid);
     const name = o.type === 'fixture' ? `${o.fid != null ? `#${o.fid} ` : ''}${o.name || getType(o.typeId)?.name || 'Lamp'}` : (o.name || '');
     if (state.tool === 'rotate') {
       const e = new THREE.Euler().setFromQuaternion(v.root.quaternion, 'YXZ');
@@ -465,6 +466,7 @@ export const buildModeMethods = {
     const info = this._moveInfoText(first.id, this._moveStartWorld);
     if (!info) return;
     this._renderMoveInfo(info, this._moving.length - 1);
+    this._labelsDirty = true; // lampnummers lopen mee
     const moved = state.tool !== 'rotate' && info.wp.distanceTo(this._moveStartWorld) > 0.005;
     this._moveGhost.visible = moved;
     this._moveTrail.visible = moved;

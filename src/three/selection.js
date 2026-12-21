@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { state, on, emit, getObj, getType, select, commit, patchConflicts } from '../core/store.js';
 import { fixtureOutput } from '../core/dmx.js';
-import { isMoving } from '../core/library.js';
+import { isMoving, aimsTiltOnly } from '../core/library.js';
 import { builders, buildFixture } from './builders.js';
 import { createBeam, glowTexture } from './beam.js';
 import { DEG, QUALITY } from './constants.js';
@@ -60,6 +60,36 @@ export const selectionMethods = {
       box = null;
       down = null;
     });
+    // Lamp direct slepen (gereedschap Verplaatsen): pak de lamp vast en sleep hem langs zijn truss,
+    // naar een andere truss, of (losse lamp) over de vloer. Slepen op een lege plek draait de camera.
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.altKey || state.tool !== 'move' || this.measure || this.aimMode || this.transform.axis) return;
+      const id = this._pick(e);
+      const o = id && getObj(id);
+      if (!o || o.type !== 'fixture' || o.locked) return;
+      this.orbit.enabled = false;
+      this._objDrag = { id, x: e.clientX, y: e.clientY, started: false, pointerId: e.pointerId };
+    }, true);
+    el.addEventListener('pointermove', (e) => {
+      const d = this._objDrag;
+      if (!d) return;
+      if (!d.started) {
+        if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) return;
+        d.started = true;
+        try { el.setPointerCapture(d.pointerId); } catch { /* al losgelaten */ }
+        this._startObjDrag(d);
+      }
+      this._moveObjDrag(d, e);
+    });
+    const endDrag = (e) => {
+      const d = this._objDrag;
+      if (!d) return;
+      this._objDrag = null;
+      this.orbit.enabled = true;
+      if (d.started) { this._endObjDrag(d); down = null; }
+    };
+    el.addEventListener('pointerup', endDrag);
+    el.addEventListener('pointercancel', endDrag);
     el.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now(), b: e.button }; });
     el.addEventListener('pointerup', (e) => {
       if (!down) return;
@@ -222,6 +252,8 @@ export const selectionMethods = {
     const rig = tool === 'move' && this._sharedRig();
     t.setSpace(tool === 'rotate' || rig ? 'local' : 'world');
     t.showX = true; t.showY = !rig; t.showZ = !rig;
+    // balken aan een truss draaien alleen rond hun eigen lengteas (kantelen), niet scheef of rond
+    if (tool === 'rotate' && this._sharedRig() && state.selection.every((id) => aimsTiltOnly(getType(getObj(id)?.typeId)))) { t.showY = false; t.showZ = false; }
     if (rig && t.object === this.pivot) {
       this.pivot.quaternion.copy(this.views.get(rig).root.getWorldQuaternion(new THREE.Quaternion()));
       this.pivot.updateMatrixWorld();
@@ -298,7 +330,7 @@ export const selectionMethods = {
   ,
 
   // Pan/tilt (graden) die een fixture nodig heeft om naar een wereldpunt te wijzen
-  aimAngles(id, point) {
+  aimAngles(id, point, { tiltOnly = false } = {}) {
     const v = this.views.get(id);
     if (!v) return null;
     v.root.updateMatrixWorld(true);
@@ -306,9 +338,92 @@ export const selectionMethods = {
     const dirW = new THREE.Vector3(...point).sub(yokeWorld).normalize();
     const mq = v.mount.getWorldQuaternion(new THREE.Quaternion()).invert();
     const d = dirW.applyQuaternion(mq);
+    // balk: niet draaien (pan 0), alleen kantelen rond de lengteas van de balk
+    if (tiltOnly) return { pan: 0, tilt: Math.atan2(d.z, d.y) / DEG };
     const tilt = Math.acos(Math.max(-1, Math.min(1, d.y)));
     const pan = Math.atan2(d.x, d.z);
     return { pan: pan / DEG, tilt: tilt / DEG };
   }
   ,
+
+  // ---------- lamp direct slepen ----------
+  _startObjDrag(d) {
+    const sel = state.selection.includes(d.id) ? state.selection : [d.id];
+    if (!state.selection.includes(d.id)) select(d.id);
+    const o = getObj(d.id);
+    const v = this.views.get(d.id);
+    // andere geselecteerde lampen op dezelfde truss schuiven mee (zelfde afstand)
+    d.group = o.parent ? sel.filter((id) => id !== d.id && getObj(id)?.type === 'fixture' && getObj(id).parent === o.parent && !getObj(id).locked) : [];
+    d.startX = { [d.id]: v.root.position.x };
+    d.group.forEach((id) => { d.startX[id] = this.views.get(id).root.position.x; });
+    d.origParent = o.parent || null;
+    d.rig = o.parent || null;
+    this.transform.detach();
+    this._moving = [{ id: d.id, root: v.root, pos: v.root.getWorldPosition(new THREE.Vector3()), quat: v.root.getWorldQuaternion(new THREE.Quaternion()) }];
+    this._moveInfoStart();
+    this.renderer.domElement.classList.add('dragging-obj');
+  },
+
+  _moveObjDrag(d, e) {
+    const v = this.views.get(d.id);
+    const o = getObj(d.id);
+    const s = state.doc.settings;
+    const step = s.snap ? (s.snapMove || 0.05) : 0;
+    const q = (x) => (step ? Math.round(x / step) * step : x);
+    const at = this.placementAt(e.clientX, e.clientY);
+    if (at?.rigId) {
+      const rv = this.views.get(at.rigId);
+      const rig = getObj(at.rigId);
+      const half = (rig.length || 3) / 2;
+      const x = Math.max(-half, Math.min(half, q(at.local.x)));
+      if (v.root.parent !== rv.root) { rv.root.add(v.root); v.root.rotation.set(0, 0, 0); v.root.position.set(x, rv.root.userData.hangY ?? -0.15, 0); d.group = []; }
+      else v.root.position.x = x; // zelfde truss: hoogte/afstand van de lamp blijven zoals ze zijn
+      d.rig = at.rigId;
+      // meeschuivende lampen: zelfde verschuiving langs dezelfde truss
+      if (d.rig === d.origParent) {
+        const dx = x - d.startX[d.id];
+        d.group.forEach((id) => { const gv = this.views.get(id); gv.root.position.x = Math.max(-half, Math.min(half, d.startX[id] + dx)); gv.dirtyBeam = true; });
+      }
+    } else if (!d.origParent) {
+      // losse lamp: horizontaal schuiven op zijn eigen hoogte (staat hij op de vloer, dan blijft hij daar)
+      if (v.root.parent !== this.world) { this.world.add(v.root); v.root.position.copy(this._moving[0].pos); v.root.quaternion.copy(this._moving[0].quat); }
+      this.raycaster.setFromCamera(this._ndc(e), this.camera);
+      const pt = new THREE.Vector3();
+      if (this.raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -v.root.position.y), pt)) {
+        v.root.position.x = q(pt.x); v.root.position.z = q(pt.z);
+      }
+      d.rig = null;
+    }
+    // hangende lamp boven een lege plek: blijft op zijn laatste plek (niet per ongeluk loskoppelen)
+    for (const x of this.views.values()) x.dirtyBeam = true;
+    this._moveInfoUpdate();
+  },
+
+  _endObjDrag(d) {
+    const o = getObj(d.id);
+    const v = this.views.get(d.id);
+    this.renderer.domElement.classList.remove('dragging-obj');
+    this._moving = null;
+    this._moveInfoEnd();
+    if (!o || !v) return;
+    const p = v.root.position;
+    if (d.rig !== d.origParent) {
+      o.parent = d.rig;
+      o.position = [+p.x.toFixed(3), +p.y.toFixed(3), +p.z.toFixed(3)];
+      if (d.rig) { o.rotation = [0, 0, 0]; o.hang = true; }
+      emit('doc', { reason: 'reparent' });
+      const rig = d.rig && getObj(d.rig);
+      commit(rig ? `Verhangen naar ${rig.name || 'truss'}` : 'Verplaatst');
+    } else {
+      o.position = [+p.x.toFixed(3), +p.y.toFixed(3), +p.z.toFixed(3)];
+      emit('object', { id: d.id, patch: { position: o.position } });
+      for (const id of d.group) {
+        const g = getObj(id), gp = this.views.get(id).root.position;
+        g.position = [+gp.x.toFixed(3), g.position[1], g.position[2]];
+        emit('object', { id, patch: { position: g.position } });
+      }
+      commit('Verplaatst', { structural: false });
+    }
+    this.onSelection();
+  },
 };

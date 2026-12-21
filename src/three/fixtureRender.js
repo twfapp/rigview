@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { state, on, emit, getObj, getType, select, commit, patchConflicts } from '../core/store.js';
 import { fixtureOutput } from '../core/dmx.js';
-import { isMoving } from '../core/library.js';
+import { isMoving, aimsTiltOnly } from '../core/library.js';
 import { builders, buildFixture } from './builders.js';
 import { createBeam, glowTexture, setFacets } from './beam.js';
 import { DEG, QUALITY } from './constants.js';
@@ -94,7 +94,7 @@ export const fixtureRenderMethods = {
       pan = ha.pan || 0; tilt = ha.tilt || 0;
     } else if (!v.moving) {
       if (o.focus) {
-        const a = this.aimAngles(o.id, o.focus);
+        const a = this.aimAngles(o.id, o.focus, { tiltOnly: aimsTiltOnly(v.type) });
         if (a) { pan = a.pan; tilt = a.tilt; }
       } else { pan = o.aimPan ?? 0; tilt = o.aimTilt ?? 0; }
     }
