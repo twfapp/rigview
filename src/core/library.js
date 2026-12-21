@@ -183,6 +183,22 @@ export const OBJECT_CATALOG = [
 
 export function typeChannelCount(t) { return t.channels.length; }
 
+// LED-bars met losse cellen automatisch herkennen (GDTF, Open Fixture Library, QLC+): als een
+// kleurkanaal meerdere keren voorkomt (R G B × 8 = 8 cellen), wordt het een 'pixbar' met zoveel
+// cellen. Elke cel krijgt dan zijn eigen lichtbron en kleur. Een eigen 'shape' of noCells: true gaat voor.
+const CELL_COLORS = ['red', 'green', 'blue', 'white', 'amber', 'lime', 'uv', 'cyan'];
+export function autoCells(t) {
+  if (!t || t.shape || t.noCells || t.kind !== 'led-bar' || !Array.isArray(t.channels)) return null;
+  let n = 0;
+  for (const a of CELL_COLORS) n = Math.max(n, t.channels.filter((c) => c.attr === a).length);
+  if (n < 2 || n > 64) return null;
+  // aantal leds per cel uit de naam ('24 leds', '8 cell'), anders een redelijke schatting
+  const nm = `${t.name || ''} ${t.physical?.lamp || ''}`;
+  const leds = +(nm.match(/(\d+)\s*(?:x|×)?\s*(?:\d+\s*w\s*)?leds?\b/i)?.[1] || 0);
+  const ledsPerCell = leds && leds % n === 0 ? leds / n : n >= 12 ? 1 : 3;
+  return { shape: 'pixbar', cells: n, ledsPerCell, autoCells: true };
+}
+
 export function findAttrIndex(t, attr) {
   return t.channels.findIndex((c) => c.attr === attr);
 }

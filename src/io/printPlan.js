@@ -8,6 +8,8 @@ import * as THREE from 'three';
 import { state, fixtures, getType, children, footprint } from '../core/store.js';
 import { KINDS } from '../core/library.js';
 import { ctx } from '../app/context.js';
+import { sheetSvg } from './patchForm.js';
+import { compare, objectsOf } from '../ui/tourPanel.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const mm = (v) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(2).replace('.', ','));
@@ -476,7 +478,7 @@ const ROW = 4.2; // tabelrij in mm
 const th = (cols) => `<colgroup>${cols.map((c) => `<col style="width:${c[1]}">`).join('')}</colgroup><thead><tr>${cols.map((c) => `<th class="${c[2] || ''}">${c[0]}</th>`).join('')}</tr></thead>`;
 const table = (cols, rows) => `<table class="t">${th(cols)}<tbody>${rows.join('')}</tbody></table>`;
 
-export function buildPrintHtml({ only = null, orient = 'landscape' } = {}) {
+export function buildPrintHtml({ only = null, orient = 'landscape', patchForm = null } = {}) {
   const land = false; // altijd staand (A4)
   // tekenvak binnen het kader (mm), min. titelblok, marges en bladtitel
   const DW = land ? 281 - 58 - 8 : 194 - 8;
@@ -570,6 +572,44 @@ export function buildPrintHtml({ only = null, orient = 'landscape' } = {}) {
     paged('Patch', 'per universe, op adres', [['Adres', '9%', 'n'], ['t/m', '9%', 'n'], ['Nr', '9%', 'n'], ['Lamp', '38%'], ['Mode', '25%'], ['Kan.', '10%', 'n']], rows);
   }
 
+  // 7. tour: paklijst over alle zalen + per extra zaal de verschillen met de main
+  const T = state.doc.tour;
+  if (want('tour') && T && T.versions.length > 1) {
+    const vs = T.versions;
+    const main = vs.find((v) => v.id === 'master');
+    const extras = vs.filter((v) => v.id !== 'master');
+    const countBy = (list) => { const m = new Map(); list.filter((o) => o.type === 'fixture').forEach((o) => m.set(o.typeId, (m.get(o.typeId) || 0) + 1)); return m; };
+    const counts = vs.map((v) => countBy(objectsOf(v)));
+    const ids = [...new Set(counts.flatMap((m) => [...m.keys()]))].sort((a, b) => (counts[0].get(b) || 0) - (counts[0].get(a) || 0));
+    // paklijst: per type het aantal per zaal; 'mee' = het hoogste aantal (wat er in de truck moet)
+    const per = 5;
+    for (let s0 = 0; s0 < vs.length; s0 += per) {
+      const part = vs.slice(s0, s0 + per);
+      const w = Math.floor(44 / part.length);
+      const cols = [['', '5%'], ['Lamp', '29%'], ['Mode', '14%'], ...part.map((v) => [esc(v.id === 'master' ? 'Main' : v.name), `${w}%`, 'n']), ['Mee', `${8 + (44 - w * part.length)}%`, 'n']];
+      const rows = ids.map((id) => { const t = getType(id); const mx = Math.max(...counts.map((m) => m.get(id) || 0)); return `<tr><td class="sym">${symCell(t, 4.4)}</td><td>${esc(fullName(t))}</td><td>${esc(modeOf(t))}</td>${part.map((v) => { const n = counts[vs.indexOf(v)].get(id) || 0; const m0 = counts[0].get(id) || 0; return `<td class="n${n !== m0 && v.id !== 'master' ? ' b' : ''}">${n || '—'}</td>`; }).join('')}<td class="n b">${mx}</td></tr>`; });
+      rows.push(`<tr class="grp"><td colspan="3">Totaal lampen</td>${part.map((v) => `<td class="n">${[...counts[vs.indexOf(v)].values()].reduce((a, b) => a + b, 0)}</td>`).join('')}<td class="n">${ids.reduce((a, id) => a + Math.max(...counts.map((m) => m.get(id) || 0)), 0)}</td></tr>`);
+      sheets.push({ title: s0 ? 'Tour: paklijst (vervolg)' : 'Tour: paklijst', sub: 'aantal lampen per zaal · Mee = wat er in de truck moet (hoogste aantal) · vet = anders dan de main', body: table(cols, rows) + `<p style="margin-top:3mm">Main${main?.name && !/^(main|masterrig)$/i.test(main.name) ? `: <b>${esc(main.name)}</b>` : ''} · extra zalen: ${extras.map((v) => esc(`${v.name}${v.city ? ` (${v.city})` : ''}${v.date ? ` ${new Date(v.date).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })}` : ''}`)).join(', ')}</p>` });
+    }
+    // per extra zaal: verschillen (om af te vinken), aantallen die afwijken, notities
+    const KN = { missing: 'Ontbreekt', type: 'Ander type', extra: 'Extra', patch: 'Patch', moved: 'Verplaatst', rig: 'Truss' };
+    extras.forEach((v) => {
+      const diff = compare(objectsOf(main), objectsOf(v));
+      const ci = counts[vs.indexOf(v)];
+      const dif = ids.filter((id) => (ci.get(id) || 0) !== (counts[0].get(id) || 0));
+      const vname = `${v.name}${v.city ? `, ${v.city}` : ''}`;
+      const head = `<div class="sec"><h3>${esc(vname)}${v.date ? ` · ${esc(new Date(v.date).toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}` : ''}</h3>${v.notes ? `<p>${esc(v.notes).replace(/\n/g, '<br>')}</p>` : ''}</div>`
+        + (dif.length ? `<div class="sec"><h3>Aantallen anders dan de main</h3>${table([['Lamp', '50%'], ['Main', '15%', 'n'], ['Hier', '15%', 'n'], ['Verschil', '20%', 'n']], dif.map((id) => { const a = counts[0].get(id) || 0, b = ci.get(id) || 0; return `<tr><td>${esc(fullName(getType(id)))} <span class="g">${esc(modeOf(getType(id)))}</span></td><td class="n">${a}</td><td class="n">${b}</td><td class="n b">${b - a > 0 ? '+' : ''}${b - a}</td></tr>`; }))}</div>` : '');
+      const rows = diff.map((r) => `<tr><td class="b">${KN[r.kind] || r.kind}</td><td>${esc(r.text)}</td><td><span class="wr" style="width:6mm"></span></td></tr>`);
+      sheets.push({ title: `Zaal: ${v.name}`, venue: vname, sub: diff.length ? `${diff.length} verschil${diff.length === 1 ? '' : 'len'} met de main · laatste kolom afvinken in de zaal` : 'precies gelijk aan de main', body: head + (rows.length ? `<div class="sec"><h3>Verschillen met de main</h3>${table([['Soort', '14%'], ['Wat', '76%'], ['✓', '10%']], rows)}</div>` : '<p>Geen verschillen: alles hangt zoals in de main.</p>') });
+    });
+  }
+
+  // 8. invul-patchlijst (om in te scannen)
+  if (patchForm) {
+    patchForm.pages.forEach((rows, i) => sheets.push({ title: 'Patchlijst invullen', sub: 'rondje zwart maken: OK = klopt · Weg = hangt er niet · anders het echte adres', body: sheetSvg(rows, { jobId: patchForm.jobId, page: i, pages: patchForm.pages.length }) }));
+  }
+
   // overzicht pas nu invullen: dan zijn de bladnummers bekend
   const N = sheets.length;
   const cover = sheets.find((s) => s.cover);
@@ -586,7 +626,8 @@ export function buildPrintHtml({ only = null, orient = 'landscape' } = {}) {
 
   const titleBlock = (s, i) => {
     const prodC = `<div class="c prod"><span class="k">Productie</span><span class="v">${esc(prod)}</span></div>`;
-    const venueC = `<div class="c"><span class="k">Zaal</span>${venue ? `<span class="v">${esc(venue)}</span>` : '<span class="wl"></span>'}</div>`;
+    const vn = s.venue || venue;
+    const venueC = `<div class="c"><span class="k">Zaal</span>${vn ? `<span class="v">${esc(vn)}</span>` : '<span class="wl"></span>'}</div>`;
     const sheetC = `<div class="c"><span class="k">Blad</span><span class="v">${esc(s.title)}</span></div>`;
     const sdC = `<div class="c two"><div><span class="k">Schaal</span><span class="v">${s.scale ? `1:${s.scale}` : '—'}</span></div><div><span class="k">Datum</span><span class="v">${date}</span></div></div>`;
     const dsgC = `<div class="c"><span class="k">Lichtontwerp</span><span class="wl"></span></div>`;
@@ -606,6 +647,7 @@ export const SECTIONS = [
   ['maten', 'Maten'],
   ['fixtures', 'Fixturelijst per trek'],
   ['patch', 'Patch per universe'],
+  ['tour', 'Tour: paklijst en verschillen per extra zaal'],
 ];
 
 // Keuzevenster: welke pagina's (papier is altijd A4 staand). preset = vooraf aangevinkte onderdelen.
@@ -618,7 +660,7 @@ export async function printPlan({ only = null } = {}) {
   modal({
     title: 'Bouwschema afdrukken (PDF, A4 staand)',
     body: h('div', { class: 'print-form' },
-      h('div', { class: 'print-secs' }, ...SECTIONS.map(([k, t]) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: pick.has(k), onchange: (e) => (e.target.checked ? pick.add(k) : pick.delete(k)) }), t)))),
+      h('div', { class: 'print-secs' }, ...SECTIONS.filter(([k]) => k !== 'tour' || (state.doc.tour?.versions?.length || 0) > 1).map(([k, t]) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: pick.has(k), onchange: (e) => (e.target.checked ? pick.add(k) : pick.delete(k)) }), t)))),
     actions: [{ label: 'Annuleren' }, { label: 'PDF maken', primary: true, onClick: () => {
       const sections = SECTIONS.map((x) => x[0]).filter((k) => pick.has(k));
       if (!only) setPref('print', { orient, sections }); else setPref('print', { ...saved, orient });
@@ -627,10 +669,10 @@ export async function printPlan({ only = null } = {}) {
   });
 }
 
-async function makePdf({ only, orient }) {
-  const html = buildPrintHtml({ only, orient });
+async function makePdf({ only, orient, patchForm = null, suffix = 'bouwschema' }) {
+  const html = buildPrintHtml({ only, orient, patchForm });
   const tv2 = state.doc.tour && state.doc.tour.active !== 'master' ? state.doc.tour.versions.find((v) => v.id === state.doc.tour.active) : null;
-  const name = `${state.doc.name || 'Ontwerp'}${tv2 ? ` - ${tv2.name}` : ''} - bouwschema.pdf`;
+  const name = `${state.doc.name || 'Ontwerp'}${tv2 ? ` - ${tv2.name}` : ''} - ${suffix}.pdf`;
   if (window.rigview?.printPdf) return window.rigview.printPdf({ html, defaultName: name });
   // browser: printvenster
   const w = window.open('', '_blank');
@@ -638,4 +680,44 @@ async function makePdf({ only, orient }) {
   w.document.write(html); w.document.close();
   setTimeout(() => w.print(), 400);
   return true;
+}
+
+// Tourboek: het volledige bouwschema van de main, daarna de paklijst en per extra zaal de verschillen
+export async function printTourBook() {
+  const T = state.doc.tour;
+  const { toast } = await import('../ui/dom.js');
+  if (!T || T.versions.length < 2) return toast('Voeg eerst een extra zaal toe in het venster Tour');
+  if (T.active !== 'master') {
+    const { switchTo } = await import('../ui/tourPanel.js');
+    switchTo('master');
+    toast('Gewisseld naar de main voor het tourboek');
+  }
+  return makePdf({ only: SECTIONS.map((x) => x[0]), orient: 'portrait', suffix: 'tourboek' });
+}
+
+// Lijst voor de invul-patchlijst: per trek van voor naar achter, op de trek van links naar rechts,
+// daarna de lampen op de vloer. Zo loop je in de zaal één keer langs alle lampen.
+export function patchFormRows() {
+  const d = collect();
+  const out = [];
+  const seen = new Set();
+  d.rigs.forEach((r) => r.fx.forEach((f) => { seen.add(f.id); out.push({ f, where: `${r.o.name || 'Truss'} · ${side(f.position?.[0] || 0)}` }); }));
+  d.fx.filter((f) => !seen.has(f.id)).forEach((f) => out.push({ f, where: 'vloer / overig' }));
+  return out.map(({ f, where }) => { const t = getType(f.typeId); return { id: f.id, fid: f.fid, name: `${fullName(t)} · ${modeOf(t)}`, where, universe: f.universe, address: f.address }; });
+}
+
+export async function printPatchForm() {
+  const { FORM } = await import('./patchForm.js');
+  const { toast } = await import('../ui/dom.js');
+  const rows = patchFormRows();
+  if (!rows.length) return toast('Nog geen lampen in dit ontwerp');
+  const pages = [];
+  for (let i = 0; i < rows.length; i += FORM.rows) pages.push(rows.slice(i, i + FORM.rows));
+  const jobId = 1 + Math.floor(Math.random() * 65534);
+  const T = state.doc.tour;
+  const job = { jobId, date: new Date().toISOString(), version: T?.active || 'master', versionName: T ? (T.versions.find((v) => v.id === T.active)?.name || '') : '', pages: pages.map((p) => p.map((r) => ({ id: r.id, fid: r.fid, universe: r.universe, address: r.address }))) };
+  state.doc.patchForms = [...(state.doc.patchForms || []).slice(-29), job];
+  const { setDirty } = await import('../core/store.js');
+  setDirty(true);
+  return makePdf({ only: ['none'], orient: 'portrait', patchForm: { jobId, pages }, suffix: 'invul-patchlijst' });
 }

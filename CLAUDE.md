@@ -23,4 +23,5 @@ Architectuur en versiegeschiedenis: zie `ARCHITECTUUR.md` (bij elke versie een r
 - De zip gaat naar `~/RigView-updates/` op de Mac; de app installeert hem bij herstart (oude zips → `geinstalleerd/`).
 
 ## Testen
+- `npm test` (snel, zonder browser) en `npm run test:e2e` (volledige ronde in Chromium, eenmalig `npx playwright install chromium`). Draai beide vóór elke uitlevering.
 - Playwright + swiftshader tegen `vite preview` (:5299) of dev (:5300). Na wijzigingen de dev-server herstarten.

@@ -1,5 +1,5 @@
 // Centrale ontwerpstatus: objecten, selectie, instellingen, ongedaan maken.
-import { BUILTIN_TYPES, OBJECT_CATALOG } from './library.js';
+import { BUILTIN_TYPES, OBJECT_CATALOG, autoCells } from './library.js';
 import { loadLibrary } from './userLibrary.js';
 
 const listeners = new Map();
@@ -56,11 +56,13 @@ export function rebuildTypes() {
   state.types.clear();
   const lib = loadLibrary();
   const libIds = new Set(lib.map((t) => t.id));
-  BUILTIN_TYPES.forEach((t) => state.types.set(t.id, { ...t, builtin: true }));
-  lib.forEach((t) => state.types.set(t.id, { ...t, builtin: false, library: true }));
+  // cel-balken (meerdere keren hetzelfde kleurkanaal) krijgen vanzelf losse cellen (library.autoCells)
+  const put = (t, extra) => state.types.set(t.id, { ...t, ...autoCells(t), ...extra });
+  BUILTIN_TYPES.forEach((t) => put(t, { builtin: true }));
+  lib.forEach((t) => put(t, { builtin: false, library: true }));
   (state.doc.customTypes || []).forEach((t) => {
     if (t.embedded && libIds.has(t.id)) return; // meegeleverde kopie; jouw bibliotheek is leidend
-    state.types.set(t.id, { ...t, builtin: false, library: false });
+    put(t, { builtin: false, library: false });
   });
 }
 

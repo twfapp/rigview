@@ -39,6 +39,11 @@ export function commands() {
     { menu: 'Bestand', label: 'Screenshot opslaan…', key: `⇧${M}P`, run: () => import('./viewbar.js').then((m) => m.screenshot()), kw: 'afbeelding png foto' },
     { menu: 'Bestand', label: 'Patch naar Hog 4…', run: actions.hogPatch, kw: 'export console lichttafel hedgehog' },
     { menu: 'Bestand', label: 'Patchlijst exporteren (CSV)…', run: actions.exportPatch, kw: 'excel export' },
+    { menu: 'Bestand', label: 'MVR importeren (Vectorworks, Capture, grandMA3)…', run: () => import('./actions/mvr.js').then((m) => m.importMvr()), kw: 'mvr my virtual rig vectorworks capture depence ma3 openen import', sep: true },
+    { menu: 'Bestand', label: 'Opslaan als MVR…', run: () => import('./actions/mvr.js').then((m) => m.exportMvr()), kw: 'mvr my virtual rig vectorworks capture depence ma3 export' },
+    { menu: 'Bestand', label: 'Tourboek afdrukken (main + extra zalen, PDF)…', run: () => import('../io/printPlan.js').then((m) => m.printTourBook()), when: () => (state.doc.tour?.versions?.length || 0) > 1, kw: 'tour zalen paklijst verschillen pdf' },
+    { menu: 'Bestand', label: 'Invul-patchlijst afdrukken (PDF, om te scannen)…', run: () => import('../io/printPlan.js').then((m) => m.printPatchForm()), kw: 'patch invullen scannen formulier pdf zaal' },
+    { menu: 'Bestand', label: 'Ingevulde patchlijst inscannen…', run: () => import('./actions/scanPatch.js').then((m) => m.scanPatchForm()), kw: 'scan foto patch inlezen formulier' },
     { menu: 'Bestand', label: 'Maten afdrukken (PDF, A4)…', run: () => import('../io/printPlan.js').then((m) => m.printPlan({ only: ['maten', 'truss'] })), kw: 'afmetingen hoogte trim pdf print' },
     { menu: 'Bestand', label: 'Maten als tabel (CSV, voor Excel)…', run: () => import('../ui/measurePanel.js').then(async (m) => { const { exportText } = await import('../io/files.js'); exportText(`${state.doc.name || 'Ontwerp'} - maten.csv`, m.measureCsv(), [{ name: 'CSV', extensions: ['csv'] }]); }), kw: 'afmetingen hoogte trim excel' },
     { menu: 'Bestand', label: 'Instellingen…', key: `${M},`, run: () => actions.settings(), kw: 'voorkeuren opties', sep: true },
@@ -90,6 +95,10 @@ export function commands() {
     { menu: 'Patch', label: 'Console koppelen (Art-Net / sACN)…', run: () => actions.showPanel('net'), kw: 'netwerk ip dmx ingang hog', sep: true },
     { menu: 'Patch', label: 'DMX-monitor', run: () => actions.showPanel('dmx'), kw: 'kanalen waarden live' },
     { menu: 'Patch', label: 'Programmer (testen zonder tafel)', run: () => actions.showPanel('prog'), kw: 'testpatroon kleur gobo' },
+    { menu: 'Patch', label: 'Patch-check (live DMX vergelijken met de patch)', run: () => { actions.showPanel('pcheck'); import('../core/patchCheck.js').then((m) => { if (!m.check.running) m.startCheck(); }); }, kw: 'controle fout adres universe hog data geen', sep: true },
+    { menu: 'Patch', label: 'DMX opnemen en afspelen', run: () => actions.showPanel('rec'), kw: 'opname record playback afspelen show zonder console klant' },
+    { menu: 'Patch', label: 'Invul-patchlijst afdrukken (PDF)…', run: () => import('../io/printPlan.js').then((m) => m.printPatchForm()), kw: 'formulier scannen zaal' },
+    { menu: 'Patch', label: 'Ingevulde patchlijst inscannen…', run: () => import('./actions/scanPatch.js').then((m) => m.scanPatchForm()), kw: 'scan foto inlezen' },
 
     // ---------- Beeld ----------
     { menu: 'Beeld', label: 'Stage (licht & haze)', key: 'Tab', run: () => setSetting('viewMode', 'stage'), checked: () => s.viewMode !== 'build' },

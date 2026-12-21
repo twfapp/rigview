@@ -8,13 +8,19 @@ export const universes = new Map(); // rigview-universe (1-based) -> { data: Uin
 export const dmxStatus = { connected: false, artnetRate: 0, sacnRate: 0, sources: [], errors: [] };
 const LIVE_TIMEOUT = 3000;
 
-export function ingestFrames(frames) {
+// Haakjes voor de DMX-opname (core/dmxRecorder.js):
+// tap.record(universe, data, proto) krijgt elk binnenkomend frame; tap.block = live invoer negeren (tijdens afspelen).
+export const tap = { record: null, block: false };
+
+export function ingestFrames(frames, { playback = false } = {}) {
+  if (tap.block && !playback) return;
   const zero = state.doc?.settings?.artnetZeroBased !== false;
   const now = performance.now();
   for (const f of frames) {
     const uni = f.proto === 'artnet' ? f.universe + (zero ? 1 : 0) : f.universe;
     const data = f.data instanceof Uint8Array ? f.data : new Uint8Array(f.data);
     universes.set(uni, { data, last: now, proto: f.proto, from: f.from });
+    if (tap.record && !playback) tap.record(uni, data, f.proto);
   }
   emit('dmx-frames');
 }

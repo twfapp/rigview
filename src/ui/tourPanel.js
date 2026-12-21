@@ -12,12 +12,12 @@ const clone = (x) => JSON.parse(JSON.stringify(x));
 const uid = () => Math.random().toString(36).slice(2, 9);
 const m2 = (v) => `${v.toFixed(2).replace('.', ',')} m`;
 
-function tour() {
+export function tour() {
   const d = state.doc;
-  if (!d.tour) d.tour = { active: 'master', versions: [{ id: 'master', name: 'Masterrig', city: '', date: '', notes: '' }] };
+  if (!d.tour) d.tour = { active: 'master', versions: [{ id: 'master', name: 'Main', city: '', date: '', notes: '' }] };
   return d.tour;
 }
-const active = () => tour().versions.find((v) => v.id === tour().active) || tour().versions[0];
+export const active = () => tour().versions.find((v) => v.id === tour().active) || tour().versions[0];
 
 // Huidige objecten in de actieve versie bewaren (zodat elke versie z'n eigen rig heeft)
 function stash() {
@@ -28,7 +28,7 @@ function stash() {
   return t;
 }
 
-function objectsOf(v) {
+export function objectsOf(v) {
   if (v.id === active().id) return state.doc.objects;
   return v.objects || [];
 }
@@ -52,9 +52,9 @@ export function newVenue() {
   const place = h('input', { class: 'inp', placeholder: 'Plaats' });
   const date = h('input', { class: 'inp', type: 'date' });
   modal({
-    title: 'Nieuwe zaal op de tour',
+    title: 'Extra zaal op de tour',
     body: h('div', { class: 'venue-form' },
-      h('p', { class: 'hint' }, 'Begint als kopie van de masterrig. Pas daarna aan wat er in deze zaal anders hangt of ontbreekt; het verschil met de master zie je in het venster Tour.'),
+      h('p', { class: 'hint' }, 'Begint als kopie van de main. Pas daarna aan wat er in deze zaal anders hangt of ontbreekt; het verschil met de main zie je in het venster Tour.'),
       h('label', {}, 'Zaal', city), h('label', {}, 'Plaats', place), h('label', {}, 'Datum', date)),
     actions: [{ label: 'Annuleren' }, { label: 'Aanmaken', primary: true, onClick: () => {
       const t = stash();
@@ -125,8 +125,9 @@ function render(el) {
   const cur = active();
   const isMaster = cur.id === 'master';
   el.append(h('div', { class: 'tour-head' },
-    h('div', { class: 'hint' }, 'Eén masterrig, per zaal een eigen versie. Alles in hetzelfde showbestand.'),
-    h('div', { class: 'tour-btns' }, h('button', { class: 'btn primary', onclick: newVenue }, '+ Zaal toevoegen'))));
+    h('div', { class: 'hint' }, 'Eén main (je eigen rig), de andere zalen als extra versie daarvan. Alles in hetzelfde showbestand.'),
+    h('div', { class: 'tour-btns' }, h('button', { class: 'btn primary', onclick: newVenue }, '+ Extra zaal'),
+      t.versions.length > 1 ? h('button', { class: 'btn', onclick: () => import('../io/printPlan.js').then((m) => m.printTourBook()) }, 'Tourboek (PDF)') : null)));
   const list = h('div', { class: 'tour-list' });
   for (const v of t.versions) {
     const on = v.id === cur.id;
@@ -134,14 +135,14 @@ function render(el) {
     if (v.id !== 'master') {
       const mObjs = objectsOf(t.versions.find((x) => x.id === 'master'));
       const n = compare(mObjs, objectsOf(v)).length;
-      diffN = n ? `${n} verschil${n === 1 ? '' : 'len'}` : 'gelijk aan master';
+      diffN = n ? `${n} verschil${n === 1 ? '' : 'len'}` : 'gelijk aan main';
     }
     list.append(h('div', { class: `tour-item ${on ? 'on' : ''}`, onclick: () => { if (!on) switchTo(v.id); } },
-      h('div', { class: 't-name' }, v.id === 'master' ? '★ ' : '', v.name),
+      h('div', { class: 't-name' }, v.id === 'master' ? '★ Main' : v.name, v.id === 'master' && v.name && !/^(main|masterrig)$/i.test(v.name) ? h('span', { class: 't-sub' }, ` · ${v.name}`) : null),
       h('div', { class: 't-sub' }, [v.city, v.date ? new Date(v.date).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' }) : '', diffN].filter(Boolean).join(' · ')),
       v.id !== 'master' ? h('button', { class: 'x', title: 'Zaal verwijderen', onclick: (e) => {
         e.stopPropagation();
-        modal({ title: `${v.name} verwijderen?`, body: h('p', {}, 'Deze zaalversie verdwijnt uit de tour. De master blijft.'), actions: [{ label: 'Annuleren' }, { label: 'Verwijderen', danger: true, onClick: () => {
+        modal({ title: `${v.name} verwijderen?`, body: h('p', {}, 'Deze extra zaal verdwijnt uit de tour. De main blijft.'), actions: [{ label: 'Annuleren' }, { label: 'Verwijderen', danger: true, onClick: () => {
           if (on) switchTo('master');
           t.versions = t.versions.filter((x) => x.id !== v.id); setDirty(true); renderPanel('tour');
         } }] });
@@ -152,8 +153,8 @@ function render(el) {
   if (!isMaster) {
     const master = t.versions.find((x) => x.id === 'master');
     const rows = compare(objectsOf(master), state.doc.objects);
-    el.append(h('div', { class: 'group-h' }, `Verschil met de master (${rows.length})`));
-    if (!rows.length) el.append(h('div', { class: 'hint' }, 'Deze zaal is precies gelijk aan de master.'));
+    el.append(h('div', { class: 'group-h' }, `Verschil met de main (${rows.length})`));
+    if (!rows.length) el.append(h('div', { class: 'hint' }, 'Deze zaal is precies gelijk aan de main.'));
     const box = h('div', { class: 'tour-diff' });
     rows.forEach((r) => box.append(h('div', { class: `d-row ${r.id ? 'click' : ''}`, onclick: () => { if (r.id && getObj(r.id)) { select([r.id]); ctx.viewport?.frameObjects?.([r.id]); } } },
       h('span', { class: `tag ${KIND[r.kind][1]}` }, KIND[r.kind][0]), h('span', {}, r.text))));
@@ -162,10 +163,16 @@ function render(el) {
     notes.addEventListener('change', () => { cur.notes = notes.value; setDirty(true); });
     el.append(h('div', { class: 'group-h' }, 'Notities'), notes);
     el.append(h('div', { class: 'tour-btns' },
-      h('button', { class: 'btn', onclick: () => { const txt = `${cur.name}${cur.city ? ` – ${cur.city}` : ''}${cur.date ? ` (${cur.date})` : ''}\nVerschil met de master:\n${rows.map((r) => `- [${KIND[r.kind][0]}] ${r.text}`).join('\n') || '- geen'}\n${cur.notes ? `\nNotities:\n${cur.notes}\n` : ''}`; navigator.clipboard?.writeText(txt).then(() => toast('Verschillenlijst gekopieerd')); } }, 'Lijst kopiëren'),
+      h('button', { class: 'btn', onclick: () => { const txt = `${cur.name}${cur.city ? ` – ${cur.city}` : ''}${cur.date ? ` (${cur.date})` : ''}\nVerschil met de main:\n${rows.map((r) => `- [${KIND[r.kind][0]}] ${r.text}`).join('\n') || '- geen'}\n${cur.notes ? `\nNotities:\n${cur.notes}\n` : ''}`; navigator.clipboard?.writeText(txt).then(() => toast('Verschillenlijst gekopieerd')); } }, 'Lijst kopiëren'),
       h('button', { class: 'btn', onclick: () => import('../io/printPlan.js').then((m) => m.printPlan()) }, 'Bouwschema van deze zaal (PDF)')));
-  } else if (t.versions.length > 1) {
-    el.append(h('div', { class: 'hint', style: { marginTop: '8px' } }, 'Let op: wijzigingen in de master gaan niet vanzelf naar de zalen. Klik een zaal aan om z\'n verschillen te zien.'));
+  }
+  el.append(h('div', { class: 'group-h' }, `Patchlijst ${isMaster ? 'main' : cur.name}`),
+    h('div', { class: 'hint' }, 'Print de invul-patchlijst, vul in de zaal per lamp OK / Weg of het echte adres in, en scan hem daarna weer in.'),
+    h('div', { class: 'tour-btns' },
+      h('button', { class: 'btn', onclick: () => import('../io/printPlan.js').then((m) => m.printPatchForm()) }, 'Invul-patchlijst (PDF)'),
+      h('button', { class: 'btn', onclick: () => import('../app/actions/scanPatch.js').then((m) => m.scanPatchForm()) }, 'Ingevulde lijst inscannen…')));
+  if (isMaster && t.versions.length > 1) {
+    el.append(h('div', { class: 'hint', style: { marginTop: '8px' } }, 'Let op: wijzigingen in de main gaan niet vanzelf naar de extra zalen. Klik een zaal aan om z\'n verschillen te zien.'));
   }
 }
 
