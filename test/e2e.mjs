@@ -228,6 +228,20 @@ try {
   check('Instrumenten: elk 3D-model wordt gebouwd', props.bad.length === 0 && props.sat === 'sit', `${props.n} soorten ${props.bad.join(', ')}`);
   check('Podiumplan: tekening en lijst in de PDF', props.plan && !props.without);
 
+  // bouwschema: alle bladen staan aan, ook als er ooit een kleinere keuze bewaard is of vorige keer iets uit stond
+  const picks = await page.evaluate(async () => {
+    const { setPref } = await import('/src/core/prefs.js');
+    const P = await import('/src/io/printPlan.js');
+    setPref('print', { sections: ['maten'] });
+    const boxes = () => [...document.querySelectorAll('.print-secs input')];
+    const close = () => document.querySelector('.modal-bg')?.remove();
+    await P.printPlan(); const first = boxes().every((b) => b.checked), n = boxes().length; boxes()[1].click(); close();
+    await P.printPlan(); const again = boxes().every((b) => b.checked); close();
+    await P.printPlan({ only: ['maten', 'truss'] }); const preset = boxes().filter((b) => b.checked).length; close();
+    return { first, again, preset, n };
+  });
+  check('Bouwschema: plot en alle andere bladen staan standaard aan', picks.first && picks.again && picks.n >= 7 && picks.preset === 2, JSON.stringify(picks));
+
   // ---------- vensters bekijken ----------
   await page.evaluate(() => import('/src/ui/docks.js').then((m) => m.showPanel('tour')));
   await page.waitForTimeout(400);

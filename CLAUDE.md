@@ -20,7 +20,6 @@ Architectuur en versiegeschiedenis: zie `ARCHITECTUUR.md` (bij elke versie een r
 - Bouwen: `npx vite build`; Mac-app: `npm run pack:mac-intel`.
 - Zip: `cd release/RigView-darwin-x64 && zip -qry ../RigView-X.Y.Z-x64.zip RigView.app`.
 - Versie ophogen in `package.json`, regel in `ARCHITECTUUR.md`, commit + push naar `main`.
-- **Alleen 1.1.35 (eenmalig):** die zip moet nog naar de oude map `~/RigView-updates/`, want de geïnstalleerde 1.1.34 kijkt alleen daar. 1.1.35 verhuist bij de eerste start zelf alles naar `~/Documents/rigview`. Daarna deze regel weghalen.
 - De zip gaat naar `~/Documents/rigview/Updates/` op de Mac; de app installeert hem bij herstart (oude zips → `geinstalleerd/`).
 
 ## Testen

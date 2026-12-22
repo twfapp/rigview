@@ -704,21 +704,18 @@ export const SECTIONS = [
   ['tour', 'Tour: paklijst en verschillen per extra zaal'],
 ];
 
-// Keuzevenster: welke pagina's (papier is altijd A4 staand). preset = vooraf aangevinkte onderdelen.
+// Keuzevenster: welke pagina's (papier is altijd A4 staand). only = vooraf aangevinkte onderdelen.
+// Zonder only staan altijd alle bladen aan (plot en podiumplan incluis): een eerder uitgezet blad wordt niet onthouden.
 export async function printPlan({ only = null } = {}) {
   const { h, modal } = await import('../ui/dom.js');
-  const { getPrefs, setPref } = await import('../core/prefs.js');
-  const saved = getPrefs().print || {};
   const orient = 'portrait'; // altijd staand
-  const pick = new Set(only || saved.sections || SECTIONS.map((x) => x[0]));
-  if (!only && saved.sections && !saved.podium) pick.add('podium'); // nieuw onderdeel: eerste keer aan bij een oude keuze
+  const pick = new Set(only || SECTIONS.map((x) => x[0]));
   modal({
     title: 'Bouwschema afdrukken (PDF, A4 staand)',
     body: h('div', { class: 'print-form' },
       h('div', { class: 'print-secs' }, ...SECTIONS.filter(([k]) => k !== 'tour' || (state.doc.tour?.versions?.length || 0) > 1).map(([k, t]) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: pick.has(k), onchange: (e) => (e.target.checked ? pick.add(k) : pick.delete(k)) }), t)))),
     actions: [{ label: 'Annuleren' }, { label: 'PDF maken', primary: true, onClick: () => {
       const sections = SECTIONS.map((x) => x[0]).filter((k) => pick.has(k));
-      if (!only) setPref('print', { orient, sections, podium: true }); else setPref('print', { ...saved, orient });
       makePdf({ only: sections, orient });
     } }],
   });
