@@ -3,6 +3,7 @@ const { app, BrowserWindow, ipcMain, dialog, Menu, shell } = require('electron')
 const path = require('path');
 const fs = require('fs');
 const { DmxReceiver } = require('./dmx.cjs');
+const folders = require('./folders.cjs');
 const updater = require('./updater.cjs');
 const sources = require('./fixtureSources.cjs');
 
@@ -214,10 +215,12 @@ ipcMain.on('menu:set', (_e, tpl) => {
 });
 
 app.whenReady().then(() => {
+  folders.migrate(); // eenmalig: oude losse mappen naar ~/Documents/rigview
   // Ligt er al een nieuwere versie klaar? Dan eerst die installeren (duurt een paar seconden).
   if (app.isPackaged) {
     try { const u = updater.findUpdate(); if (u) { updater.install(u); return; } } catch (e) { console.error('update mislukt', e); }
   }
+  if (app.isPackaged) updater.prune();
   buildMenu();
   createWindow();
   createStartWindow();
@@ -257,21 +260,14 @@ ipcMain.handle('dmx:interfaces', () => receiver.interfaces());
 
 // ---------- recente shows (voor het beginscherm) ----------
 const recentFile = () => path.join(app.getPath('userData'), 'recente-shows.json');
-function readRecent() { try { return JSON.parse(fs.readFileSync(recentFile(), 'utf8')).filter((p) => typeof p === 'string'); } catch (e) { return []; } }
+function readRecent() { try { return [...new Set(JSON.parse(fs.readFileSync(recentFile(), 'utf8')).filter((p) => typeof p === 'string').map(folders.resolveShow))]; } catch (e) { return []; } }
 function addRecent(p) {
   const l = [p, ...readRecent().filter((x) => x !== p)].slice(0, 15);
   try { fs.writeFileSync(recentFile(), JSON.stringify(l)); } catch (e) { /* negeren */ }
   try { app.addRecentDocument(p); } catch (e) { /* negeren */ }
 }
-// shows die los in Documenten / Bureaublad staan (ook als ze nog nooit via RigView geopend zijn)
-function looseShows() {
-  const home = require('os').homedir();
-  const out = [];
-  for (const d of ['Documents', 'Desktop']) {
-    try { for (const f of fs.readdirSync(path.join(home, d))) if (/\.rigview$/i.test(f)) out.push(path.join(home, d, f)); } catch (e) { /* geen toegang */ }
-  }
-  return out;
-}
+// shows uit de map Shows (en wat nog los in Documenten / Bureaublad staat)
+const looseShows = () => folders.listShows();
 function showInfo(p, recent) {
   let st = null; try { st = fs.statSync(p); } catch (e) { /* weg */ }
   return { path: p, name: path.basename(p).replace(/\.(rigview|json)$/i, ''), folder: path.dirname(p).replace(require('os').homedir(), '~'), mtime: st ? st.mtimeMs : null, exists: !!st, recent };
@@ -292,6 +288,7 @@ ipcMain.handle('shows:forget', (_e, p) => { try { fs.writeFileSync(recentFile(),
 ipcMain.handle('file:open', async () => {
   const r = await dialog.showOpenDialog(win, {
     title: 'Ontwerp openen',
+    defaultPath: folders.ensure(folders.shows),
     filters: [{ name: 'RigView ontwerp', extensions: ['rigview', 'json'] }],
     properties: ['openFile'],
   });
@@ -313,11 +310,11 @@ ipcMain.handle('file:import', async (_e, opts) => {
 });
 
 ipcMain.handle('file:save', async (_e, { path: p, text, saveAs, defaultName }) => {
-  let target = p;
+  let target = folders.resolveShow(p);
   if (!target || saveAs) {
     const r = await dialog.showSaveDialog(win, {
       title: 'Ontwerp opslaan',
-      defaultPath: defaultName || 'Ontwerp.rigview',
+      defaultPath: folders.suggest(target ? path.dirname(target) : folders.shows, defaultName || 'Ontwerp.rigview'),
       filters: [{ name: 'RigView ontwerp', extensions: ['rigview'] }],
     });
     if (r.canceled || !r.filePath) return null;
@@ -330,7 +327,7 @@ ipcMain.handle('file:save', async (_e, { path: p, text, saveAs, defaultName }) =
 });
 
 ipcMain.handle('file:export', async (_e, { defaultName, data, filters, encoding }) => {
-  const r = await dialog.showSaveDialog(win, { defaultPath: defaultName, filters });
+  const r = await dialog.showSaveDialog(win, { defaultPath: folders.suggest(folders.exports, defaultName), filters });
   if (r.canceled || !r.filePath) return null;
   if (encoding === 'base64') fs.writeFileSync(r.filePath, Buffer.from(data, 'base64'));
   else fs.writeFileSync(r.filePath, data, 'utf8');
@@ -345,7 +342,7 @@ ipcMain.handle('print:pdf', async (_e, { html, defaultName }) => {
   try {
     await pw.loadFile(tmp);
     const pdf = await pw.webContents.printToPDF({ pageSize: 'A4', printBackground: true, preferCSSPageSize: true, margins: { marginType: 'none' } });
-    const r = await dialog.showSaveDialog(win, { defaultPath: defaultName, filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+    const r = await dialog.showSaveDialog(win, { defaultPath: folders.suggest(folders.plots, defaultName), filters: [{ name: 'PDF', extensions: ['pdf'] }] });
     if (r.canceled || !r.filePath) return null;
     fs.writeFileSync(r.filePath, pdf);
     shell.openPath(r.filePath);
@@ -372,8 +369,8 @@ ipcMain.on('auto:save', (_e, text) => {
   }
 });
 
-// Back-ups: ~/RigView-backups/<naam>/<datum tijd>.rigview, per ontwerp de laatste 40
-const BACKUP_DIR = path.join(require('os').homedir(), 'RigView-backups');
+// Back-ups: ~/Documents/rigview/Back-ups/<naam>/<datum tijd>.rigview, per ontwerp de laatste 40
+const BACKUP_DIR = folders.backups;
 let lastAutoBackup = 0, lastBackupText = '';
 function backup(text, name) {
   try {

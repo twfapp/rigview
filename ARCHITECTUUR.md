@@ -8,7 +8,8 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 | Venster, menubalk, opslaan/openen-dialogen | `electron/main.cjs` |
 | Art-Net- en sACN-ontvanger (netwerk) | `electron/dmx.cjs` |
 | Brug tussen app en venster | `electron/preload.cjs` |
-| Zelf-updater (~/RigView-updates) | `electron/updater.cjs` |
+| Mappen (Shows, Bouwschemas, Exports, Back-ups, Updates) | `electron/folders.cjs` |
+| Zelf-updater (~/Documents/rigview/Updates) | `electron/updater.cjs` |
 | Online fixturebronnen (Open Fixture Library, GDTF Share-login) | `electron/fixtureSources.cjs` |
 
 ## Ontwerpdata en logica (`src/core`)
@@ -125,7 +126,7 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 - Iris (`uIris`), frost en optioneel focus (`settings.simFocus`, `uBlur`) in `beam.js` / `fixtureRender.js`.
 - `ui/wheelFix.js`: "✎" bij kleurwiel/gobo in Live DMX → juiste gobo/kleur kiezen, opgeslagen in Mijn bibliotheek (`wheelsEdited`).
 - `three/venueModel.js` + `actions/venueModel.js`: zaal/decor importeren (.glb .gltf .obj .3ds .dae .fbx .stl), eenheid automatisch, BVH-raycast (three-mesh-bvh).
-- Back-ups: `~/RigView-backups/<naam>/` bij elke keer opslaan en elke 10 min (laatste 40), menu Bestand → Back-ups openen.
+- Back-ups: `~/Documents/rigview/Back-ups/<naam>/` bij elke keer opslaan en elke 10 min (laatste 40), menu Bestand → Back-ups openen.
 
 ## 1.0.7
 - `actions/hangMany.js`: lampen met aantal op een truss hangen (nieuw uit bibliotheek, of geselecteerde), verdelen: gelijk (halve ruimte aan uiteinden), rand tot rand, vaste afstand; bestaande lampen meeverdelen; afwisselen met tweede type. Truss-menu: "Lampen op deze truss gelijk verdelen".
@@ -191,3 +192,4 @@ Elk onderdeel heeft een eigen bestand. Wil je één ding aanpassen, dan hoef je 
 - 1.1.33: Vastlopen en sneltoetsen. GDTF Share-login gebruikt geen macOS-sleutelhanger meer (`safeStorage` gaf bij opstarten een sleutelhangervraag die het hoofdproces blokkeerde): `electron/fixtureSources.cjs` versleutelt met AES-256-GCM, sleutel in `userData/rigview-local.key`, login in `userData/gdtf-share-login.json` (beide 0600); het oude `gdtf-share.bin` wordt niet meer gelezen (eenmalig opnieuw inloggen). Sneltoetsen: alleen echte tekstvelden blokkeren toetsen (`keyboard.js`), een schuifje (range) niet meer; helderheid-schuif geeft na loslaten de focus terug. Mac-menu: enkele toetsen zonder modifier (`registerAccelerator: false`) staan alleen nog als tekst in het menulabel (`macKeysInLabel` in `main.cjs`), zodat ze niet dubbel vuren. Bouwen: maten op de vloer (`_updateFloorDims` in `buildMode.js`): breedte/diepte van het podium, hartlijn, per truss een projectie op de vloer en de afstand vanaf de voorrand. LED-balk: modelschaal van balken op de breedte van de kop (niet van de beugel), dus 1 m = 1 m; gloed per cel kleiner (`glowR`) zodat de 24 leds los zichtbaar zijn.
 - 1.1.34: Maten op de vloer leesbaar (getest met een indeling met 6 roedes op 0,80 m en zijbuizen). Dwarse trussen: één maatketting links naast alles met voorrand, per truss de afstand ('op de voorrand' bij 0, 'vóór' voor de voorrand) en de achterrand van het toneel (= diepte; de losse diepte-maat is weg). Trussen in de diepte (zijbuizen, |richting.z| > 0,7): afstand tot de hartlijn, bij hun achterste uiteinde. `_declutterFloorDims()` (aangeroepen in `viewport.render()` na de labelrenderer) schuift vloermaten en truss-/toneellabels in beeld uit elkaar met CSS `translate` (los van de `transform` van CSS2D): eerst omlaag tot net onder het label dat in de weg zit, anders omhoog, anders half doorzichtig.
 - 1.1.35: Instrumenten en podiumspullen. Nieuw objecttype `prop` met `style` (`core/props.js`: vleugel met open klep, piano, keyboard, kruk, gitaren/bas op standaard, drumstel, zangmicrofoon, hengelstatief, wedge, versterker, DI, 230V, lessenaar, lichttafel), 3D in `three/props.js`, bibliotheekgroepen Instrumenten / Geluid / Podiumspullen, rechtsklikmenu 'Instrument of podiumspullen'. Persoon zittend (`person` met `style: 'sit'`). PDF: onderdeel Podiumplan (`podiumSvg`, tekens in `io/propPlan.js`) met nummers en lijst (vanaf midden / achter voorrand); op de plot staan de spullen licht op de achtergrond. In Bouwen tonen props alleen een label als ze geselecteerd zijn. MVR: props gaan mee als blok.
+- 1.1.35: Alles in één map: `~/Documents/rigview` met Shows, Bouwschemas, Exports, Back-ups en Updates (`electron/folders.cjs`). Opslaan-vensters openen meteen in de juiste map, beginscherm zoekt in Shows (ook één submap diep). Oude losse mappen verhuizen eenmalig bij de eerste start. Van de updates blijven de nieuwste 3 bewaard, de rest gaat naar de prullenmand.

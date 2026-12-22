@@ -1,15 +1,16 @@
 // RigView – zelf-updater.
-// Claude zet nieuwe versies als zip in ~/RigView-updates (bijv. RigView-0.3.0-x64.zip).
+// Claude zet nieuwe versies als zip in ~/Documents/rigview/Updates (bijv. RigView-0.3.0-x64.zip).
 // De app ziet dat, pakt de zip uit met ditto, vervangt zichzelf en start opnieuw op.
 // Geen Terminal-commando's meer nodig: wat de app zelf downloadt/kopieert krijgt geen quarantaine,
 // en het script haalt die voor de zekerheid toch weg.
-const { app } = require('electron');
+const { app, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { execFileSync, spawn } = require('child_process');
 
-const UPDATE_DIR = path.join(os.homedir(), 'RigView-updates');
+const UPDATE_DIR = require('./folders.cjs').updates;
+const KEEP = 3; // zoveel geïnstalleerde versies bewaren
 const NAME_RE = /^RigView-(\d+)\.(\d+)\.(\d+)-(arm64|x64)\.zip$/i;
 
 function cmp(a, b) { for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0; }
@@ -36,6 +37,22 @@ function findUpdate() {
     if (!best || cmp(v, best.v) > 0) best = { v, version: v.join('.'), file: path.join(UPDATE_DIR, f) };
   }
   return best;
+}
+
+// Oude versies opruimen: de nieuwste 3 blijven, de rest gaat naar de prullenmand van de Mac
+function prune() {
+  const cur = parseVer(app.getVersion());
+  const old = [];
+  for (const dir of [UPDATE_DIR, path.join(UPDATE_DIR, 'geinstalleerd')]) {
+    let l = []; try { l = fs.readdirSync(dir); } catch (e) { continue; }
+    for (const f of l) {
+      const m = f.match(NAME_RE); if (!m) continue;
+      const v = [+m[1], +m[2], +m[3]];
+      if (cmp(v, cur) <= 0) old.push({ v, file: path.join(dir, f) });
+    }
+  }
+  old.sort((a, b) => cmp(b.v, a.v));
+  for (const o of old.slice(KEEP)) shell.trashItem(o.file).catch((e) => console.error('opruimen', e));
 }
 
 function appBundlePath() {
@@ -71,4 +88,4 @@ rm -rf ${q(tmp)}
   app.exit(0);
 }
 
-module.exports = { UPDATE_DIR, ensureDir, findUpdate, install };
+module.exports = { UPDATE_DIR, ensureDir, findUpdate, prune, install };

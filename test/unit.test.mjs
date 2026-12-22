@@ -91,3 +91,26 @@ test('Invul-patchlijst: code op het blad', () => {
   const svg = pf.sheetSvg([{ fid: 1, name: 'Lamp', where: 'Truss 1', universe: 1, address: 1 }], { jobId: 5, page: 0, pages: 1 });
   assert.match(svg, /<svg[^>]+viewBox="0 0 186 212"/);
 });
+
+test('Mappen: oude losse bestanden verhuizen naar rigview, zonder iets te overschrijven', async () => {
+  const fs = await import('node:fs'); const os = await import('node:os'); const path = await import('node:path');
+  const { makeFolders } = (await import('../electron/folders.cjs')).default;
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'rv-map-'));
+  const put = (p, t = p) => { const f = path.join(home, p); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, t); return f; };
+  const get = (p) => fs.readFileSync(path.join(home, p), 'utf8');
+  const los = put('Documents/A.rigview');
+  put('Documents/B.rigview', 'los'); put('Documents/rigview/Shows/B.rigview', 'nieuw');
+  put('Documents/A - bouwschema.pdf'); put('Documents/anders.pdf'); put('Documents/rigview/Shows/Artiest/C.rigview');
+  put('RigView-backups/A/1.rigview'); put('RigView-updates/geinstalleerd/x.zip'); put('RigView-updates/_to_delete/updates/oud.zip');
+  const f = makeFolders(home);
+  assert.equal(f.migrate(), true);
+  for (const p of ['Shows/A.rigview', 'Bouwschemas/A - bouwschema.pdf', 'Back-ups/A/1.rigview', 'Updates/geinstalleerd/x.zip', '_to_delete/updates/oud.zip']) assert.ok(fs.existsSync(path.join(f.root, p)), p);
+  assert.equal(get('Documents/B.rigview'), 'los'); assert.equal(get('Documents/rigview/Shows/B.rigview'), 'nieuw');
+  assert.ok(fs.existsSync(path.join(home, 'Documents/anders.pdf')));
+  assert.ok(!fs.existsSync(path.join(home, 'RigView-backups')) && !fs.existsSync(path.join(home, 'RigView-updates')));
+  assert.equal(f.migrate(), false, 'maar één keer');
+  assert.equal(f.resolveShow(los), path.join(f.shows, 'A.rigview'), 'oud pad wijst naar nieuwe plek');
+  assert.equal(f.listShows().length, 4);
+  assert.equal(f.suggest(f.plots, 'x/y.pdf'), path.join(f.plots, 'x-y.pdf'));
+  fs.rmSync(home, { recursive: true, force: true });
+});

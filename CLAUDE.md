@@ -20,8 +20,13 @@ Architectuur en versiegeschiedenis: zie `ARCHITECTUUR.md` (bij elke versie een r
 - Bouwen: `npx vite build`; Mac-app: `npm run pack:mac-intel`.
 - Zip: `cd release/RigView-darwin-x64 && zip -qry ../RigView-X.Y.Z-x64.zip RigView.app`.
 - Versie ophogen in `package.json`, regel in `ARCHITECTUUR.md`, commit + push naar `main`.
-- De zip gaat naar `~/RigView-updates/` op de Mac; de app installeert hem bij herstart (oude zips → `geinstalleerd/`).
+- **Alleen 1.1.35 (eenmalig):** die zip moet nog naar de oude map `~/RigView-updates/`, want de geïnstalleerde 1.1.34 kijkt alleen daar. 1.1.35 verhuist bij de eerste start zelf alles naar `~/Documents/rigview`. Daarna deze regel weghalen.
+- De zip gaat naar `~/Documents/rigview/Updates/` op de Mac; de app installeert hem bij herstart (oude zips → `geinstalleerd/`).
 
 ## Testen
 - `npm test` (snel, zonder browser) en `npm run test:e2e` (volledige ronde in Chromium, eenmalig `npx playwright install chromium`). Draai beide vóór elke uitlevering.
 - Playwright + swiftshader tegen `vite preview` (:5299) of dev (:5300). Na wijzigingen de dev-server herstarten.
+
+## Mappen (vaste afspraak: niets los op de Mac)
+- Alles staat in `~/Documents/rigview`: `Shows/`, `Bouwschemas/`, `Exports/`, `Back-ups/`, `Updates/`. Paden staan alleen in `electron/folders.cjs`.
+- Dit zijn Floris' eigen bestanden: niet in git en niet in de app-bundel (`--ignore` in `package.json`). Nooit `git clean -x` draaien.

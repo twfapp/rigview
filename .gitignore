@@ -6,3 +6,10 @@ out/
 build/icon_*.png
 !build/icon_1024.png
 test/out/
+# eigen bestanden van Floris (nooit in git)
+/Shows/
+/Bouwschemas/
+/Exports/
+/Back-ups/
+/Updates/
+/_to_delete/
