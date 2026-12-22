@@ -8,6 +8,7 @@ import {
 } from '../../core/store.js';
 import { isMoving } from '../../core/library.js';
 import { h, icon, modal, numInput, toast, contextMenu } from '../../ui/dom.js';
+import { PROPS } from '../../core/props.js';
 import { ctx } from '../context.js';
 
 export function freeSlotOnRig(rigId) {
@@ -95,7 +96,8 @@ export async function addItem(item, placement) {
   let position = [0, 0, 0];
   if (placement?.point) position = placement.point.toArray().map((v) => +v.toFixed(3));
   if (item.type === 'truss' || item.type === 'pipe') position[1] = Math.max(position[1], 6);
-  const names = { truss: 'Truss', pipe: 'Trekstang', stage: 'Toneel', box: 'Blok', wall: 'Wand', screen: 'LED-scherm', person: 'Persoon', floor: 'Vloer' };
-  const count = state.doc.objects.filter((o) => o.type === item.type).length + 1;
+  const names = { truss: 'Truss', pipe: 'Trekstang', stage: 'Toneel', box: 'Blok', wall: 'Wand', screen: 'LED-scherm', person: 'Persoon', floor: 'Vloer', seating: 'Tribune' };
+  if (item.type === 'prop') names.prop = PROPS[d.style]?.name;
+  const count = state.doc.objects.filter((o) => o.type === item.type && (item.type !== 'prop' || o.style === d.style)).length + 1;
   return addObject({ type: item.type, name: `${names[item.type] || item.type} ${count}`, position, ...d });
 }

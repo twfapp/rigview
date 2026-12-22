@@ -44,9 +44,10 @@ function viewItems() {
 // Menu op een lege plek: toevoegen, plakken, selecteren, aanzicht
 function emptyMenu(x, y, point) {
   const at = point ? { point } : null;
-  const add = OBJECT_CATALOG.filter((o) => o.type !== 'floor').map((o) => ({
+  const entries = (list) => list.map((o) => ({
     label: o.name, onClick: () => actions.addItem({ kind: 'object', type: o.type, style: o.defaults.style }, at),
   }));
+  const add = entries(OBJECT_CATALOG.filter((o) => o.type !== 'floor' && o.type !== 'prop'));
   contextMenu(x, y, [
     { label: 'Plakken', key: K('⌘V', 'Ctrl+V'), disabled: !hasClip(), onClick: () => paste(point ? point.toArray() : null) },
     '-',
@@ -56,6 +57,7 @@ function emptyMenu(x, y, point) {
       { label: 'Fixture zoeken (GDTF/OFL)…', onClick: () => actions.fixtureBrowser() },
       '-', ...add,
     ] },
+    { label: 'Instrument of podiumspullen', items: entries(OBJECT_CATALOG.filter((o) => o.type === 'prop')) },
     { label: 'Alle fixtures selecteren', key: K('⌘A', 'Ctrl+A'), onClick: () => select(fixtures().filter((f) => !f.locked).map((f) => f.id)) },
     { label: 'Alles ontgrendelen', disabled: !state.doc.objects.some((o) => o.locked), onClick: () => updateMany(state.doc.objects.filter((o) => o.locked).map((o) => o.id), { locked: false }, { label: 'Ontgrendeld' }) },
     { label: 'Alles tonen', disabled: !state.doc.objects.some((o) => o.hidden), onClick: () => updateMany(state.doc.objects.filter((o) => o.hidden).map((o) => o.id), { hidden: false }, { label: 'Getoond' }) },

@@ -204,6 +204,30 @@ try {
     check(`Invul-patchlijst inscannen (${f.endsWith('.pdf') ? 'PDF' : 'scheve foto'})`, JSON.stringify(k) === JSON.stringify(want), JSON.stringify(k) + (r.failed?.length ? ` fout: ${r.failed}` : ''));
   }
 
+  // ---------- instrumenten en podiumplan ----------
+  const props = await page.evaluate(async () => {
+    const S = await import('/src/core/store.js');
+    const { PROPS } = await import('/src/core/props.js');
+    const P = await import('/src/io/printPlan.js');
+    const A = await import('/src/app/actions/place.js');
+    const keep = JSON.parse(JSON.stringify(S.state.doc));
+    const bad = [];
+    for (const style of Object.keys(PROPS)) {
+      const o = await A.addItem({ kind: 'object', type: 'prop', style });
+      const v = window.__rv.viewport.views.get(o.id);
+      let solid = 0, nan = false;
+      v?.root.traverse((m) => { if (m.userData.solid) { solid++; nan ||= m.geometry.attributes.position.array.some((x) => !Number.isFinite(x)); } });
+      if (o.style !== style || !solid || nan || !o.name.startsWith(PROPS[style].name)) bad.push(style);
+    }
+    await A.addItem({ kind: 'object', type: 'person', style: 'sit' });
+    const html = P.buildPrintHtml({ only: ['podium', 'plot'] });
+    const sat = S.state.doc.objects.at(-1).style;
+    S.loadDoc(keep);
+    return { bad, n: Object.keys(PROPS).length, plan: /Podiumplan/.test(html) && /Vleugel \(klep open\) 1/.test(html) && !/NaN|undefined/.test(html), sat, without: /Podiumplan/.test(P.buildPrintHtml({ only: ['podium'] })) };
+  });
+  check('Instrumenten: elk 3D-model wordt gebouwd', props.bad.length === 0 && props.sat === 'sit', `${props.n} soorten ${props.bad.join(', ')}`);
+  check('Podiumplan: tekening en lijst in de PDF', props.plan && !props.without);
+
   // ---------- vensters bekijken ----------
   await page.evaluate(() => import('/src/ui/docks.js').then((m) => m.showPanel('tour')));
   await page.waitForTimeout(400);

@@ -52,6 +52,9 @@ const OBJ_GROUPS = [
   ['Toneel & zaal', ['stage', 'floor', 'wall']],
   ['Decor & video', ['box', 'screen']],
   ['Mensen', ['person']],
+  ['Instrumenten', ['prop']],
+  ['Geluid', ['prop']],
+  ['Podiumspullen', ['prop']],
 ];
 
 export function initLibraryPanel(actions) {
@@ -264,12 +267,12 @@ export function initLibraryPanel(actions) {
   function drawObjects() {
     const q = norm(query);
     for (const [g, types] of OBJ_GROUPS) {
-      const objs = OBJECT_CATALOG.filter((o) => types.includes(o.type) && (!q || norm(o.name).includes(q)));
+      const objs = OBJECT_CATALOG.filter((o) => types.includes(o.type) && (!o.group || o.group === g) && (!q || norm(o.name).includes(q)));
       if (!objs.length) continue;
       body.append(h('div', { class: 'lib-group' }, g));
       for (const o of objs) {
         const d = o.defaults;
-        const hint = (o.type === 'truss' || o.type === 'pipe') ? `${d.length} m` : d.width && d.depth ? `${d.width}×${d.depth} m` : d.width && d.height ? `${d.width}×${d.height} m` : d.height ? `${d.height} m` : '';
+        const hint = (o.type === 'truss' || o.type === 'pipe') ? `${d.length} m` : o.size ? `${o.size[0].toFixed(2)}×${o.size[1].toFixed(2)} m` : d.width && d.depth ? `${d.width}×${d.depth} m` : d.width && d.height ? `${d.width}×${d.height} m` : d.height ? `${d.height} m` : '';
         const item = { kind: 'object', type: o.type, style: o.defaults.style };
         const r = h('div', { class: 'lib-row obj', title: 'Sleep naar 3D · dubbelklik = toevoegen' },
           h('span', { class: 'ic' }, icon(o.icon)), h('span', { class: 'nm' }, o.name), h('span', { class: 'meta' }, hint));

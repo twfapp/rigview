@@ -72,6 +72,12 @@ const ICONS = {
   wall: '<rect x="3" y="4" width="18" height="16"/><path d="M3 20l18 0"/>',
   screen: '<rect x="3" y="5" width="18" height="11" rx="1"/><path d="M9 20h6M12 16v4"/>',
   person: '<circle cx="12" cy="5" r="2.5"/><path d="M8 21v-7l-2-1 2-5h8l2 5-2 1v7M12 14v7"/>',
+  piano: '<path d="M4 4v12h9c0-5 7-3 7-8 0-2-1-4-3-4z"/><path d="M4 16v4h9v-4M7 16v4M10 16v4"/>',
+  guitar: '<path d="M20 3l-8 8"/><path d="M12.5 9.5c-1.5-1.5-4-1-4.5 1-.3 1-1 1.3-2 1.5-3 .6-3.5 4.5-1.5 6.5s6 1.5 6.5-1.5c.2-1 .5-1.7 1.5-2 2-.5 2.5-3 1-4.5z"/><circle cx="9" cy="15" r="1.2"/>',
+  mic: '<rect x="9" y="3" width="6" height="10" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6"/>',
+  speaker: '<rect x="6" y="3" width="12" height="18" rx="1.5"/><circle cx="12" cy="14" r="3.5"/><circle cx="12" cy="7" r="1.3"/>',
+  seating: '<path d="M7 4v9h10V4M5 13h14M7 13v7M17 13v7"/>',
+  prop: '<path d="M9 18V5l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="15" r="2.5"/>',
   floor: '<path d="M2 18l5-9h10l5 9z"/>',
   fixture: '<circle cx="12" cy="12" r="5"/>',
 };

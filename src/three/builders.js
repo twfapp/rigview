@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { isMoving } from '../core/library.js';
+import { makePropBuilder, seatedPersonGeometry } from './props.js';
 import { modelsReady, buildGdtfTree } from './gdtfModels.js';
 
 const matCache = new Map();
@@ -145,6 +146,11 @@ export function buildScreen(o) {
 export function buildPerson(o) {
   const H = o.height || 1.8, s = H / 1.8;
   const mat = stdMat(o.color || '#c9c3b8', { rough: 0.85 });
+  if (o.style === 'sit') {
+    const m = new THREE.Mesh(seatedPersonGeometry(s), mat);
+    m.castShadow = true; m.receiveShadow = true; m.userData.solid = true;
+    const g = new THREE.Group(); g.add(m); return g;
+  }
   const parts = [];
   const legs = new THREE.CapsuleGeometry(0.075 * s, 0.75 * s, 4, 10);
   const l1 = legs.clone(); l1.translate(-0.1 * s, 0.45 * s, 0);
@@ -563,5 +569,5 @@ export const builders = {
   seating: buildSeating,
   model: buildModel,
   truss: buildTruss, pipe: buildPipe, stage: buildStage, box: buildBox,
-  wall: buildWall, screen: buildScreen, person: buildPerson, floor: buildFloor,
+  wall: buildWall, screen: buildScreen, person: buildPerson, prop: makePropBuilder(stdMat), floor: buildFloor,
 };

@@ -6,6 +6,7 @@
 // (upstage), millimeters. Omzetten: mvr = (x, -z, y) × 1000. GDTF-lampen zijn in MVR standaard
 // hangend getekend (bundel omlaag); een staande lamp is 180° om de Y-as gedraaid.
 import * as THREE from 'three';
+import { propDef } from '../core/props.js';
 import { zipSync, unzipSync, strToU8, strFromU8 } from 'fflate';
 
 // ---------- pure hulpfuncties (ook gebruikt door de tests) ----------
@@ -127,11 +128,12 @@ export function buildMvr(objects, getType, { name = 'RigView' } = {}) {
       // blok gecentreerd op het midden van de truss (RigView: lengte langs x, midden = positie)
       const gd = block(o.type === 'pipe' ? 'Trekstang' : 'Truss', [L, sz, sz]);
       parts.push(`<Truss uuid="${uuid()}" name="${esc(o.name || 'Truss')}"><Matrix>${toMvrMatrix(m)}</Matrix><GDTFSpec>${esc(gd)}</GDTFSpec><GDTFMode>Geen DMX</GDTFMode></Truss>`);
-    } else if (['stage', 'box', 'wall', 'screen'].includes(o.type)) {
-      const dims = o.type === 'wall' ? [o.width || 1, o.thickness || 0.05, o.height || 1] : o.type === 'screen' ? [o.width || 1, 0.1, o.height || 1] : [o.width || 1, o.depth || 1, o.height || 1];
+    } else if (['stage', 'box', 'wall', 'screen', 'prop'].includes(o.type)) {
+      const pd = o.type === 'prop' ? propDef(o) : null;
+      const dims = pd ? [pd.w, pd.d, pd.h] : o.type === 'wall' ? [o.width || 1, o.thickness || 0.05, o.height || 1] : o.type === 'screen' ? [o.width || 1, 0.1, o.height || 1] : [o.width || 1, o.depth || 1, o.height || 1];
       // RigView: vloer/blok staat op zijn positie (onderkant), MVR-blok is gecentreerd → halve hoogte omhoog
       const mm = m.clone().multiply(new THREE.Matrix4().makeTranslation(0, o.type === 'screen' || o.type === 'wall' ? dims[2] / 2 : dims[2] / 2, 0));
-      const gd = block({ stage: 'Toneel', box: 'Blok', wall: 'Wand', screen: 'Scherm' }[o.type], [dims[0], dims[1], dims[2]]);
+      const gd = block(pd ? pd.name : { stage: 'Toneel', box: 'Blok', wall: 'Wand', screen: 'Scherm' }[o.type], [dims[0], dims[1], dims[2]]);
       parts.push(`<SceneObject uuid="${uuid()}" name="${esc(o.name || o.type)}"><Matrix>${toMvrMatrix(mm)}</Matrix><GDTFSpec>${esc(gd)}</GDTFSpec><GDTFMode>Geen DMX</GDTFMode></SceneObject>`);
     }
   }

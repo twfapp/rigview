@@ -8,6 +8,8 @@ import * as THREE from 'three';
 import { state, fixtures, getType, children, footprint } from '../core/store.js';
 import { KINDS } from '../core/library.js';
 import { ctx } from '../app/context.js';
+import { propDef } from '../core/props.js';
+import { propSymbol, personSymbol } from './propPlan.js';
 import { sheetSvg } from './patchForm.js';
 import { compare, objectsOf } from '../ui/tourPanel.js';
 
@@ -309,6 +311,8 @@ function plotSvg(d, W, H, simple) {
       out.push(`<text x="${f2(r.tx)}" y="${f2(r.ty)}" class="t17 g c">${esc(o.name)}</text>`);
     }
   });
+  // instrumenten en muzikanten licht op de achtergrond
+  if (!simple) d.objs.filter(onStage).forEach((o) => out.push(propMark(o, X, Y, k, true)));
   // maatketen links (afstanden tussen trussen en voorrand)
   {
     const stops = d.rigs.map((r) => r.p.z);
@@ -333,6 +337,41 @@ function plotSvg(d, W, H, simple) {
   // publiek + schaal
   out.push(`<text x="${X(0)}" y="${H - 1}" class="t2 c b ls">PUBLIEK</text>`);
   out.push(scaleBar(2, H - 4.6, k, scale));
+  return { svg: `<svg viewBox="0 0 ${W} ${H}" width="${W}mm" height="${H}mm" class="plot">${out.join('')}</svg>`, scale };
+}
+
+// ---------- podiumplan: instrumenten, muzikanten en podiumspullen ----------
+const onStage = (o) => (o.type === 'prop' || o.type === 'person') && !o.hidden;
+function propMark(o, X, Y, k, faint = false) {
+  const { p, yaw } = world(o);
+  return `<g transform="translate(${X(p.x)} ${Y(p.z)}) rotate(${f2((-yaw * 180) / Math.PI)})"${faint ? ' class="faint"' : ''}>${o.type === 'person' ? personSymbol(k) : propSymbol(o.style, propDef(o), k)}</g>`;
+}
+function podiumSvg(d, items, W, H) {
+  const pts = [];
+  d.stages.forEach((s) => { const x = s.position?.[0] || 0, z = s.position?.[2] || 0; pts.push([x - s.width / 2, z - s.depth / 2], [x + s.width / 2, z + s.depth / 2]); });
+  if (!pts.length) items.forEach((o) => { const { p } = world(o); pts.push([p.x - 1, p.z - 1], [p.x + 1, p.z + 1]); });
+  const xs = pts.map((q) => q[0]), zs = pts.map((q) => q[1]);
+  const { scale, k, X, Y } = fit(Math.min(...xs) - 0.2, Math.max(...xs) + 0.2, Math.min(...zs) - 0.2, Math.max(...zs) + 0.4, W, H, 0);
+  const inside = items.filter((o) => { const { p } = world(o); return p.x > Math.min(...xs) - 0.5 && p.x < Math.max(...xs) + 0.5 && p.z > Math.min(...zs) - 0.5 && p.z < Math.max(...zs) + 0.5; });
+  const out = d.stages.map((s) => `<rect x="${X((s.position?.[0] || 0) - s.width / 2)}" y="${Y((s.position?.[2] || 0) - s.depth / 2)}" width="${f2(s.width * k)}" height="${f2(s.depth * k)}" class="stage-s"/>`);
+  out.push(centerLine(X, 0, H - 7));
+  const pl = placer();
+  const big = (o) => o.type === 'prop' && propDef(o).w * propDef(o).d > 1;
+  inside.sort((a, b) => big(b) - big(a)).forEach((o) => {
+    out.push(propMark(o, X, Y, k));
+    const { p } = world(o), r = 0.16 * k;
+    if (!big(o)) pl.add({ x: X(p.x) - r, y: Y(p.z) - r, w: 2 * r, h: 2 * r });
+  });
+  inside.forEach((o) => {
+    const { p, yaw } = world(o), t = String(items.indexOf(o) + 1), x = X(p.x);
+    // hengelstatief: nummer bij de voet (die staat 0,2 m naast het midden)
+    const boom = o.style === 'boom', y = Y(p.z - (boom ? 0.2 * Math.cos(yaw) : 0));
+    const pd = boom ? { w: 0.3, d: 0.3 } : o.type === 'prop' ? propDef(o) : { w: 0.5, d: 0.3 };
+    const g = big(o) ? 0 : (Math.min(pd.w, pd.d) / 2) * k + 0.5, gx = big(o) ? 0 : (Math.max(pd.w, pd.d) / 2) * k + 0.8;
+    const c = pl.pick(big(o) ? [lab(x, y + 1, t, 2.6)] : [lab(x + gx, y + 0.8, t, 2.3, 'start'), lab(x - gx, y + 0.8, t, 2.3, 'end'), lab(x, y - g, t, 2.3), lab(x, y + g + 1.8, t, 2.3), lab(x + gx, y - 1.8, t, 2.3, 'start'), lab(x - gx, y - 1.8, t, 2.3, 'end'), lab(x + gx, y + 3.2, t, 2.3, 'start'), lab(x - gx, y + 3.2, t, 2.3, 'end')]);
+    out.push(`<text x="${f2(c.tx)}" y="${f2(c.ty)}" class="fid" text-anchor="${c.anchor}">${t}</text>`);
+  });
+  out.push(`<text x="${X(0)}" y="${H - 1}" class="t2 c b ls">PUBLIEK</text>`, scaleBar(2, H - 4.6, k));
   return { svg: `<svg viewBox="0 0 ${W} ${H}" width="${W}mm" height="${H}mm" class="plot">${out.join('')}</svg>`, scale };
 }
 
@@ -456,6 +495,7 @@ h3 { font-size: 7.5pt; text-transform: uppercase; letter-spacing: .5pt; margin: 
 svg text { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
 .plot, .elev { display: block; }
 .stage { fill: #f5f5f5; stroke: #000; stroke-width: .3; } .stage-s { fill: none; stroke: #000; stroke-width: .25; }
+.ps { fill: #fff; stroke: #000; stroke-width: .2; } .psf { fill: #222; stroke: none; } .psl { fill: none; stroke: #000; stroke-width: .3; } .faint { opacity: .35; }
 .front { stroke: #000; stroke-width: .25; stroke-dasharray: 1.6 .8; }
 .wall { fill: #444; stroke: #000; stroke-width: .15; } .deco { fill: none; stroke: #555; stroke-width: .2; stroke-dasharray: 1 .6; }
 .truss { fill: #fff; stroke: #000; stroke-width: .25; } .lace { stroke: #000; stroke-width: .1; fill: none; } .pipe { stroke: #000; stroke-width: .6; }
@@ -511,6 +551,19 @@ export function buildPrintHtml({ only = null, orient = 'landscape', patchForm = 
   // 2. hoofdplot (één blad): trussen, lampen, decor, hart-op-hartmaten en adressen
   const keyH = Math.ceil(typesSorted.length / 3) * 5.6 + 6;
   if (want('plot')) { const p = plotSvg(d, DW, DH - (land ? 0 : keyH), false); sheets.push({ title: 'Plot', sub: 'bovenaanzicht · lampnummer, universe.adres en hart-op-hartmaten in meters', scale: p.scale, body: p.svg + (land ? '' : keyRow()), key: true }); }
+
+  // podiumplan: tekening met nummers + lijst van alles wat op het podium staat
+  const podium = d.objs.filter(onStage);
+  if (want('podium') && podium.length) {
+    // van links naar rechts per plek leest het makkelijkst: volgorde van het ontwerp aanhouden
+    const cols = [['Nr', '7%', 'n'], ['Naam', '45%'], ['Maat (b × d)', '16%', 'n'], ['Vanaf midden', '16%', 'n'], ['Achter voorrand', '16%', 'n']];
+    const rows = podium.map((o, i) => { const { p } = world(o); const pd = o.type === 'prop' ? propDef(o) : null; return `<tr><td class="n b">${i + 1}</td><td>${esc(o.name || pd?.name || 'Persoon')}</td><td class="n">${pd ? `${mm(pd.w)} × ${mm(pd.d)}` : '—'}</td><td class="n">${side(p.x)}</td><td class="n">${d.stageFront != null ? mm(d.stageFront - p.z) : '—'}</td></tr>`; });
+    const drawH = 127, first = Math.max(3, Math.floor((DH - drawH - 12) / ROW)), per = Math.floor((DH - 6) / ROW);
+    const p = podiumSvg(d, podium, DW, drawH);
+    const sub = 'gezien vanuit de zaal · maten in meters';
+    sheets.push({ title: 'Podiumplan', sub, scale: p.scale, body: p.svg + `<div style="margin-top:4mm">${table(cols, rows.slice(0, first))}</div>` });
+    for (let i = first; i < rows.length; i += per) sheets.push({ title: 'Podiumplan (vervolg)', sub, body: table(cols, rows.slice(i, i + per)) });
+  }
 
   // 3. vooraanzichten, meerdere trussen per blad
   if (want('truss')) {
@@ -644,6 +697,7 @@ export const SECTIONS = [
   ['cover', 'Voorblad (totalen, lampen, tekeningenlijst)'],
   ['plot', 'Plot (bovenaanzicht met maten, decor en adressen)'],
   ['truss', 'Vooraanzichten (alle trekken onder elkaar)'],
+  ['podium', 'Podiumplan (instrumenten)'],
   ['maten', 'Maten'],
   ['fixtures', 'Fixturelijst per trek'],
   ['patch', 'Patch per universe'],
@@ -657,13 +711,14 @@ export async function printPlan({ only = null } = {}) {
   const saved = getPrefs().print || {};
   const orient = 'portrait'; // altijd staand
   const pick = new Set(only || saved.sections || SECTIONS.map((x) => x[0]));
+  if (!only && saved.sections && !saved.podium) pick.add('podium'); // nieuw onderdeel: eerste keer aan bij een oude keuze
   modal({
     title: 'Bouwschema afdrukken (PDF, A4 staand)',
     body: h('div', { class: 'print-form' },
       h('div', { class: 'print-secs' }, ...SECTIONS.filter(([k]) => k !== 'tour' || (state.doc.tour?.versions?.length || 0) > 1).map(([k, t]) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: pick.has(k), onchange: (e) => (e.target.checked ? pick.add(k) : pick.delete(k)) }), t)))),
     actions: [{ label: 'Annuleren' }, { label: 'PDF maken', primary: true, onClick: () => {
       const sections = SECTIONS.map((x) => x[0]).filter((k) => pick.has(k));
-      if (!only) setPref('print', { orient, sections }); else setPref('print', { ...saved, orient });
+      if (!only) setPref('print', { orient, sections, podium: true }); else setPref('print', { ...saved, orient });
       makePdf({ only: sections, orient });
     } }],
   });

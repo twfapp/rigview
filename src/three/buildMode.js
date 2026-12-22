@@ -3,6 +3,7 @@
 // Deze methodes worden aan de Viewport-klasse toegevoegd (zie viewport.js).
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
+import { propDef } from '../core/props.js';
 import { state, getObj, getType, emit } from '../core/store.js';
 
 const fmt = (v) => (Math.round(v * 100) / 100).toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -130,6 +131,7 @@ export const buildModeMethods = {
       case 'box': return `${fmt(o.width)} × ${fmt(o.depth)} × ${fmt(o.height)} m`;
       case 'wall': return `${fmt(o.width)} × ${fmt(o.height)} m`;
       case 'screen': return `${fmt(o.width)} × ${fmt(o.height)} m`;
+      case 'prop': { const p = propDef(o); return `${fmt(p.w)} × ${fmt(p.d)} m`; }
       case 'person': return `${fmt(o.height)} m`;
       default: return '';
     }
@@ -143,7 +145,8 @@ export const buildModeMethods = {
     for (const v of this.views.values()) {
       const o = v.obj;
       if (v.dimLabel) {
-        v.dimLabel.visible = show && !o.hidden;
+        // instrumenten en podiumspullen: alleen een label als ze geselecteerd zijn (anders staat het beeld vol)
+        v.dimLabel.visible = show && !o.hidden && (o.type !== 'prop' || state.selection.includes(o.id));
         if (show) {
           v.root.getWorldPosition(v3);
           const rig = o.type === 'truss' || o.type === 'pipe';
@@ -153,7 +156,7 @@ export const buildModeMethods = {
           v.dimEl.append(inner);
           v.dimEl.classList.toggle('right', rig);
           // truss/trekstang: label naast het rechteruiteinde; toneel/blokken: op de bovenkant
-          const top = { stage: o.height, box: o.height, wall: o.height, screen: o.height, person: o.height }[o.type];
+          const top = { stage: o.height, box: o.height, wall: o.height, screen: o.height, person: o.height, prop: propDef(o).top || propDef(o).h }[o.type];
           if (rig) v.dimLabel.position.set((o.length || 3) / 2 + 0.25, 0, 0);
           else v.dimLabel.position.set(0, top != null ? top + 0.15 : 0.35, 0);
         }
