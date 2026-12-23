@@ -17,7 +17,7 @@ Architectuur en versiegeschiedenis: zie `ARCHITECTUUR.md` (bij elke versie een r
   - 37-kanaals Luma = Hog-indeling (dimmer kanaal 8). De Hog is leidend.
 
 ## Bouwen en uitleveren
-- Floris bouwt zelf met een dubbelklik op `Bouw RigView.command` (haalt `main` op, test, bouwt, ondertekent, zet de zip in `Updates/`).
+- **Claude bouwt én installeert zelf; Floris hoeft niets te bouwen** (zijn wens, 23-12-2026). Claude Code op de Mac: onderstaande stappen. `Bouw RigView.command` (dubbelklik) is alleen reserve.
 - Bouwen: `npx vite build`; Mac-app: `npm run pack:mac-intel`.
 - Zip: `cd release/RigView-darwin-x64 && zip -qry ../RigView-X.Y.Z-x64.zip RigView.app`.
 - Versie ophogen in `package.json`, regel in `ARCHITECTUUR.md`, commit + push naar `main`.
