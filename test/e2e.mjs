@@ -228,6 +228,22 @@ try {
   check('Instrumenten: elk 3D-model wordt gebouwd', props.bad.length === 0 && props.sat === 'sit', `${props.n} soorten ${props.bad.join(', ')}`);
   check('Podiumplan: tekening en lijst in de PDF', props.plan && !props.without);
 
+  // lichtplot: zaallicht ver weg maakt de tekening niet klein, lampnamen per truss staan erbij, podiumplan heeft namen
+  const plan = await page.evaluate(async () => {
+    const S = await import('/src/core/store.js');
+    const P = await import('/src/io/printPlan.js');
+    const keep = JSON.parse(JSON.stringify(S.state.doc));
+    const scale = () => +/Schaal<\/span><span class="v">1:(\d+)/.exec(P.buildPrintHtml({ only: ['plot'] }))[1];
+    const before = scale();
+    S.addObjects([{ type: 'fixture', typeId: 'gen-house-led', fid: 900, position: [0, 6, 40], hang: true, universe: 9, address: 1 },
+      { type: 'person', name: 'Erik (zang)', position: [0, 0, 0] }, { type: 'prop', style: 'wedge', name: 'Monitor Erik 1', position: [0, 0, 1] }, { type: 'box', name: 'Pedalboard Erik', width: 0.45, depth: 0.3, height: 0.06, position: [0.6, 0, 0.6] }]);
+    await new Promise((r) => setTimeout(r, 200));
+    const after = scale(), html = P.buildPrintHtml({ only: ['plot', 'podium'] });
+    S.loadDoc(keep);
+    return { before, after, lamps: /Truss 1[\s\S]*1× Test Test bar 12 RGB[\s\S]*101/.test(html), names: />ERIK</.test(html) && />Monitor</.test(html) && />Pedalboard</.test(html), clean: !/NaN|undefined/.test(html) };
+  });
+  check('Lichtplot blijft groot en podiumplan heeft namen', plan.after === plan.before && plan.lamps && plan.names && plan.clean, JSON.stringify(plan));
+
   // bouwschema: alle bladen staan aan, ook als er ooit een kleinere keuze bewaard is of vorige keer iets uit stond
   const picks = await page.evaluate(async () => {
     const { setPref } = await import('/src/core/prefs.js');

@@ -1,6 +1,6 @@
 // RigView – Bouwschema als PDF (altijd A4, wit, om te printen).
-// Elk blad heeft een kader en een titelblok (productie, zaal, blad, schaal, datum, revisies, bladnummer),
-// zoals een gewone lichtplot. Altijd A4 staand. Bladen: voorblad · plot · vooraanzichten (alle trekken onder elkaar)
+// Elk blad heeft een kader en een titelblok (productie, zaal, lichtontwerp, schaal, datum, bladnummer),
+// zoals een gewone lichtplot. Altijd A4 staand. Bladen: voorblad · lichtplot · podiumplan (beide in plots.js) · vooraanzichten (alle trekken onder elkaar)
 // · maten · fixturelijst per trek · patch. Lange tabellen lopen door op een volgend blad. Lamptypes van dezelfde soort
 // krijgen een letter (CODE). De tekeningen zijn SVG; in de Mac-app maakt Electron er een PDF van,
 // in de browser gaat het via het printvenster.
@@ -8,14 +8,13 @@ import * as THREE from 'three';
 import { state, fixtures, getType, children, footprint } from '../core/store.js';
 import { KINDS } from '../core/library.js';
 import { ctx } from '../app/context.js';
-import { propDef } from '../core/props.js';
-import { propSymbol, personSymbol } from './propPlan.js';
+import { defOf, lightPlot, stagePlan } from './plots.js';
 import { sheetSvg } from './patchForm.js';
 import { compare, objectsOf } from '../ui/tourPanel.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const mm = (v) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(2).replace('.', ','));
-const model = (t) => String(t?.name || '').split(' · ')[0];
+const model = (t) => String(t?.name || '').split(' · ')[0].replace(/_/g, ' ');
 const modeOf = (t) => String(t?.name || '').split(' · ')[1] || t?.catalog?.mode || `${t?.channels?.length || 0} kan.`;
 const fullName = (t) => (t?.manufacturer && t.manufacturer !== 'Generiek' ? `${t.manufacturer} ${model(t)}` : model(t));
 
@@ -181,199 +180,20 @@ const lab = (cx, by, txt, fs, anchor = 'middle') => {
   return { x, y: by - fs * 0.78, w, h: fs * 0.95, tx: cx, ty: by, anchor };
 };
 
-// schaal kiezen: tekening (zonder labelruimte rechts) past in het vak
-const SCALES = [20, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500];
-function fit(x0, x1, z0, z1, W, H, padR, padB = 8) {
-  const need = Math.max((x1 - x0) / (W - padR), (z1 - z0) / (H - padB)) * 1000;
-  const scale = SCALES.find((s) => s >= need) || Math.ceil(need / 100) * 100;
-  const k = 1000 / scale;
-  const ox = (W - padR - (x1 - x0) * k) / 2, oy = (H - padB - (z1 - z0) * k) / 2;
-  return { scale, k, X: (x) => f2(ox + (x - x0) * k), Y: (z) => f2(oy + (z - z0) * k) };
+// ---------- lampen per truss in woorden ----------
+const onStage = (o) => !o.hidden && (o.type === 'prop' || o.type === 'person' || (o.type === 'box' && (o.width || 1) * (o.depth || 1) < 0.5 && (o.height || 0) < 0.5 && (o.position?.[1] || 0) < 1.5));
+// vaste kleur per lamptype (donker genoeg voor witte cijfers, ook in grijs)
+const COLORS = ['#b3432b', '#2467a8', '#6a45b8', '#a35f00', '#b0266f', '#1c7a50', '#4a5560', '#7d6b00', '#0f7480', '#8a3a12'];
+const TYPECOL = new Map();
+const colorOf = (id) => TYPECOL.get(id) || '#444';
+// 501, 502, 503, 507 → '501-503, 507'
+function ranges(list) {
+  const a = [...new Set(list.map((f) => f.fid).filter((v) => v != null))].sort((x, y) => x - y), out = [];
+  for (let i = 0; i < a.length; i++) { let j = i; while (a[j + 1] === a[j] + 1) j++; out.push(j > i ? `${a[i]}${j > i + 1 ? '-' : ', '}${a[j]}` : `${a[i]}`); i = j; }
+  return out.join(', ');
 }
-
-function extent(d, withDeco) {
-  const pts = [];
-  d.stages.forEach((s) => { const x = s.position?.[0] || 0, z = s.position?.[2] || 0; pts.push([x - s.width / 2, z - s.depth / 2], [x + s.width / 2, z + s.depth / 2]); });
-  d.rigs.forEach((r) => { const L = r.o.length || 0; pts.push([r.p.x - Math.cos(r.yaw) * L / 2, r.p.z + Math.sin(r.yaw) * L / 2], [r.p.x + Math.cos(r.yaw) * L / 2, r.p.z - Math.sin(r.yaw) * L / 2]); });
-  d.fx.forEach((f) => { const { p } = world(f); pts.push([p.x, p.z]); });
-  if (withDeco) d.objs.filter((o) => ['wall', 'screen', 'box'].includes(o.type)).forEach((o) => { const { p } = world(o); pts.push([p.x - (o.width || 1) / 2, p.z], [p.x + (o.width || 1) / 2, p.z]); });
-  if (!pts.length) pts.push([0, 0]);
-  return [Math.min(...pts.map((q) => q[0])) - 0.6, Math.max(...pts.map((q) => q[0])) + 0.6, Math.min(...pts.map((q) => q[1])) - 0.6, Math.max(...pts.map((q) => q[1])) + 0.9];
-}
-
-// schaalbalk: 5 blokken, samen hooguit ± 45 mm op papier
-function scaleBar(x, y, k) {
-  const n = 5, step = [10, 5, 2, 1, 0.5].find((s) => n * s * k <= 45) || 0.5, w = step * k;
-  const out = [];
-  for (let i = 0; i < n; i++) out.push(`<rect x="${f2(x + i * w)}" y="${y}" width="${f2(w)}" height="1.2" class="${i % 2 ? 'sbw' : 'sbb'}"/>`);
-  for (let i = 0; i <= n; i++) out.push(`<text x="${f2(x + i * w)}" y="${y + 3.6}" class="t15 c">${String(i * step).replace('.', ',')}</text>`);
-  out.push(`<text x="${f2(x + n * w + 2)}" y="${y + 1.1}" class="t15">m</text>`);
-  return out.join('');
-}
-
-
-// hartlijn (CL) met symbool boven en onder
-function centerLine(X, yTop, yBot) {
-  const x = X(0);
-  const cl = (y) => `<g class="cl"><text x="${x}" y="${y}" class="t2 c b">C</text><text x="${f2(x + 0.55)}" y="${f2(y + 0.7)}" class="t2 c b">L</text></g>`;
-  return `<line x1="${x}" y1="${yTop + 4}" x2="${x}" y2="${yBot - 3}" class="ctr"/>${cl(yTop + 2.6)}${cl(yBot)}`;
-}
-
-// positielabels rechts naast de trussen, verschoven als ze elkaar raken
-function positionLabels(d, X, Y, pl, sub) {
-  const items = d.rigs.map((r) => {
-    const L = r.o.length || 0;
-    const ex = X(r.p.x + (Math.cos(r.yaw) * L) / 2), ey = Y(r.p.z - (Math.sin(r.yaw) * L) / 2);
-    const name = r.o.name || (r.o.type === 'truss' ? 'Truss' : 'Trekstang');
-    const s2 = sub(r);
-    const w = Math.max(tw(name, 2.3), tw(s2, 1.7)) + 2.4;
-    return { ex, ey, name, s2, w, y: ey - 2.9, h: 5.8 };
-  }).sort((a, b) => a.ey - b.ey);
-  for (let i = 1; i < items.length; i++) items[i].y = Math.max(items[i].y, items[i - 1].y + items[i - 1].h + 0.8);
-  const bx = Math.max(...items.map((it) => it.ex), 0) + 4;
-  return items.map((it) => {
-    pl.add({ x: bx, y: it.y, w: it.w, h: it.h });
-    const my = it.y + it.h / 2;
-    return `<path d="M${f2(it.ex + 0.6)} ${it.ey} L${f2(bx - 1.6)} ${it.ey} L${f2(bx)} ${f2(my)}" class="lead"/>`
-      + `<rect x="${f2(bx)}" y="${f2(it.y)}" width="${f2(it.w)}" height="${it.h}" class="pbox"/>`
-      + `<text x="${f2(bx + 1.2)}" y="${f2(it.y + 2.5)}" class="t23 b">${esc(it.name)}</text>`
-      + `<text x="${f2(bx + 1.2)}" y="${f2(it.y + 4.8)}" class="t17">${esc(it.s2)}</text>`;
-  }).join('');
-}
-
-function rigShape(r, X, Y, k) {
-  const L = (r.o.length || 0) * k, s = Math.max(0.9, Math.min(3, r.size * k));
-  const n = Math.max(1, Math.round((r.o.length || 1) / 0.5));
-  return `<g transform="translate(${X(r.p.x)} ${Y(r.p.z)}) rotate(${f2((-r.yaw * 180) / Math.PI)})">${r.o.type === 'truss'
-    ? `<rect x="${f2(-L / 2)}" y="${f2(-s / 2)}" width="${f2(L)}" height="${f2(s)}" class="truss"/><path d="${Array.from({ length: n }, (_, i) => `M${f2(-L / 2 + (i * L) / n)} ${f2(-s / 2)} L${f2(-L / 2 + ((i + 1) * L) / n)} ${f2(s / 2)}`).join(' ')}" class="lace"/>`
-    : `<line x1="${f2(-L / 2)}" y1="0" x2="${f2(L / 2)}" y2="0" class="pipe"/>`}</g>`;
-}
-
-const PLOT_ENLARGE = 1.4; // lamptekeningen in de plot iets groter dan schaal, anders onleesbaar op A4
-// lampen: symbool + nummer (+ adres), labels zoeken een vrije plek
-function fixtureMarks(d, X, Y, k, pl, withAdr) {
-  const marks = d.fx.map((f) => {
-    const { p } = world(f);
-    const t = getType(f.typeId);
-    // voorkant naar het focuspunt (bovenaanzicht), anders naar het toneel
-    const fc = f.focus;
-    const ang = fc && (Math.abs(fc[0] - p.x) + Math.abs(fc[2] - p.z) > 0.05) ? (Math.atan2(fc[0] - p.x, -(fc[2] - p.z)) * 180) / Math.PI : 0;
-    const tv = topView(t, X(p.x), Y(p.z), k * PLOT_ENLARGE, ang, 3);
-    return { f, t, x: X(p.x), y: Y(p.z), tv };
-  });
-  marks.forEach((m) => pl.add({ x: m.x - m.tv.hw, y: m.y - m.tv.hh, w: m.tv.hw * 2, h: m.tv.hh * 2 }));
-  const out = [];
-  marks.forEach((m) => out.push(m.tv.svg));
-  marks.forEach(({ f, x, y, tv }) => {
-    const id = String(f.fid ?? ''), g = tv.hh + 0.6, gx = tv.hw + 0.6;
-    if (id) {
-      const c = pl.pick([lab(x, y - g, id, 2.3), lab(x, y + g + 1.8, id, 2.3), lab(x + gx, y + 0.8, id, 2.3, 'start'), lab(x - gx, y + 0.8, id, 2.3, 'end'),
-        lab(x + gx, y - g, id, 2.3, 'start'), lab(x - gx, y - g, id, 2.3, 'end'), lab(x, y - g - 2.4, id, 2.3)]);
-      out.push(`<text x="${f2(c.tx)}" y="${f2(c.ty)}" class="fid" text-anchor="${c.anchor}">${esc(id)}</text>`);
-    }
-    if (withAdr && f.universe && f.address) {
-      const a = `${f.universe}.${f.address}`;
-      const c = pl.pick([lab(x, y + g + 1.5, a, 1.6), lab(x, y - g, a, 1.6), lab(x + gx, y + 2.4, a, 1.6, 'start'), lab(x - gx, y + 2.4, a, 1.6, 'end'), lab(x, y + g + 3.4, a, 1.6)]);
-      out.push(`<text x="${f2(c.tx)}" y="${f2(c.ty)}" class="adr" text-anchor="${c.anchor}">${esc(a)}</text>`);
-    }
-  });
-  return out.join('');
-}
-
-// ---------- plot (bovenaanzicht) ----------
-function plotSvg(d, W, H, simple) {
-  const [x0, x1, z0, z1] = extent(d, !simple);
-  const { scale, k, X, Y } = fit(x0 - 1.2, x1, z0, z1, W, H, 34);
-  const pl = placer();
-  const out = [];
-  // toneel
-  d.stages.forEach((s) => {
-    const x = s.position?.[0] || 0, z = s.position?.[2] || 0;
-    out.push(`<rect x="${X(x - s.width / 2)}" y="${Y(z - s.depth / 2)}" width="${f2(s.width * k)}" height="${f2(s.depth * k)}" class="stage-s"/>`);
-    const t = `${(s.name || 'Toneel').toUpperCase()}  ${mm(s.width)} × ${mm(s.depth)} m`;
-    const r = lab(X(x - s.width / 2) + 1.2, Y(z - s.depth / 2) + 2.6, t, 1.7, 'start'); pl.add(r);
-    out.push(`<text x="${f2(r.tx)}" y="${f2(r.ty)}" class="t17 g">${esc(t)}</text>`);
-  });
-  // voorrand
-  if (d.stageFront != null) {
-    const st = d.stages[0], sx = st?.position?.[0] || 0, hw = (st?.width || 0) / 2;
-    out.push(`<line x1="${X(sx - hw)}" y1="${Y(d.stageFront)}" x2="${X(sx + hw)}" y2="${Y(d.stageFront)}" class="front"/>`);
-    const r = lab(X(sx - hw) + 1.2, Y(d.stageFront) + 2.6, 'VOORRAND', 1.6, 'start'); pl.add(r);
-    out.push(`<text x="${f2(r.tx)}" y="${f2(r.ty)}" class="t17 g">VOORRAND</text>`);
-  }
-  // wanden, schermen, decor
-  if (!simple) d.objs.filter((o) => ['wall', 'screen', 'box'].includes(o.type)).forEach((o) => {
-    const { p, yaw } = world(o);
-    const w = (o.width || 1) * k, dp = Math.max(0.6, (o.type === 'box' ? (o.depth || 1) : (o.thickness || 0.08)) * k);
-    out.push(`<g transform="translate(${X(p.x)} ${Y(p.z)}) rotate(${f2((-yaw * 180) / Math.PI)})"><rect x="${f2(-w / 2)}" y="${f2(-dp / 2)}" width="${f2(w)}" height="${f2(dp)}" class="${o.type === 'box' ? 'deco' : 'wall'}"/></g>`);
-    if (o.name) {
-      const r = pl.pick([lab(X(p.x), Y(p.z) + (o.type === 'box' ? 0.6 : -1.4), o.name, 1.7), lab(X(p.x), Y(p.z) + 3, o.name, 1.7)]);
-      out.push(`<text x="${f2(r.tx)}" y="${f2(r.ty)}" class="t17 g c">${esc(o.name)}</text>`);
-    }
-  });
-  // instrumenten en muzikanten licht op de achtergrond
-  if (!simple) d.objs.filter(onStage).forEach((o) => out.push(propMark(o, X, Y, k, true)));
-  // maatketen links (afstanden tussen trussen en voorrand)
-  {
-    const stops = d.rigs.map((r) => r.p.z);
-    if (d.stageFront != null) stops.push(d.stageFront);
-    const uniq = [...new Set(stops.map((z) => +z.toFixed(3)))].sort((a, b) => a - b);
-    const cx = X(x0 - 0.6);
-    if (uniq.length > 1) {
-      out.push(`<line x1="${cx}" y1="${Y(uniq[0])}" x2="${cx}" y2="${Y(uniq[uniq.length - 1])}" class="dim"/>`);
-      uniq.forEach((z) => out.push(`<line x1="${f2(cx - 0.9)}" y1="${f2(Y(z) + 0.9)}" x2="${f2(cx + 0.9)}" y2="${f2(Y(z) - 0.9)}" class="dimk"/><line x1="${cx}" y1="${Y(z)}" x2="${f2(cx + 3)}" y2="${Y(z)}" class="ext"/>`));
-      for (let i = 0; i < uniq.length - 1; i++) {
-        const m = f2((Y(uniq[i]) + Y(uniq[i + 1])) / 2);
-        out.push(`<text x="${f2(cx - 1.2)}" y="${m}" class="t17 c" transform="rotate(-90 ${f2(cx - 1.2)} ${m})">${mm(uniq[i + 1] - uniq[i])}</text>`);
-      }
-    }
-  }
-  // rigging + lampen
-  d.rigs.forEach((r) => out.push(rigShape(r, X, Y, k)));
-  const yTop = 0, yBot = H - 7;
-  out.push(centerLine(X, yTop, yBot));
-  out.push(positionLabels(d, X, Y, pl, (r) => `${r.o.type === 'truss' ? `${mm(r.o.length)} m · ` : ''}onderkant ${mm(r.bottom)} m`));
-  out.push(fixtureMarks(d, X, Y, k, pl, !simple));
-  // publiek + schaal
-  out.push(`<text x="${X(0)}" y="${H - 1}" class="t2 c b ls">PUBLIEK</text>`);
-  out.push(scaleBar(2, H - 4.6, k, scale));
-  return { svg: `<svg viewBox="0 0 ${W} ${H}" width="${W}mm" height="${H}mm" class="plot">${out.join('')}</svg>`, scale };
-}
-
-// ---------- podiumplan: instrumenten, muzikanten en podiumspullen ----------
-const onStage = (o) => (o.type === 'prop' || o.type === 'person') && !o.hidden;
-function propMark(o, X, Y, k, faint = false) {
-  const { p, yaw } = world(o);
-  return `<g transform="translate(${X(p.x)} ${Y(p.z)}) rotate(${f2((-yaw * 180) / Math.PI)})"${faint ? ' class="faint"' : ''}>${o.type === 'person' ? personSymbol(k) : propSymbol(o.style, propDef(o), k)}</g>`;
-}
-function podiumSvg(d, items, W, H) {
-  const pts = [];
-  d.stages.forEach((s) => { const x = s.position?.[0] || 0, z = s.position?.[2] || 0; pts.push([x - s.width / 2, z - s.depth / 2], [x + s.width / 2, z + s.depth / 2]); });
-  if (!pts.length) items.forEach((o) => { const { p } = world(o); pts.push([p.x - 1, p.z - 1], [p.x + 1, p.z + 1]); });
-  const xs = pts.map((q) => q[0]), zs = pts.map((q) => q[1]);
-  const { scale, k, X, Y } = fit(Math.min(...xs) - 0.2, Math.max(...xs) + 0.2, Math.min(...zs) - 0.2, Math.max(...zs) + 0.4, W, H, 0);
-  const inside = items.filter((o) => { const { p } = world(o); return p.x > Math.min(...xs) - 0.5 && p.x < Math.max(...xs) + 0.5 && p.z > Math.min(...zs) - 0.5 && p.z < Math.max(...zs) + 0.5; });
-  const out = d.stages.map((s) => `<rect x="${X((s.position?.[0] || 0) - s.width / 2)}" y="${Y((s.position?.[2] || 0) - s.depth / 2)}" width="${f2(s.width * k)}" height="${f2(s.depth * k)}" class="stage-s"/>`);
-  out.push(centerLine(X, 0, H - 7));
-  const pl = placer();
-  const big = (o) => o.type === 'prop' && propDef(o).w * propDef(o).d > 1;
-  inside.sort((a, b) => big(b) - big(a)).forEach((o) => {
-    out.push(propMark(o, X, Y, k));
-    const { p } = world(o), r = 0.16 * k;
-    if (!big(o)) pl.add({ x: X(p.x) - r, y: Y(p.z) - r, w: 2 * r, h: 2 * r });
-  });
-  inside.forEach((o) => {
-    const { p, yaw } = world(o), t = String(items.indexOf(o) + 1), x = X(p.x);
-    // hengelstatief: nummer bij de voet (die staat 0,2 m naast het midden)
-    const boom = o.style === 'boom', y = Y(p.z - (boom ? 0.2 * Math.cos(yaw) : 0));
-    const pd = boom ? { w: 0.3, d: 0.3 } : o.type === 'prop' ? propDef(o) : { w: 0.5, d: 0.3 };
-    const g = big(o) ? 0 : (Math.min(pd.w, pd.d) / 2) * k + 0.5, gx = big(o) ? 0 : (Math.max(pd.w, pd.d) / 2) * k + 0.8;
-    const c = pl.pick(big(o) ? [lab(x, y + 1, t, 2.6)] : [lab(x + gx, y + 0.8, t, 2.3, 'start'), lab(x - gx, y + 0.8, t, 2.3, 'end'), lab(x, y - g, t, 2.3), lab(x, y + g + 1.8, t, 2.3), lab(x + gx, y - 1.8, t, 2.3, 'start'), lab(x - gx, y - 1.8, t, 2.3, 'end'), lab(x + gx, y + 3.2, t, 2.3, 'start'), lab(x - gx, y + 3.2, t, 2.3, 'end')]);
-    out.push(`<text x="${f2(c.tx)}" y="${f2(c.ty)}" class="fid" text-anchor="${c.anchor}">${t}</text>`);
-  });
-  out.push(`<text x="${X(0)}" y="${H - 1}" class="t2 c b ls">PUBLIEK</text>`, scaleBar(2, H - 4.6, k));
-  return { svg: `<svg viewBox="0 0 ${W} ${H}" width="${W}mm" height="${H}mm" class="plot">${out.join('')}</svg>`, scale };
-}
+const byType = (list) => { const m = new Map(); list.forEach((f) => { if (!m.has(f.typeId)) m.set(f.typeId, []); m.get(f.typeId).push(f); }); return [...m.entries()]; };
+const lampLines = (list) => byType(list).map(([id, l]) => `<div class="ll"><i style="background:${colorOf(id)}"></i><span>${l.length}× ${esc(fullName(getType(id)))}</span><b>${esc(ranges(l))}</b></div>`).join('');
 
 // ---------- vooraanzicht per truss ----------
 // maat vanaf het midden van de truss: L = links, R = rechts (gezien vanuit de zaal)
@@ -383,9 +203,9 @@ const side = (x) => (Math.abs(x) < 0.005 ? '0,00' : `${x < 0 ? 'L' : 'R'} ${mm(M
 // Maten vanaf het midden (0 = hart truss). Geeft { svg, h } (hoogte in mm).
 function trussSvg(r, W) {
   const L = r.o.length || 1;
-  const k = Math.min((W - 30) / L, 40);
+  const k = Math.min((W - 34) / L, 40);
   const x0 = (W - L * k) / 2, xc = W / 2;
-  const ty = 12, th = Math.max(1.8, Math.min(5, r.size * k));
+  const ty = 17, th = Math.max(1.8, Math.min(5, r.size * k));
   const out = [];
   if (r.o.type === 'truss') {
     const n = Math.max(1, Math.round(L / Math.max(0.25, r.size || 0.29)));
@@ -393,15 +213,15 @@ function trussSvg(r, W) {
     out.push(`<path d="${Array.from({ length: n }, (_, i) => { const a = x0 + (i * L * k) / n, b = x0 + ((i + 1) * L * k) / n; return `M${f2(a)} ${i % 2 ? ty : f2(ty + th)} L${f2(b)} ${i % 2 ? f2(ty + th) : ty}`; }).join(' ')}" class="lace"/>`);
   } else out.push(`<line x1="${f2(x0)}" y1="${f2(ty + th / 2)}" x2="${f2(x0 + L * k)}" y2="${f2(ty + th / 2)}" class="pipe" style="stroke-width:${f2(Math.max(0.6, th * 0.5))}"/>`);
   // hartlijn
-  out.push(`<line x1="${f2(xc)}" y1="2" x2="${f2(xc)}" y2="${f2(ty + th + 1.5)}" class="ctr"/><text x="${f2(xc)}" y="1.6" class="t17 c b">CL</text>`);
+  out.push(`<line x1="${f2(xc)}" y1="3" x2="${f2(xc)}" y2="${f2(ty + th + 1.5)}" class="ctr"/><text x="${f2(xc)}" y="2.4" class="t25 c b">CL</text>`);
   // maatlijn vanaf het midden
   const xs = r.fx.map((f) => f.position?.[0] || 0);
-  const dy = 7.5;
+  const dy = 11.5;
   const tick = (x) => `<line x1="${f2(x - 0.8)}" y1="${dy + 0.8}" x2="${f2(x + 0.8)}" y2="${dy - 0.8}" class="dimk"/><line x1="${f2(x)}" y1="${dy - 1.4}" x2="${f2(x)}" y2="${dy + 1.4}" class="ext"/>`;
   out.push(`<line x1="${f2(x0)}" y1="${dy}" x2="${f2(x0 + L * k)}" y2="${dy}" class="dim"/>${tick(x0)}${tick(xc)}${tick(x0 + L * k)}`);
-  out.push(`<text x="${f2(x0 - 1.6)}" y="${dy + 0.6}" class="t17" text-anchor="end">L ${mm(L / 2)}</text><text x="${f2(x0 + L * k + 1.6)}" y="${dy + 0.6}" class="t17">R ${mm(L / 2)}</text>`);
+  out.push(`<text x="${f2(x0 - 1.6)}" y="${dy + 0.9}" class="t25" text-anchor="end">L ${mm(L / 2)}</text><text x="${f2(x0 + L * k + 1.6)}" y="${dy + 0.9}" class="t25">R ${mm(L / 2)}</text>`);
   const pl = placer();
-  pl.add({ x: xc - 1.5, y: 0, w: 3, h: 2 });
+  pl.add({ x: xc - 2, y: 0, w: 4, h: 2.8 });
   let bottom = ty + th;
   const labels = [];
   r.fx.forEach((f, i) => {
@@ -409,21 +229,21 @@ function trussSvg(r, W) {
     const x = xc + xs[i] * k;
     if (Math.abs(xs[i]) > 0.005) out.push(tick(x));
     const txt = side(xs[i]);
-    const c = pl.pick([lab(x, dy - 2.1, txt, 1.6), lab(x, dy - 4.2, txt, 1.6), lab(x, dy + 3.4, txt, 1.6)]);
-    out.push(`<text x="${f2(c.tx)}" y="${f2(c.ty)}" class="t16 c">${txt}</text>`);
+    const c = pl.pick([lab(x, dy - 2.1, txt, 2.5), lab(x, dy - 5, txt, 2.5), lab(x, dy + 4.2, txt, 2.5), lab(x, dy - 7.9, txt, 2.5)]);
+    out.push(`<text x="${f2(c.tx)}" y="${f2(c.ty)}" class="t25 c">${txt}</text>`);
     const fv = frontView(t, x, ty + th, k);
     out.push(fv.svg);
     labels.push([f, x, fv.bottom]);
     bottom = Math.max(bottom, fv.bottom);
   });
-  const pl2 = placer();
+  const pl2 = placer(); let low = 0;
   labels.forEach(([f, x, b]) => {
     const id = String(f.fid ?? '');
-    const c = pl2.pick([lab(x, b + 2.6, id, 2.2), lab(x, bottom + 2.6, id, 2.2), lab(x, bottom + 5.2, id, 2.2)]);
+    const c = pl2.pick([lab(x, b + 3.4, id, 3.2), lab(x, bottom + 3.4, id, 3.2), lab(x, bottom + 9.4, id, 3.2)]);
     out.push(`<text x="${f2(c.tx)}" y="${f2(c.ty)}" class="fid c">${esc(id)}</text>`);
-    if (f.universe && f.address) { const a = `${f.universe}.${f.address}`; const c2 = pl2.pick([lab(x, c.ty + 2.1, a, 1.6), lab(x, c.ty + 4.2, a, 1.6)]); out.push(`<text x="${f2(c2.tx)}" y="${f2(c2.ty)}" class="adr c">${a}</text>`); }
+    if (f.universe && f.address) { const a = `${f.universe}.${f.address}`; const c2 = pl2.pick([lab(x, c.ty + 2.9, a, 2.5), lab(x, c.ty + 5.6, a, 2.5)]); out.push(`<text x="${f2(c2.tx)}" y="${f2(c2.ty)}" class="adr c">${a}</text>`); low = Math.max(low, c2.ty); }
   });
-  const H = f2(bottom + 8.5);
+  const H = f2(Math.max(bottom + 8, low + 2));
   return { svg: `<svg viewBox="0 0 ${W} ${H}" width="${W}mm" height="${H}mm" class="elev">${out.join('')}</svg>`, h: H };
 }
 
@@ -432,7 +252,7 @@ const CSS = `
 @page { size: A4 __ORIENT__; margin: 0; }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; background: #fff; }
-body { font: 7.5pt/1.3 "Helvetica Neue", Helvetica, Arial, sans-serif; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font: 9pt/1.3 "Helvetica Neue", Helvetica, Arial, sans-serif; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .sheet { position: relative; overflow: hidden; break-after: page; page-break-after: always; }
 .sheet:last-child { break-after: auto; page-break-after: auto; }
 .land .sheet { width: 297mm; height: 210mm; } .port .sheet { width: 210mm; height: 297mm; }
@@ -440,16 +260,16 @@ body { font: 7.5pt/1.3 "Helvetica Neue", Helvetica, Arial, sans-serif; color: #0
 .land .frame { flex-direction: row; } .port .frame { flex-direction: column; }
 .draw { flex: 1; min-width: 0; min-height: 0; padding: 4mm 4mm 3mm; display: flex; flex-direction: column; overflow: hidden; }
 .st { display: flex; align-items: baseline; gap: 4mm; border-bottom: 0.5pt solid #000; padding-bottom: 1.4mm; margin-bottom: 3mm; }
-.st h2 { font-size: 10.5pt; font-weight: 700; margin: 0; letter-spacing: .2pt; text-transform: uppercase; }
-.st span { color: #444; font-size: 7.5pt; }
+.st h2 { font-size: 14pt; font-weight: 700; margin: 0; letter-spacing: .2pt; text-transform: uppercase; }
+.st span { color: #444; font-size: 8.5pt; }
 /* titelblok */
 .tb { display: flex; font-size: 7pt; }
 .land .tb { width: 58mm; flex-direction: column; border-left: 0.7pt solid #000; }
-.port .tb { height: 38mm; flex-direction: row; border-top: 0.7pt solid #000; }
+.port .tb { height: 15mm; flex-direction: row; border-top: 0.7pt solid #000; }
 .tb .c { border-bottom: 0.4pt solid #000; padding: 1.3mm 2mm 1.4mm; }
 .port .tb .c { border-bottom: 0; border-right: 0.4pt solid #000; }
-.tb .k { font-size: 5.6pt; text-transform: uppercase; letter-spacing: .4pt; color: #555; display: block; margin-bottom: .3mm; }
-.tb .v { font-size: 8pt; font-weight: 600; display: block; }
+.tb .k { font-size: 6.5pt; text-transform: uppercase; letter-spacing: .4pt; color: #555; display: block; margin-bottom: .3mm; }
+.tb .v { font-size: 10pt; font-weight: 600; display: block; }
 .tb .prod .v { font-size: 11pt; font-weight: 700; line-height: 1.15; }
 .tb .grow { flex: 1; min-height: 0; overflow: hidden; }
 .tb .two { display: grid; grid-template-columns: 1fr 1fr; } .tb .two > div + div { border-left: 0.4pt solid #000; padding-left: 2mm; }
@@ -472,25 +292,32 @@ body { font: 7.5pt/1.3 "Helvetica Neue", Helvetica, Arial, sans-serif; color: #0
 .port .keyrow span { display: inline-flex; align-items: center; gap: 1.2mm; }
 .note { font-size: 6.4pt; color: #444; margin-top: 1.6mm; }
 /* tabellen */
-table.t { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 7.3pt; }
-table.t th { text-align: left; font-size: 5.8pt; font-weight: 600; text-transform: uppercase; letter-spacing: .4pt; color: #333; border-bottom: 0.6pt solid #000; padding: 0 1.2mm 0.9mm; white-space: nowrap; }
-table.t td { border-bottom: 0.3pt solid #aaa; padding: 0 1.2mm; height: 4.2mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+table.t { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 9pt; }
+table.t th { text-align: left; font-size: 7pt; font-weight: 600; text-transform: uppercase; letter-spacing: .1pt; color: #333; border-bottom: 0.6pt solid #000; padding: 0 1.2mm 0.9mm; white-space: nowrap; }
+table.t td { border-bottom: 0.3pt solid #aaa; padding: 0 1.2mm; height: 5.4mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 table.t .n { text-align: right; font-variant-numeric: tabular-nums; }
 table.t td.b { font-weight: 700; } table.t .g { color: #666; }
-table.t tr.grp td { font-weight: 700; border-bottom: 0.6pt solid #000; padding-top: 1.6mm; height: 5.4mm; vertical-align: bottom; }
+table.t tr.grp td { font-weight: 700; border-bottom: 0.6pt solid #000; padding-top: 1.6mm; height: 7mm; vertical-align: bottom; }
 table.t .sym svg { display: block; }
 .wr { display: inline-block; width: 100%; border-bottom: 0.4pt solid #888; height: 2.6mm; vertical-align: baseline; }
-h3 { font-size: 7.5pt; text-transform: uppercase; letter-spacing: .5pt; margin: 0 0 1.6mm; }
+h3 { font-size: 9pt; text-transform: uppercase; letter-spacing: .5pt; margin: 0 0 1.6mm; }
 .sec + .sec { margin-top: 5mm; }
 .cols { display: flex; gap: 7mm; min-height: 0; } .cols > .main { flex: 1.9; min-width: 0; } .cols > .side { flex: 1; min-width: 0; }
 .port .cols { flex-direction: column; gap: 5mm; }
-.facts { display: flex; flex-wrap: wrap; gap: .5mm 5mm; font-size: 7pt; color: #222; margin: 0 0 1mm; } .facts b { font-weight: 700; }
+.facts { display: flex; flex-wrap: wrap; gap: .5mm 5mm; font-size: 8.5pt; color: #222; margin: 0 0 1mm; } .facts b { font-weight: 700; }
 .kpis { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 0.6pt solid #000; border-bottom: 0.4pt solid #000; margin-bottom: 1.6mm; }
 .kpis div { padding: 2.6mm 0 2.4mm 3mm; border-left: 0.3pt solid #aaa; } .kpis div:first-child { border-left: 0; padding-left: 0; }
-.kpis b { display: block; font-size: 15pt; font-weight: 700; line-height: 1.1; } .kpis span { font-size: 6pt; text-transform: uppercase; letter-spacing: .4pt; color: #555; }
-.kpisub { font-size: 6.8pt; color: #444; margin-bottom: 7mm; }
+.kpis b { display: block; font-size: 15pt; font-weight: 700; line-height: 1.1; } .kpis span { font-size: 7.5pt; text-transform: uppercase; letter-spacing: .4pt; color: #555; }
+.kpisub { font-size: 8.5pt; color: #444; margin-bottom: 7mm; }
 .blk + .blk { margin-top: 4mm; padding-top: 3mm; border-top: 0.4pt solid #000; }
-.blk h4 { font-size: 8.5pt; margin: 0 0 1mm; }
+.blk h4 { font-size: 12pt; margin: 0 0 1mm; }
+/* welke lampen hangen waar */
+.where { columns: 2; column-gap: 7mm; border-top: 0.6pt solid #000; margin-top: 2mm; padding-top: 2mm; }
+.wh { break-inside: avoid; padding-bottom: 2mm; } .wh h4 { font-size: 10pt; margin: 0; } .wh h4 small { display: block; line-height: 1.2; margin-bottom: .4mm; font-size: 7.5pt; font-weight: 400; color: #555; }
+.ll { display: flex; align-items: center; gap: 1.6mm; font-size: 9pt; line-height: 1.35; } .ll i { width: 3mm; height: 3mm; border-radius: 50%; flex: none; } .ll span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.blk .lamps { display: flex; flex-wrap: wrap; gap: 0 6mm; margin-bottom: 1mm; } .blk .ll span { flex: none; }
+.plegend { display: flex; flex-wrap: wrap; gap: 1mm 6mm; margin: 2mm 0 0; font-size: 8.5pt; } .plegend span { display: inline-flex; align-items: center; gap: 1.5mm; }
+.ghost .ps, .ghost .psf, .ghost .psl { fill: #e6e1d8; stroke: #c9c2b5; stroke-width: .2; } .dark .ps { fill: #171717; stroke: #000; } .dark .ps + .ps { fill: #fff; } .dark .psf { fill: #171717; }
 /* tekening */
 svg text { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
 .plot, .elev { display: block; }
@@ -500,8 +327,8 @@ svg text { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
 .wall { fill: #444; stroke: #000; stroke-width: .15; } .deco { fill: none; stroke: #555; stroke-width: .2; stroke-dasharray: 1 .6; }
 .truss { fill: #fff; stroke: #000; stroke-width: .25; } .lace { stroke: #000; stroke-width: .1; fill: none; } .pipe { stroke: #000; stroke-width: .6; }
 .sy { fill: #fff; stroke: #000; stroke-width: .25; } .syf { fill: #000; stroke: none; } .syt { text-anchor: middle; font-weight: 700; fill: #000; }
-.fid { font-size: 2.3px; font-weight: 700; fill: #000; paint-order: stroke; stroke: #fff; stroke-width: .5px; stroke-linejoin: round; }
-.adr { font-size: 1.6px; fill: #333; paint-order: stroke; stroke: #fff; stroke-width: .4px; }
+.fid { font-size: 3.2px; font-weight: 700; fill: #000; paint-order: stroke; stroke: #fff; stroke-width: .5px; stroke-linejoin: round; }
+.adr { font-size: 2.5px; fill: #333; paint-order: stroke; stroke: #fff; stroke-width: .4px; }
 .fid.c, .adr.c { text-anchor: middle; }
 .t2 { font-size: 2px; } .t23 { font-size: 2.3px; } .t17 { font-size: 1.7px; } .t15 { font-size: 1.5px; }
 .c { text-anchor: middle; } .b { font-weight: 700; } .g { fill: #555; } .ls { letter-spacing: .5px; }
@@ -510,11 +337,11 @@ svg text { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
 .dim { stroke: #000; stroke-width: .15; } .dimk { stroke: #000; stroke-width: .25; } .ext { stroke: #000; stroke-width: .1; }
 .hang { stroke: #777; stroke-width: .15; stroke-dasharray: .5 .4; }
 .clamp { fill: #000; stroke: none; } .yoke { fill: none; stroke: #000; stroke-width: .3; }
-.code { font-weight: 700; text-anchor: middle; fill: #000; paint-order: stroke; stroke: #fff; stroke-width: .35px; } .t16 { font-size: 1.6px; }
+.code { font-weight: 700; text-anchor: middle; fill: #000; paint-order: stroke; stroke: #fff; stroke-width: .35px; } .t25 { font-size: 2.5px; }
 .sbb { fill: #000; stroke: #000; stroke-width: .15; } .sbw { fill: #fff; stroke: #000; stroke-width: .15; }
 `;
 
-const ROW = 4.2; // tabelrij in mm
+const ROW = 5.45; // tabelrij in mm
 const th = (cols) => `<colgroup>${cols.map((c) => `<col style="width:${c[1]}">`).join('')}</colgroup><thead><tr>${cols.map((c) => `<th class="${c[2] || ''}">${c[0]}</th>`).join('')}</tr></thead>`;
 const table = (cols, rows) => `<table class="t">${th(cols)}<tbody>${rows.join('')}</tbody></table>`;
 
@@ -522,7 +349,7 @@ export function buildPrintHtml({ only = null, orient = 'landscape', patchForm = 
   const land = false; // altijd staand (A4)
   // tekenvak binnen het kader (mm), min. titelblok, marges en bladtitel
   const DW = land ? 281 - 58 - 8 : 194 - 8;
-  const DH = land ? 194 - 7 - 9 : 281 - 38 - 7 - 9;
+  const DH = land ? 194 - 7 - 9 : 281 - 15 - 7 - 10.5;
   const want = (k) => !only || only.includes(k);
   const d = collect();
   const tv = state.doc.tour && state.doc.tour.active !== 'master' ? state.doc.tour.versions.find((v) => v.id === state.doc.tour.active) : null;
@@ -530,13 +357,10 @@ export function buildPrintHtml({ only = null, orient = 'landscape', patchForm = 
   const venue = tv ? `${tv.name}${tv.city ? `, ${tv.city}` : ''}` : '';
   const date = new Date().toLocaleDateString('nl-NL', { day: '2-digit', month: '2-digit', year: 'numeric' });
   const typesSorted = [...d.types.entries()].map(([id, v]) => ({ id, ...v })).sort((a, b) => b.n - a.n);
+  TYPECOL.clear(); typesSorted.forEach(({ id }, i) => TYPECOL.set(id, COLORS[i % COLORS.length]));
   CODE.clear(); { const byKind = {}; typesSorted.forEach(({ id, t }) => (byKind[t?.kind || '?'] ||= []).push(id)); Object.values(byKind).forEach((ids) => { if (ids.length > 1) ids.forEach((id, i) => CODE.set(id, String.fromCharCode(65 + i))); }); }
   const sheets = []; // { title, sub, scale, body, key }
   const amps = d.power / 230;
-
-  // legenda: per lamptype symbool, naam en aantal
-  const keyHtml = () => `<div class="key">${typesSorted.map(({ t, n }) => `${symCell(t)}<span class="nm">${esc(fullName(t))}</span><span class="n">${n}×</span>`).join('')}</div>`;
-  const keyRow = () => `<div class="keyrow">${typesSorted.map(({ t, n }) => `<span>${symCell(t)}${n}× ${esc(fullName(t))}</span>`).join('')}</div>`;
 
   // tabel over meerdere bladen verdelen
   const paged = (title, sub, cols, rows, extraTop = 0) => {
@@ -548,21 +372,43 @@ export function buildPrintHtml({ only = null, orient = 'landscape', patchForm = 
   // 1. overzicht
   if (want('cover')) sheets.push({ title: 'Overzicht', sub: '', cover: true });
 
-  // 2. hoofdplot (één blad): trussen, lampen, decor, hart-op-hartmaten en adressen
-  const keyH = Math.ceil(typesSorted.length / 3) * 5.6 + 6;
-  if (want('plot')) { const p = plotSvg(d, DW, DH - (land ? 0 : keyH), false); sheets.push({ title: 'Plot', sub: 'bovenaanzicht · lampnummer, universe.adres en hart-op-hartmaten in meters', scale: p.scale, body: p.svg + (land ? '' : keyRow()), key: true }); }
+  // 2. lichtplot: zo groot mogelijk, eronder per truss welke lampen er hangen
+  if (want('plot')) {
+    const hung = new Set(d.rigs.flatMap((r) => r.fx.map((f) => f.id)));
+    const rest = d.fx.filter((f) => !hung.has(f.id));
+    const isHouse = (f) => getType(f.typeId)?.kind === 'house';
+    const groups = d.rigs.filter((r) => r.fx.length).reverse().map((r) => {
+      const ff = d.stageFront != null && Math.abs(Math.sin(r.yaw)) < 0.7 ? d.stageFront - r.p.z : null;
+      return { name: r.o.name || 'Truss', info: `${ff == null ? '' : Math.abs(ff) < 0.005 ? 'op de voorrand · ' : `${mm(Math.abs(ff))} m ${ff > 0 ? 'achter' : 'vóór'} voorrand · `}hoogte ${mm(r.bottom)} m`, fx: r.fx };
+    });
+    const floor = rest.filter((f) => !isHouse(f)), house = rest.filter(isHouse);
+    if (floor.length) groups.push({ name: 'Vloer en los', info: '', fx: floor });
+    if (house.length) groups.push({ name: 'Zaallicht', info: 'niet getekend', fx: house });
+    const where = (g) => `<div class="where">${g.map((x) => `<div class="wh"><h4>${esc(x.name)} <small>${esc(x.info)}</small></h4>${lampLines(x.fx)}</div>`).join('')}</div>`;
+    const gh = (x) => 7 + (x.info ? 3.6 : 0) + byType(x.fx).length * 4.4;
+    const total = groups.reduce((a, x) => a + gh(x), 0), whereH = total / 2 + Math.max(0, ...groups.map(gh)) / 2 + 6;
+    const own = whereH > DH * 0.4; // lange lijst: eigen blad, zodat de plot groot blijft
+    const p = lightPlot(d, DW, DH - (own ? 0 : whereH), { world, typeOf: (f) => getType(f.typeId), color: colorOf, dims });
+    sheets.push({ title: 'Lichtplot', sub: 'van boven · in de lamp: nummer · ernaast: universe.adres', scale: p.scale, body: p.svg + (own ? '' : where(groups)) });
+    if (own) {
+      let cur = [], used = 0; const cap = (DH - 8) * 2 * 0.9;
+      const flush = () => { if (cur.length) sheets.push({ title: 'Lampen per truss', sub: 'gezien vanuit de zaal, van achter naar voor', body: where(cur) }); cur = []; used = 0; };
+      groups.forEach((g) => { if (used && used + gh(g) > cap) flush(); cur.push(g); used += gh(g); });
+      flush();
+    }
+  }
 
-  // podiumplan: tekening met nummers + lijst van alles wat op het podium staat
+  // podiumplan: tekening met namen (zoals een podiumtekening), wat er nodig is, en een blad met de maten
   const podium = d.objs.filter(onStage);
   if (want('podium') && podium.length) {
-    // van links naar rechts per plek leest het makkelijkst: volgorde van het ontwerp aanhouden
-    const cols = [['Nr', '7%', 'n'], ['Naam', '45%'], ['Maat (b × d)', '16%', 'n'], ['Vanaf midden', '16%', 'n'], ['Achter voorrand', '16%', 'n']];
-    const rows = podium.map((o, i) => { const { p } = world(o); const pd = o.type === 'prop' ? propDef(o) : null; return `<tr><td class="n b">${i + 1}</td><td>${esc(o.name || pd?.name || 'Persoon')}</td><td class="n">${pd ? `${mm(pd.w)} × ${mm(pd.d)}` : '—'}</td><td class="n">${side(p.x)}</td><td class="n">${d.stageFront != null ? mm(d.stageFront - p.z) : '—'}</td></tr>`; });
-    const drawH = 127, first = Math.max(3, Math.floor((DH - drawH - 12) / ROW)), per = Math.floor((DH - 6) / ROW);
-    const p = podiumSvg(d, podium, DW, drawH);
-    const sub = 'gezien vanuit de zaal · maten in meters';
-    sheets.push({ title: 'Podiumplan', sub, scale: p.scale, body: p.svg + `<div style="margin-top:4mm">${table(cols, rows.slice(0, first))}</div>` });
-    for (let i = first; i < rows.length; i += per) sheets.push({ title: 'Podiumplan (vervolg)', sub, body: table(cols, rows.slice(i, i + per)) });
+    const cnt = new Map();
+    podium.filter((o) => o.type !== 'person').forEach((o) => { const nm = defOf(o).name; cnt.set(nm, (cnt.get(nm) || 0) + 1); });
+    const need = [...cnt.entries()].map(([nm, c]) => `<div class="ll"><b>${c}×</b><span>${esc(nm)}</span></div>`).join('');
+    const needH = cnt.size ? Math.ceil(cnt.size / 2) * 4.4 + 12 : 0;
+    const p = stagePlan(d, podium, DW, DH - needH - 12, { world });
+    sheets.push({ title: 'Podiumplan', sub: 'van boven, gezien vanuit de zaal', scale: p.scale, body: p.svg + (need ? `<div class="sec" style="margin-top:4mm"><h3>Op het podium</h3><div class="where" style="margin-top:0">${need}</div></div>` : '') });
+    const rows = podium.map((o) => { const { p: q } = world(o); const pd = o.type !== 'person' ? defOf(o) : null; return `<tr><td class="b">${esc(o.name || pd?.name || 'Persoon')}</td><td class="n">${pd ? `${mm(pd.w)} × ${mm(pd.d)}` : '—'}</td><td class="n">${side(q.x)}</td><td class="n">${d.stageFront != null ? mm(d.stageFront - q.z) : '—'}</td></tr>`; });
+    paged('Podium: maten', 'in meters · L = links en R = rechts van het midden, gezien vanuit de zaal', [['Wat', '46%'], ['Maat (b × d)', '18%', 'n'], ['Vanaf midden', '17%', 'n'], ['Achter voorrand', '19%', 'n']], rows);
   }
 
   // 3. vooraanzichten, meerdere trussen per blad
@@ -575,8 +421,7 @@ export function buildPrintHtml({ only = null, orient = 'landscape', patchForm = 
       const w = r.fx.reduce((a, f) => a + (getType(f.typeId)?.physical?.weight || 0), 0);
       const facts = `<div class="facts"><span>Lengte <b>${mm(r.o.length)} m</b></span><span>Onderkant <b>${mm(r.bottom)} m</b></span>${above != null ? `<span>Boven toneel <b>${mm(above)} m</b></span>` : ''}${fromFront != null ? `<span>${fromFront >= 0 ? `<b>${mm(fromFront)} m</b> achter voorrand` : `<b>${mm(-fromFront)} m</b> vóór voorrand`}</span>` : ''}<span><b>${r.fx.length}</b> lampen${w ? `, ${Math.round(w)} kg` : ''}</span><span>Gemeten: ${r.o.measured ? `<b>${esc(r.o.measured)}</b>` : '<span class="wr" style="width:20mm"></span>'}</span></div>`;
       const ts = trussSvg(r, DW);
-      // alleen de tekening; de lampen per trek staan in de fixturelijst
-      blocks.push({ name: r.o.name || 'Truss', h: 4.5 + 5 + ts.h, html: `<div class="blk"><h4>${esc(r.o.name || 'Truss')}</h4>${facts}${ts.svg}</div>` });
+      blocks.push({ name: r.o.name || 'Truss', h: 6 + 5 * Math.ceil(byType(r.fx).length / 2) + 9.5 + ts.h, html: `<div class="blk"><h4>${esc(r.o.name || 'Truss')}</h4><div class="lamps">${lampLines(r.fx)}</div>${facts}${ts.svg}</div>` });
     });
     let cur = [], names = [], used = 0;
     const flush = () => { if (cur.length) sheets.push({ title: 'Vooraanzichten', list: [...new Set(names)].join(', '), sub: 'gezien vanuit de zaal · maten in meters vanaf het midden van de truss (L = links, R = rechts)', body: cur.join('') }); cur = []; names = []; used = 0; };
@@ -589,8 +434,8 @@ export function buildPrintHtml({ only = null, orient = 'landscape', patchForm = 
   const wcell = (v) => (v ? esc(v) : '<span class="wr"></span>');
   if (want('maten')) sheets.push({ title: 'Maten', sub: 'in meters · kolom Gemeten invullen in de zaal', body: [
     d.stages.length ? `<div class="sec"><h3>Toneel</h3>${table([['Naam', '30%'], ['Breedte', '14%', 'n'], ['Diepte', '14%', 'n'], ['Hoogte vloer', '14%', 'n'], ['Gemeten', '28%']], d.stages.map((s) => `<tr><td class="b">${esc(s.name || 'Toneel')}</td><td class="n">${mm(s.width)}</td><td class="n">${mm(s.depth)}</td><td class="n">${mm((s.position?.[1] || 0) + (s.height || 0))}</td><td>${wcell(s.measured)}</td></tr>`))}</div>` : '',
-    `<div class="sec"><h3>Rigging, van achter naar voor</h3>${table([['Naam', '20%'], ['Lengte', '9%', 'n'], ['Onderkant', '10%', 'n'], ['Boven toneel', '11%', 'n'], ['Vanaf voorrand', '12%', 'n'], ['Tot volgende', '11%', 'n'], ['Lampen', '8%', 'n'], ['Gemeten', '19%']],
-      d.rigs.map((r, i) => { const nx = d.rigs[i + 1]; const ff = d.stageFront != null ? d.stageFront - r.p.z : null; return `<tr><td class="b">${esc(r.o.name || '')}</td><td class="n">${mm(r.o.length)}</td><td class="n">${mm(r.bottom)}</td><td class="n">${d.stages.length ? mm(r.bottom - d.stageTop) : '—'}</td><td class="n">${ff != null ? mm(ff) : '—'}</td><td class="n">${nx ? mm(r.p.z - nx.p.z) : '—'}</td><td class="n">${r.fx.length}</td><td>${wcell(r.o.measured)}</td></tr>`; }))}</div>`,
+    `<div class="sec"><h3>Rigging, van voor naar achter</h3>${table([['Naam', '25%'], ['Lengte', '9%', 'n'], ['Onderkant', '11%', 'n'], ['Boven toneel', '13%', 'n'], ['Tot voorrand', '13%', 'n'], ['Lampen', '9%', 'n'], ['Gemeten', '20%']],
+      d.rigs.map((r) => { const ff = d.stageFront != null ? d.stageFront - r.p.z : null; return `<tr><td class="b">${esc(r.o.name || '')}</td><td class="n">${mm(r.o.length)}</td><td class="n">${mm(r.bottom)}</td><td class="n">${d.stages.length ? mm(r.bottom - d.stageTop) : '—'}</td><td class="n">${ff != null ? mm(ff) : '—'}</td><td class="n">${r.fx.length}</td><td>${wcell(r.o.measured)}</td></tr>`; }))}</div>`,
     others.length ? `<div class="sec"><h3>Decor, wanden en schermen</h3>${table([['Naam', '30%'], ['Breedte', '11%', 'n'], ['Hoogte', '11%', 'n'], ['Diepte', '11%', 'n'], ['Staat op', '11%', 'n'], ['Gemeten', '26%']], others.map((o) => `<tr><td>${esc(o.name || o.type)}</td><td class="n">${mm(o.width)}</td><td class="n">${mm(o.height)}</td><td class="n">${o.depth ? mm(o.depth) : '—'}</td><td class="n">${mm(o.position?.[1])}</td><td>${wcell(o.measured)}</td></tr>`))}</div>` : '',
     (state.doc.notes || []).length ? `<div class="sec"><h3>Eigen maten en notities</h3>${table([['Omschrijving', '45%'], ['Waarde', '55%']], state.doc.notes.map((x) => `<tr><td>${esc(x.label)}</td><td>${esc(x.value)}</td></tr>`))}</div>` : '',
   ].join('') });
@@ -678,16 +523,9 @@ export function buildPrintHtml({ only = null, orient = 'landscape', patchForm = 
   }
 
   const titleBlock = (s, i) => {
-    const prodC = `<div class="c prod"><span class="k">Productie</span><span class="v">${esc(prod)}</span></div>`;
     const vn = s.venue || venue;
-    const venueC = `<div class="c"><span class="k">Zaal</span>${vn ? `<span class="v">${esc(vn)}</span>` : '<span class="wl"></span>'}</div>`;
-    const sheetC = `<div class="c"><span class="k">Blad</span><span class="v">${esc(s.title)}</span></div>`;
-    const sdC = `<div class="c two"><div><span class="k">Schaal</span><span class="v">${s.scale ? `1:${s.scale}` : '—'}</span></div><div><span class="k">Datum</span><span class="v">${date}</span></div></div>`;
-    const dsgC = `<div class="c"><span class="k">Lichtontwerp</span><span class="wl"></span></div>`;
-    const revC = `<div class="c"><span class="k">Revisies</span><table class="rev"><tr><th style="width:12%">Nr</th><th style="width:28%">Datum</th><th>Omschrijving</th></tr><tr><td></td><td></td><td></td></tr><tr><td></td><td></td><td></td></tr></table></div>`;
-    const noC = `<div class="c sheetno"><div><span class="k">Blad nr.</span><span class="v">${i + 1}</span></div><span class="of">van ${N}</span></div>`;
-    if (land) return `<div class="tb">${s.key ? `<div class="c grow"><span class="k">Symbolen</span>${keyHtml()}<div class="note">Vet = lampnummer${CODE.size ? ' · letter = type' : ''}${s.title === 'Plot' ? ' · klein = universe.adres' : ''}. Lampen 1,4× groter getekend dan schaal.</div></div>` : '<div class="grow"></div>'}${prodC}${venueC}${sheetC}${sdC}${dsgC}${revC}${noC}</div>`;
-    return `<div class="tb"><div class="col" style="flex:1.3">${prodC}${venueC}</div><div class="col" style="flex:1.1">${sheetC}${sdC}</div><div class="col" style="flex:1.2">${dsgC}${revC}</div><div class="col" style="flex:.8;border-right:0">${noC}</div></div>`;
+    const cell = (k, v, flex) => `<div class="c" style="flex:${flex}"><span class="k">${k}</span>${v ? `<span class="v">${v}</span>` : '<span class="wl"></span>'}</div>`;
+    return `<div class="tb">${cell('Productie', esc(prod), 2.2)}${cell('Zaal', esc(vn), 1.8)}${cell('Lichtontwerp', '', 1.4)}${cell('Schaal', s.scale ? `1:${s.scale}` : '—', 0.7)}${cell('Datum', date, 1)}${cell('Blad', `${i + 1} van ${N}`, 0.8)}</div>`;
   };
 
   const html = sheets.map((s, i) => `<section class="sheet"><div class="frame"><div class="draw"><div class="st"><h2>${esc(s.title)}</h2>${s.sub ? `<span>${esc(s.sub)}</span>` : ''}</div>${s.body || ''}</div>${titleBlock(s, i)}</div></section>`).join('\n');
@@ -695,9 +533,9 @@ export function buildPrintHtml({ only = null, orient = 'landscape', patchForm = 
 }
 export const SECTIONS = [
   ['cover', 'Voorblad (totalen, lampen, tekeningenlijst)'],
-  ['plot', 'Plot (bovenaanzicht met maten, decor en adressen)'],
+  ['plot', 'Lichtplot (groot, met per truss welke lampen)'],
   ['truss', 'Vooraanzichten (alle trekken onder elkaar)'],
-  ['podium', 'Podiumplan (instrumenten)'],
+  ['podium', 'Podiumplan (muzikanten, instrumenten en geluid)'],
   ['maten', 'Maten'],
   ['fixtures', 'Fixturelijst per trek'],
   ['patch', 'Patch per universe'],
