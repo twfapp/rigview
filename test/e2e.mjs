@@ -258,6 +258,19 @@ try {
   });
   check('Bouwschema: plot en alle andere bladen staan standaard aan', picks.first && picks.again && picks.n >= 7 && picks.preset === 2, JSON.stringify(picks));
 
+  // ---------- patch snel aanpassen ----------
+  await page.evaluate(() => import('/src/ui/docks.js').then((m) => m.showPanel('patch')));
+  await page.waitForTimeout(400);
+  const adr = page.locator('table.grid input[data-key="address"]');
+  await adr.nth(0).click();
+  await page.keyboard.type('5.201'); await page.keyboard.press('Enter');
+  await page.keyboard.type('300'); await page.keyboard.press('Enter');
+  await page.keyboard.type('onzin'); await page.keyboard.press('Enter');
+  const pt = await page.evaluate(() => import('/src/core/store.js').then((S) => ({ a: S.fixtures().sort((x, y) => x.fid - y.fid).slice(0, 3).map((f) => `${f.universe}.${f.address}`), row: document.querySelector('table.grid tbody tr').innerText.replace(/\s+/g, ' '), focus: [...document.querySelectorAll('table.grid tbody tr')].indexOf(document.activeElement.closest('tr')) })));
+  check('Patch: doortypen met Enter', pt.a[0] === '5.201' && /\.300$/.test(pt.a[1]) && pt.a[2] === '1.69' && pt.focus === 3 && / 236 /.test(` ${pt.row} `), JSON.stringify(pt));
+  await page.screenshot({ path: path.join(out, 'patch.png') });
+  await page.keyboard.press('Escape');
+
   // ---------- vensters bekijken ----------
   await page.evaluate(() => import('/src/ui/docks.js').then((m) => m.showPanel('tour')));
   await page.waitForTimeout(400);

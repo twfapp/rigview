@@ -34,35 +34,53 @@ export function initBottom(actions) {
     const sel = new Set(state.selection);
     const th = (k, label) => h('th', { onclick: () => { if (sortKey === k) sortDir *= -1; else { sortKey = k; sortDir = 1; } rp(); } }, label, sortKey === k ? (sortDir > 0 ? ' ▲' : ' ▼') : '');
 
+    // Snel doortypen: Enter of ↓ = volgende rij, ↑ (of ⇧Enter) = vorige. In Universe én Adres mag '2.101'.
+    // Zolang je typt wordt het venster niet opnieuw getekend; live() werkt dan de andere vakjes bij.
+    const liveRows = [];
+    const live = () => { const c = patchConflicts(); liveRows.forEach((fn) => fn(c)); };
     const cell = (f, key, min, max) => {
-      const i = h('input', { class: 'cell', value: f[key] ?? '' });
-      i.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { i.blur(); } });
+      const now = () => String(getObj(f.id)?.[key] ?? '');
+      const i = h('input', { class: 'cell', value: now(), 'data-key': key });
+      i.addEventListener('focus', () => i.select());
+      i.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        const dir = e.key === 'ArrowDown' || (e.key === 'Enter' && !e.shiftKey) ? 'nextElementSibling' : e.key === 'ArrowUp' || e.key === 'Enter' ? 'previousElementSibling' : null;
+        if (e.key === 'Escape') { i.value = now(); i.blur(); }
+        if (!dir) return;
+        e.preventDefault();
+        const to = i.closest('tr')[dir]?.querySelector(`input[data-key="${key}"]`);
+        if (to) { to.focus(); to.scrollIntoView({ block: 'nearest' }); } else i.blur();
+      });
       i.addEventListener('click', (e) => e.stopPropagation());
       i.addEventListener('change', () => {
-        const v = i.value.trim() === '' ? null : Math.max(min, Math.min(max, Math.round(Number(i.value))));
-        if (i.value.includes('.') && key === 'universe') {
-          // "2.101" invoeren in universe-kolom = universe 2, adres 101 (zoals op de Hog)
-          const [u, a] = i.value.split('.').map(Number);
-          return updateObject(f.id, { universe: u, address: a }, { label: 'Patch' });
-        }
-        updateObject(f.id, { [key]: v }, { label: 'Patch' });
+        const txt = i.value.trim().replace(',', '.');
+        const both = key !== 'fid' && /^(\d+)\.(\d+)$/.exec(txt); // '2.101' = universe 2, adres 101 (zoals op de Hog)
+        if (both && +both[1] >= 1 && +both[1] <= 63999 && +both[2] >= 1 && +both[2] <= 512) updateObject(f.id, { universe: +both[1], address: +both[2] }, { label: 'Patch' });
+        else if (txt === '') updateObject(f.id, { [key]: null }, { label: 'Patch' });
+        else if (/^\d+$/.test(txt)) updateObject(f.id, { [key]: Math.max(min, Math.min(max, +txt)) }, { label: 'Patch' });
+        else toast(`"${i.value}" is geen geldig ${key === 'fid' ? 'nummer' : 'adres'} (bv. 101 of 2.101)`);
+        i.value = now(); live();
       });
+      liveRows.push(() => { if (i !== document.activeElement) i.value = now(); });
       return i;
     };
+    const status = (f, c) => (c.has(f.id) ? h('span', { style: { color: 'var(--bad)' } }, 'Conflict') : !(f.universe && f.address) ? h('span', { style: { color: 'var(--warn)' } }, 'Niet gepatcht') : isUniverseLive(f.universe) ? h('span', { style: { color: 'var(--ok)' } }, '● Live') : h('span', { style: { color: 'var(--text-3)' } }, 'OK'));
 
     const rows = list.map((f) => {
       const t = getType(f.typeId);
-      const live = f.universe && isUniverseLive(f.universe);
+      const end = h('td', { class: 'mono' }), st = h('td', {});
+      const fill = (c) => { const o = getObj(f.id) || f; end.textContent = o.address ? o.address + footprint(o) - 1 : '—'; clear(st).append(status(o, c)); tr.classList.toggle('conflict', c.has(f.id)); };
       const tr = h('tr', { class: `${sel.has(f.id) ? 'sel' : ''} ${conflicts.has(f.id) ? 'conflict' : ''}` },
         h('td', {}, cell(f, 'fid', 0, 99999)),
         h('td', {}, f.name || t.name),
         h('td', { style: { color: 'var(--text-3)' } }, t.name),
         h('td', { class: 'addr' }, cell(f, 'universe', 1, 63999)),
         h('td', { class: 'addr' }, cell(f, 'address', 1, 512)),
-        h('td', { class: 'mono' }, f.address ? f.address + footprint(f) - 1 : '—'),
+        end,
         h('td', { class: 'mono' }, footprint(f)),
         h('td', {}, f.parent ? (getObj(f.parent)?.name || '') : '—'),
-        h('td', {}, conflicts.has(f.id) ? h('span', { style: { color: 'var(--bad)' } }, 'Conflict') : !(f.universe && f.address) ? h('span', { style: { color: 'var(--warn)' } }, 'Niet gepatcht') : live ? h('span', { style: { color: 'var(--ok)' } }, '● Live') : h('span', { style: { color: 'var(--text-3)' } }, 'OK')));
+        st);
+      fill(conflicts); liveRows.push(fill);
       tr.addEventListener('click', (e) => select(f.id, { toggle: e.shiftKey || e.metaKey || e.ctrlKey }));
       tr.addEventListener('dblclick', () => actions.frame([f.id]));
       tr.addEventListener('contextmenu', (e) => { e.preventDefault(); if (!sel.has(f.id)) select(f.id); showContext(e.clientX, e.clientY); });
@@ -77,9 +95,10 @@ export function initBottom(actions) {
           '-',
           { label: 'Patchlijst (CSV, voor Excel)…', onClick: () => actions.exportPatch() },
         ], { title: 'Patch exporteren' }); } }, 'Naar lichttafel ▾'),
+        h('button', { class: 'btn sm', title: 'Bouwschema met deze patch als PDF (⌘P)', onclick: () => import('../io/printPlan.js').then((m) => m.printPlan()) }, 'Bouwschema (PDF)…'),
         h('label', { class: 'check', style: { marginLeft: '8px' } }, h('input', { type: 'checkbox', checked: onlyUnpatched, onchange: (e) => { onlyUnpatched = e.target.checked; rp(); } }), 'Alleen niet-gepatcht'),
         h('span', { class: 'spacer', style: { flex: 1 } }),
-        h('span', { class: 'hint' }, `${fixtures().length} fixtures · ${fixtures().reduce((s, f) => s + footprint(f), 0)} kanalen · ${conflicts.size ? `${conflicts.size} met conflict` : 'geen conflicten'} · tip: typ 2.101 in Universe voor universe 2 adres 101`)),
+        h('span', { class: 'hint' }, `${fixtures().length} fixtures · ${fixtures().reduce((s, f) => s + footprint(f), 0)} kanalen · ${conflicts.size ? `${conflicts.size} met conflict` : 'geen conflicten'} · typ 101 of 2.101 en druk op Enter voor de volgende lamp`)),
       list.length ? h('table', { class: 'grid' },
         h('thead', {}, h('tr', {}, th('fid', 'Nr'), th('name', 'Naam'), th('type', 'Type'), th('addr', 'Universe'), h('th', {}, 'Adres'), h('th', {}, 'Eind'), h('th', {}, 'Kan.'), th('parent', 'Hangt aan'), h('th', {}, 'Status'))),
         h('tbody', {}, ...rows))

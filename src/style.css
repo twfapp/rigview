@@ -188,8 +188,8 @@ table.grid tr:hover td { background: var(--panel-2); }
 table.grid tr.sel td { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--text); }
 table.grid tr.conflict td.addr { color: var(--bad); font-weight: 700; }
 table.grid td.mono { font-family: var(--mono); }
-table.grid td input.cell { width: 64px; height: 22px; background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 0 4px; font: 12px var(--mono); color: var(--text); outline: none; }
-table.grid td input.cell:hover { border-color: var(--line-2); }
+table.grid td input.cell { width: 64px; height: 22px; background: var(--input); border: 1px solid var(--line-2); border-radius: 4px; padding: 0 4px; font: 12px var(--mono); color: var(--text); outline: none; }
+table.grid td input.cell:hover { border-color: var(--text-3); }
 table.grid td input.cell:focus { border-color: var(--accent); background: var(--input); }
 .toolbar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 2; }
 
