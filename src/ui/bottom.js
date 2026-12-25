@@ -219,7 +219,7 @@ export function initBottom(actions) {
   // ---------- NETWERK ----------
   async function renderNet(pane) {
     const s = state.doc.settings;
-    const el = h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr 1.2fr', gap: '18px', padding: '12px 16px' } });
+    const el = h('div', { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '18px', padding: '12px 16px' } });
     pane.append(el);
     if (!window.rigview) {
       el.append(h('div', { class: 'hint' }, 'Je draait RigView nu in de browser. Live Art-Net/sACN werkt alleen in de Mac-app (npm start). Met “Testpatroon” in de Programmer kun je wel de DMX-weergave testen.'));
@@ -229,7 +229,11 @@ export function initBottom(actions) {
     const apply = () => window.rigview.configureDmx({ artnet: s.artnetEnabled, sacn: s.sacnEnabled, iface: s.iface, sacnUniverses: sacnList() });
     const ifSel = h('select', { class: 'inp', onchange: (e) => { setSetting('iface', e.target.value); apply(); } },
       ...ifs.map((i) => h('option', { value: i.address, selected: i.address === s.iface }, `${i.name} — ${i.address}`)));
+    const netBox = h('div', { style: { display: 'grid', gap: '6px' } });
+    if (window.rigview.netStatus) netCard(netBox);
     el.append(
+      h('div', {},
+        h('div', { class: 'group-h', style: { padding: '0 0 8px' } }, 'Netwerk van de Mac'), netBox),
       h('div', {},
         h('div', { class: 'group-h', style: { padding: '0 0 8px' } }, 'Ingangen'),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.artnetEnabled, onchange: (e) => { setSetting('artnetEnabled', e.target.checked); apply(); } }), 'Art-Net ontvangen (UDP 6454)'),
@@ -247,7 +251,7 @@ export function initBottom(actions) {
         h('div', { class: 'group-h', style: { padding: '0 0 8px' } }, 'Hog koppelen'),
         h('ol', { class: 'hint', style: { margin: 0, paddingLeft: '18px' } },
             h('li', {}, 'Netwerkkabel van de FixtureNet-poort van de Hog naar je Mac (bv. via een USB-netwerkadapter, dan blijft je wifi vrij).'),
-            h('li', {}, 'Geef die adapter op je Mac een vast IP in hetzelfde bereik als de Hog (bv. Hog 192.168.1.228 → Mac 192.168.1.50, subnet 255.255.255.0).'),
+            h('li', {}, 'RigView zet het adres van de Mac zelf goed (links, standaard 10.0.0.2 / 255.0.0.0). De Hog moet in hetzelfde bereik zitten met een ander adres, bv. 10.0.0.1.'),
             h('li', {}, 'Op de Hog: Setup → Network → de processor (bv. "Processor 1") → Settings → tab Output → Add Mapping → Art-Net. Port 0/0 = universe 1, 0/1 = universe 2. Druk op OK.'),
             h('li', {}, 'Patch in RigView dezelfde universe/adressen als op de Hog. De pil rechtsboven wordt groen zodra er data binnenkomt.'))));
     const live = () => {
@@ -264,6 +268,26 @@ export function initBottom(actions) {
     live();
     clearInterval(renderNet._t);
     renderNet._t = setInterval(() => { if (isPanelShown('net')) live(); }, 1000);
+  }
+
+  // Netwerk van de Mac: adres dat RigView bij het openen op de netwerkkabel zet
+  async function netCard(box, n) {
+    if (!n) n = await window.rigview.netStatus();
+    if (!n.supported) { clear(box).append(h('div', { class: 'hint' }, 'Werkt alleen in de geïnstalleerde Mac-app.')); return; }
+    const p = n.profile, names = [...new Set([...n.services.map((s) => s.name), ...(p.service ? [p.service] : [])])];
+    const done = (r) => { if (r.error) toast(r.error); netCard(box, r); };
+    const save = (patch) => window.rigview.netSave(patch).then(done);
+    const inp = (k) => h('input', { class: 'inp', value: p[k], onchange: (e) => save({ [k]: e.target.value }) });
+    const sel = (k, opts) => h('select', { class: 'inp', onchange: (e) => save({ [k]: e.target.value }) }, ...opts.map(([v, t]) => h('option', { value: v, selected: v === p[k] }, t)));
+    clear(box).append(
+      h('div', { class: 'hint', style: { color: n.ok === true ? 'var(--ok)' : n.ok === false ? 'var(--bad)' : 'var(--text-3)' } }, n.text),
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: p.on, onchange: (e) => save({ on: e.target.checked }) }), 'Vanzelf goed zetten bij openen'),
+      h('div', { class: 'row' }, h('label', {}, 'Adres'), sel('mode', [['manual', 'Vast adres'], ['dhcp', 'Automatisch (DHCP)']])),
+      ...(p.mode === 'manual' ? [h('div', { class: 'row' }, h('label', {}, 'IP van de Mac'), inp('ip')), h('div', { class: 'row' }, h('label', {}, 'Subnetmasker'), inp('mask'))] : []),
+      h('div', { class: 'row' }, h('label', {}, 'Adapter'), sel('service', [['', 'Vanzelf (waar een kabel in zit)'], ...names.map((x) => [x, x])])),
+      h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '8px' } },
+        h('button', { class: 'btn sm', onclick: () => window.rigview.netApply().then(done) }, 'Nu naar RigView zetten'),
+        h('button', { class: 'btn sm', onclick: () => window.rigview.netRestore().then(done) }, 'Uitzetten en terugzetten')));
   }
 
   function sacnList() { return [...new Set(fixtures().map((f) => f.universe).filter(Boolean))]; }

@@ -6,6 +6,7 @@ const { DmxReceiver } = require('./dmx.cjs');
 const folders = require('./folders.cjs');
 const updater = require('./updater.cjs');
 const sources = require('./fixtureSources.cjs');
+const netprofile = require('./netprofile.cjs');
 
 let win = null;
 let receiver = null;
@@ -236,6 +237,7 @@ app.whenReady().then(() => {
     (status) => send('dmx:status', status),
   );
   receiver.configure({ artnet: true, sacn: false });
+  startNet();
 
   // Doorsturen naar renderer op max ~60 Hz
   setInterval(() => {
@@ -252,6 +254,38 @@ app.on('window-all-closed', () => {
   receiver && receiver.dispose();
   app.quit();
 });
+
+// ---------- netwerk per programma: RigView zet de netwerkkabel bij het openen op zijn eigen adres en houdt het zo ----------
+// ShowCue doet hetzelfde met zijn eigen adres; wie het laatst geopend is, heeft het netwerk (zie netprofile.cjs).
+const netp = netprofile.create({
+  app: 'rigview',
+  onEvent: (kind, text) => { console.log('Netwerk:', text); send('net:event', { kind, text }); },
+  onChange: () => { if (receiver) receiver.configure({}); }, // Art-Net/sACN opnieuw openen op het nieuwe adres
+});
+const netOn = () => app.isPackaged || !!process.env.NETPROFILE_BIN; // tijdens ontwikkelen het netwerk met rust laten
+let netKept = false; // Floris koos: ShowCue houdt het netwerk
+async function netOpen() {
+  if (netp.status().supported && netp.status().profile.on && await netp.otherOwner() && await netp.otherBusy()) {
+    const r = await dialog.showMessageBox({ type: 'warning', buttons: ['ShowCue laten staan', 'Toch naar RigView'], defaultId: 0, cancelId: 0,
+      message: 'ShowCue is nu verbonden met de tafel', detail: 'Als RigView het netwerk overneemt, verliest ShowCue de verbinding met de Hog. Niet doen tijdens een show.' });
+    if (r.response !== 1) { netKept = true; return netp.tick(); }
+  }
+  netKept = false;
+  return netp.tick({ open: true });
+}
+async function startNet() {
+  if (!netOn()) return;
+  try { await netOpen(); } catch (e) { console.error('netwerk', e); }
+  setInterval(() => netp.tick(), 2000); // elke 2 s: heeft de Mac iets veranderd? Dan meteen terug
+}
+const netStatus = () => ({ ...netp.status(), supported: netOn() && netp.status().supported, kept: netKept });
+ipcMain.handle('net:status', () => netStatus());
+ipcMain.handle('net:apply', async () => { if (netOn()) await netOpen(); return netStatus(); });
+ipcMain.handle('net:save', async (_e, patch) => {
+  const error = netp.save(patch); if (error) return { ...netStatus(), error };
+  if (netOn()) await netp.tick(); return netStatus();
+});
+ipcMain.handle('net:restore', async () => { if (netOn()) await netp.restore(); return netStatus(); });
 
 // ---------- IPC ----------
 ipcMain.handle('dmx:configure', (_e, cfg) => { receiver.configure(cfg); return true; });
