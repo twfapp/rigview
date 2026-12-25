@@ -59,6 +59,9 @@ export function initElectron() {
   on('dirty', title); on('doc', (e) => { if (e?.reason === 'load') title(); }); on('file', (p) => { title(); if (p) localStorage.setItem('rigview:autosave-path', p); }); title();
 }
 
+  // Netwerkkabel omgezet (of dat lukt niet): even laten zien
+  api.onNetEvent?.((ev) => toast(ev.text[0].toUpperCase() + ev.text.slice(1), ev.kind === 'let' ? 8000 : 4000));
+
   // Update-melding: Claude heeft een nieuwe versie klaargezet
   let shown = false;
   api.onUpdate((info) => {

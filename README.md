@@ -37,9 +37,8 @@ Je eigen 3D-lichtontwerp- en visualisatie-app voor de Mac. Je bouwt een toneel m
 ## Koppelen met je HedgeHog 4
 
 1. Verbind de **FixtureNet**-poort van de HedgeHog met je Mac (direct met een netwerkkabel of via een switch). Een USB-C-naar-ethernet-adapter werkt prima.
-2. Geef je Mac een vast IP-adres in hetzelfde bereik als de Hog:
-   Systeeminstellingen → Netwerk → je ethernet-adapter → Details → TCP/IP → "Handmatig".
-   Voorbeeld: console op `10.0.0.1`, Mac op `10.0.0.20`, subnetmasker `255.0.0.0`.
+2. RigView zet het adres van de Mac bij het openen zelf goed (standaard `10.0.0.2`, subnetmasker `255.0.0.0`; aanpassen: tab **Netwerk**).
+   De Hog moet in hetzelfde bereik zitten met een ander adres, bijvoorbeeld `10.0.0.1`.
 3. Op de Hog: **Setup → Network** → kies de **DP8000** → **Settings** → tab **Art-Net Outputs**. Zet de universes die je gebruikt aan (broadcast, of unicast naar het IP van je Mac).
 4. In RigView: tab **Netwerk** (onderaan). Art-Net staat standaard aan. Kies eventueel de juiste netwerkkaart.
 5. Patch in RigView dezelfde universe en adressen als op de Hog. Rechtsboven wordt de status groen ("Live") zodra er data binnenkomt. In de **DMX-monitor** zie je alle 512 kanalen per universe.
