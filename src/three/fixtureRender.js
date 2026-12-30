@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { state, on, emit, getObj, getType, select, commit, patchConflicts } from '../core/store.js';
-import { fixtureOutput } from '../core/dmx.js';
+import { fixtureOutput, homeOf } from '../core/dmx.js';
+import { moveHead } from '../core/motion.js';
 import { isMoving, aimsTiltOnly } from '../core/library.js';
 import { builders, buildFixture } from './builders.js';
 import { createBeam, glowTexture, setFacets } from './beam.js';
@@ -54,7 +55,9 @@ export const fixtureRenderMethods = {
       if (v.obj.type !== 'fixture') continue;
       const o = v.obj;
       const wasDirty = v.dirtyBeam;
-      this._updateHead(v, o, fixtureOutput(o, t, v.headIndex), build, haze, tmpDir, candidates);
+      const fo = fixtureOutput(o, t, v.headIndex);
+      if (v.moving) { const m = moveHead(o, fo.pan, fo.tilt, this._frameDt || 0.016, homeOf(o)); fo.pan = m.pan.p; fo.tilt = m.tilt.p; }
+      this._updateHead(v, o, fo, build, haze, tmpDir, candidates);
       for (const sv of v.subs || []) {
         if (wasDirty) sv.dirtyBeam = true;
         this._updateHead(sv, o, fixtureOutput(o, t, sv.headIndex), build, haze, tmpDir, candidates);

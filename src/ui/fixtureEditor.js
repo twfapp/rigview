@@ -1,4 +1,5 @@
 // Fixture-editor: eigen fixturetypes maken en aanpassen (bijv. voor uKing of andere merken).
+import { DEFAULT_TIME } from '../core/motion.js';
 import { h, clear, modal, numInput, toast, icon } from './dom.js';
 import { state, rebuildTypes, commit, emit, newId, fixtures, embedUsedTypes } from '../core/store.js';
 import { ATTRS, KINDS, BUILTIN_TYPES } from '../core/library.js';
@@ -189,6 +190,8 @@ export function openFixtureEditor(startId) {
         r('Kleurtemp.', num(() => t.cct ?? 6500, (v) => (t.cct = v), { unit: 'K', min: 1800, max: 10000, step: 50, decimals: 0 })),
         r('Pan-bereik', num(() => t.pan ?? 540, (v) => (t.pan = v), { unit: '°', min: 0, max: 720, step: 1, decimals: 0 })),
         r('Tilt-bereik', num(() => t.tilt ?? 270, (v) => (t.tilt = v), { unit: '°', min: 0, max: 360, step: 1, decimals: 0 })),
+        r('Pan hele slag', num(() => t.panTime ?? DEFAULT_TIME.pan, (v) => (t.panTime = v), { unit: 's', min: 0.4, max: 30, step: 0.1, decimals: 1 })),
+        r('Tilt hele slag', num(() => t.tiltTime ?? DEFAULT_TIME.tilt, (v) => (t.tiltTime = v), { unit: 's', min: 0.4, max: 30, step: 0.1, decimals: 1 })),
         h('label', { class: 'check', style: { marginTop: '6px' } }, h('input', { type: 'checkbox', checked: !!t.zoomInvert, onchange: (e) => (t.zoomInvert = e.target.checked) }), 'Zoom omgekeerd (0 = breed)')),
       (() => {
         t.physical = t.physical || {};

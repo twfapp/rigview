@@ -10,6 +10,26 @@ const OP_POLL = 0x2000;
 const OP_POLLREPLY = 0x2100;
 const OP_DMX = 0x5000;
 
+// Netwerkkaarten waar DMX op binnen kan komen (geen loopback, VPN, AirDrop e.d.)
+function usableCards(ifs = os.networkInterfaces()) {
+  const out = [];
+  for (const [name, list] of Object.entries(ifs)) {
+    if (/^(lo|utun|awdl|llw|ap\d|gif|stf|ipsec|ppp|anpi)/.test(name)) continue;
+    for (const i of list || []) if ((i.family === 'IPv4' || i.family === 4) && !i.internal) out.push({ name, address: i.address, netmask: i.netmask });
+  }
+  return out;
+}
+const inNet = (ip, card) => {
+  const a = String(ip).split('.').map(Number), b = card.address.split('.').map(Number), m = card.netmask.split('.').map(Number);
+  return a.every((v, k) => (v & m[k]) === (b[k] & m[k]));
+};
+// Welke kaart is het nu: 1) waar de DMX vandaan komt, 2) de kabel die RigView zelf goed zette, 3) een echte kaart (geen 169.254-adres)
+function pickCard(cards, { source = '', prefer = '' } = {}) {
+  return (source && cards.find((c) => c.address === source || inNet(source, c)))
+    || (prefer && cards.find((c) => c.address === prefer))
+    || cards.find((c) => !c.address.startsWith('169.254.')) || cards[0] || null;
+}
+
 class DmxReceiver {
   constructor(onFrame, onStatus) {
     this.onFrame = onFrame;      // (key, Uint8Array(512), meta)
@@ -19,12 +39,14 @@ class DmxReceiver {
     this.sacnGroups = new Set();
     this.config = { artnet: true, sacn: false, iface: '0.0.0.0', sacnUniverses: [] };
     this.stats = { artnetPackets: 0, sacnPackets: 0, sources: {}, errors: [] };
+    this.prefer = () => '';      // adres van de kabel die RigView zelf heeft ingesteld (main.cjs)
+    this._lastFrom = null;
     this._lastStats = { a: 0, s: 0, t: Date.now() };
-    this._statusTimer = setInterval(() => this._emitStatus(), 1000);
+    this._statusTimer = setInterval(() => { this._syncGroups(); this._emitStatus(); }, 1000);
   }
 
   interfaces() {
-    const out = [{ name: 'Alle netwerkkaarten', address: '0.0.0.0' }];
+    const out = [{ name: 'Automatisch', address: '0.0.0.0', now: this._auto() }];
     const ifs = os.networkInterfaces();
     for (const [name, list] of Object.entries(ifs)) {
       for (const i of list || []) {
@@ -32,6 +54,19 @@ class DmxReceiver {
       }
     }
     return out;
+  }
+
+  // vaste keuze van de gebruiker, alleen als die kaart er nog is; anders automatisch
+  _fixed() { const a = this.config.iface; return a && a !== '0.0.0.0' && Object.values(os.networkInterfaces()).flat().some((i) => i.address === a) ? a : ''; }
+  _auto() {
+    const recent = this._lastFrom && Date.now() - this._lastFrom.at < 5000 ? this._lastFrom.ip : '';
+    return pickCard(usableCards(), { source: recent, prefer: this.prefer() });
+  }
+  card() {
+    const f = this._fixed();
+    if (!f) { const c = this._auto(); return c && { ...c, auto: true }; }
+    for (const [name, list] of Object.entries(os.networkInterfaces())) for (const i of list || []) if (i.address === f) return { name, address: f, auto: false };
+    return null;
   }
 
   configure(cfg) {
@@ -112,7 +147,7 @@ class DmxReceiver {
         if (a.every((v, k) => (v & m[k]) === (parts[k] & m[k]))) return i.address;
       }
     }
-    return this.config.iface !== '0.0.0.0' ? this.config.iface : '127.0.0.1';
+    return this.card()?.address || '127.0.0.1';
   }
 
   // ---------- sACN ----------
@@ -128,15 +163,23 @@ class DmxReceiver {
 
   setSacnUniverses(list) {
     this.config.sacnUniverses = list;
+    this._syncGroups();
+  }
+
+  // sACN-groepen aanmelden. Automatisch = op elke bruikbare kaart, zodat het ook werkt als de kabel er later in gaat
+  // of het adres verandert (elke seconde nagekeken); vaste keuze = alleen op die kaart.
+  _syncGroups() {
     if (!this.sacn) return;
-    const want = new Set(list.filter((u) => u >= 1 && u <= 63999).map((u) => `239.255.${(u >> 8) & 255}.${u & 255}`));
-    for (const g of this.sacnGroups) if (!want.has(g)) { try { this._drop(g); } catch (e) {} this.sacnGroups.delete(g); }
-    for (const g of want) if (!this.sacnGroups.has(g)) {
-      try { this._join(g); this.sacnGroups.add(g); } catch (e) { this._err(`sACN groep ${g}: ${e.message}`); }
+    const fixed = this._fixed();
+    const cards = fixed ? [fixed] : usableCards().map((c) => c.address);
+    const want = new Set();
+    for (const u of this.config.sacnUniverses) if (u >= 1 && u <= 63999) for (const c of cards) want.add(`239.255.${(u >> 8) & 255}.${u & 255}|${c}`);
+    for (const k of this.sacnGroups) if (!want.has(k)) { try { this.sacn.dropMembership(...k.split('|')); } catch (e) { /* kaart is al weg */ } this.sacnGroups.delete(k); }
+    for (const k of want) if (!this.sacnGroups.has(k)) {
+      try { this.sacn.addMembership(...k.split('|')); this.sacnGroups.add(k); }
+      catch (e) { const msg = `sACN groep ${k.replace('|', ' op ')}: ${e.message}`; if (msg !== this._lastJoinErr) { this._lastJoinErr = msg; this._err(msg); } }
     }
   }
-  _join(g) { this.config.iface !== '0.0.0.0' ? this.sacn.addMembership(g, this.config.iface) : this.sacn.addMembership(g); }
-  _drop(g) { this.config.iface !== '0.0.0.0' ? this.sacn.dropMembership(g, this.config.iface) : this.sacn.dropMembership(g); }
 
   _onSacn(msg, rinfo) {
     if (msg.length < 126) return;
@@ -158,6 +201,7 @@ class DmxReceiver {
     const s = this.stats.sources[name] || (this.stats.sources[name] = { universes: new Set(), last: 0 });
     s.universes.add(uni);
     s.last = Date.now();
+    this._lastFrom = { ip: name.split(' ')[1], at: s.last };
   }
 
   _emitStatus() {
@@ -172,11 +216,11 @@ class DmxReceiver {
     this.onStatus({
       artnet: !!this.artnet, sacn: !!this.sacn,
       artnetRate: Math.round(aRate), sacnRate: Math.round(sRate),
-      sources, errors: this.stats.errors, config: this.config,
+      card: this.card(), sources, errors: this.stats.errors, config: this.config,
     });
   }
 
   dispose() { clearInterval(this._statusTimer); this.stop(); }
 }
 
-module.exports = { DmxReceiver };
+module.exports = { DmxReceiver, usableCards, pickCard };

@@ -80,6 +80,17 @@ function baseColor(type, obj) {
   return cctToRgb(type.cct || 5600);
 }
 
+// ---------- pan/tilt: tafel ↔ zaal ----------
+// Tafelgraden (0 = midden, zoals op de Hog) → stand in RigView: omkeren en verschuiving (lamp gedraaid opgehangen).
+export function deskToStage(obj, pan, tilt) {
+  return { pan: pan * (obj.panInvert ? -1 : 1) + (obj.panOffset || 0), tilt: tilt * (obj.tiltInvert ? -1 : 1) + (obj.tiltOffset || 0) };
+}
+export function stageToDesk(obj, pan, tilt) {
+  return { pan: (pan - (obj.panOffset || 0)) * (obj.panInvert ? -1 : 1), tilt: (tilt - (obj.tiltOffset || 0)) * (obj.tiltInvert ? -1 : 1) };
+}
+// Startpositie: waar de lamp staat zonder tafel (de 'Default' van de Hog), in tafelgraden opgeslagen
+export const homeOf = (obj) => deskToStage(obj, obj.homePan || 0, obj.homeTilt || 0);
+
 const out = { intensity: 0, color: [1, 1, 1], pan: 0, tilt: 0, beam: 20, live: false, gobo: null, gobo2: null, goboSpin: 0, prism: false, prismFacets: 0, prismLinear: false, prismSpin: 0, iris: 1, frost: 0, focus: null };
 
 // Geeft een (hergebruikt) object terug: intensity 0..1, color rgb 0..1, pan/tilt in graden, beam in graden
@@ -99,8 +110,9 @@ export function fixtureOutput(obj, timeSec, cell = null) {
     const design = state.doc.settings.designLight;
     out.intensity = p.intensity != null ? p.intensity : (design ? 1 : 0);
     out.color = p.color ? hexToRgb(p.color) : baseColor(type, obj);
-    out.pan = moving ? (p.pan ?? obj.homePan ?? 0) : 0;
-    out.tilt = moving ? (p.tilt ?? obj.homeTilt ?? 0) : 0;
+    const hm = moving ? homeOf(obj) : null;
+    out.pan = moving ? (p.pan ?? hm.pan) : 0;
+    out.tilt = moving ? (p.tilt ?? hm.tilt) : 0;
     const z = p.zoom != null ? p.zoom : 0.5;
     out.beam = type.beam.min + (type.beam.max - type.beam.min) * z;
     // preview-gobo: index in de gobolijst van het type (Programmer)
@@ -225,8 +237,11 @@ export function fixtureOutput(obj, timeSec, cell = null) {
     const pr = obj.panRange || type.pan || 540, tr = obj.tiltRange || type.tilt || 270;
     const p = v.pan != null ? (v.panFine != null ? n16(v.pan, v.panFine) : n8(v.pan)) : 0.5;
     const t = v.tilt != null ? (v.tiltFine != null ? n16(v.tilt, v.tiltFine) : n8(v.tilt)) : 0.5;
-    out.pan = (p - 0.5) * pr * (obj.panInvert ? -1 : 1);
-    out.tilt = (t - 0.5) * tr * (obj.tiltInvert ? -1 : 1);
+    // Alle kanalen op 0 = de tafel stuurt deze lamp (nog) niet aan. Dan niet tegen de eindstand draaien, maar op de startpositie staan.
+    let any = false;
+    for (let i = 0; i < chs.length && !any; i++) any = !!d[base + i];
+    const st = any ? deskToStage(obj, (p - 0.5) * pr, (t - 0.5) * tr) : homeOf(obj);
+    out.pan = st.pan; out.tilt = st.tilt;
   } else { out.pan = 0; out.tilt = 0; }
 
   // Zoom

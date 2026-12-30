@@ -165,6 +165,7 @@ export function parseGdtf(arrayBuffer, fileName = '') {
     let panRange = 540, tiltRange = 270, zoomMin = null, zoomMax = null, zoomInvert = false;
     let shutterMap = null, wheel = null, wheel2 = null, gobo = null, gobo2 = null, prismMap = null;
     const labels = [];
+    const time = {}; // RealFade: seconden voor de hele slag, opgegeven door de fabrikant
 
     for (const ch of mode.querySelectorAll('DMXChannels > DMXChannel')) {
       const brk = parseInt(ch.getAttribute('DMXBreak') || '1', 10);
@@ -182,6 +183,7 @@ export function parseGdtf(arrayBuffer, fileName = '') {
       const f0 = funcs[0];
       if (attr === 'pan' && f0) panRange = Math.abs(num(f0, 'PhysicalTo', 270) - num(f0, 'PhysicalFrom', -270)) || panRange;
       if (attr === 'tilt' && f0) tiltRange = Math.abs(num(f0, 'PhysicalTo', 135) - num(f0, 'PhysicalFrom', -135)) || tiltRange;
+      if ((attr === 'pan' || attr === 'tilt') && f0) { const rf = num(f0, 'RealFade', 0); if (rf > 0.3 && rf < 30) time[attr] = rf; }
       if (attr === 'zoom' && f0) {
         const a = num(f0, 'PhysicalFrom', beamAngle), b = num(f0, 'PhysicalTo', beamAngle);
         zoomMin = Math.min(a, b); zoomMax = Math.max(a, b); zoomInvert = a > b;
@@ -300,6 +302,8 @@ export function parseGdtf(arrayBuffer, fileName = '') {
       cct: Math.round(cct),
       pan: Math.round(panRange),
       tilt: Math.round(tiltRange),
+      panTime: time.pan,
+      tiltTime: time.tilt,
       zoomInvert,
       edge: beamType === 'Spot' ? 0.08 : beamType === 'Beam' ? 0.03 : 0.6,
       shutterMap: shutterMap || undefined,

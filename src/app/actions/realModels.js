@@ -149,6 +149,8 @@ export async function fetchRealModel(typeId, { quiet = false, wheelsOnly = false
       ...x,
       ...wheelsFor(x),
       gdtfWheels: true,
+      ...(x.panTime == null && withTree.panTime ? { panTime: withTree.panTime } : {}),
+      ...(x.tiltTime == null && withTree.tiltTime ? { tiltTime: withTree.tiltTime } : {}),
       gdtfTree: withTree.gdtfTree,
       realModel: { rid: match.rid, name: `${match.manufacturer} ${match.fixture}` },
       physical: { ...ph, ...x.physical },

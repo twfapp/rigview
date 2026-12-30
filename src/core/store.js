@@ -26,7 +26,9 @@ export const DEFAULT_SETTINGS = {
   artnetZeroBased: true,  // Art-Net universe 0 = universe 1 in RigView
   sacnEnabled: false,
   artnetEnabled: true,
-  iface: '0.0.0.0',
+  iface: '0.0.0.0',      // 0.0.0.0 = automatisch de juiste netwerkkaart
+  motorFlow: true,       // moving heads draaien met motorsnelheid (uit = springen)
+  motorSpeed: 1,         // 1 = echt, lager = trager
   snap: true,
   snapMove: 0.05,
   snapRotate: 15,

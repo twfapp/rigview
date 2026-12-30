@@ -4,7 +4,7 @@
 import { h, clear, modal, toast, icon } from './dom.js';
 import { state, setSetting, on } from '../core/store.js';
 import { getPrefs, setPref, resetPrefs } from '../core/prefs.js';
-import { applyNetwork } from '../core/network.js';
+import { applyNetwork, ifaceOptions } from '../core/network.js';
 import { dmxStatus, liveUniverses } from '../core/dmx.js';
 import { THEMES } from './themes.js';
 import { LAYOUT_PRESETS, applyPreset } from './layout.js';
@@ -66,6 +66,8 @@ const pages = {
   algemeen: () => [
     sec('Ontwerp',
       row('Ontwerplicht', check(...ds('designLight'), 'Lampen zonder live DMX branden op hun previewstand'), 'Handig om je ontwerp te zien zonder console.'),
+      row('Moving heads', check(() => S().motorFlow !== false, (v) => setSetting('motorFlow', v), 'Bewegen vloeiend, met motorsnelheid'), 'Uit = meteen op de nieuwe stand springen. In Bouwen springen ze altijd.'),
+      row('Motorsnelheid', slider(() => S().motorSpeed || 1, (v) => setSetting('motorSpeed', v), 0.3, 2, 0.05, pct), '100% = hele pan (540°) in ongeveer 2,5 s. Per lamptype aan te passen in de fixture-editor.'),
       row('Ontwerpnaam', (() => { const i = h('input', { class: 'inp', value: state.doc.name }); i.addEventListener('keydown', (e) => e.stopPropagation()); i.addEventListener('change', () => { state.doc.name = i.value; setSetting('labels', S().labels); }); return i; })())),
     sec('Opslaan',
       h('p', { class: 'hint' }, 'Je laatste sessie wordt automatisch bewaard. Met ⌘S sla je een .rigview-bestand op dat je kunt meenemen naar elke Mac.')),
@@ -150,14 +152,14 @@ const pages = {
     upd();
     const t = setInterval(() => { if (!document.body.contains(live)) clearInterval(t); else upd(); }, 1000);
 
-    const ifSel = h('select', { class: 'inp', onchange: (e) => { setSetting('iface', e.target.value); applyNetwork(); } }, h('option', { value: '0.0.0.0' }, 'Alle netwerkkaarten'));
-    window.rigview?.interfaces().then((ifs) => { clear(ifSel).append(...ifs.map((i) => h('option', { value: i.address, selected: i.address === S().iface }, `${i.name} — ${i.address}`))); });
+    const ifSel = h('select', { class: 'inp', onchange: (e) => { setSetting('iface', e.target.value); applyNetwork(); } }, h('option', { value: '0.0.0.0' }, 'Automatisch'));
+    window.rigview?.interfaces().then((ifs) => { clear(ifSel).append(...ifaceOptions(ifs, S().iface)); });
 
     return [
       sec('DMX-ingang (van je lichttafel)',
         row('Art-Net', check(...[() => S().artnetEnabled, (v) => { setSetting('artnetEnabled', v); applyNetwork(); }], 'Ontvangen op UDP-poort 6454')),
         row('sACN / E1.31', check(...[() => S().sacnEnabled, (v) => { setSetting('sacnEnabled', v); applyNetwork(); }], 'Ontvangen via multicast (universes uit je patch)')),
-        row('Netwerkkaart', ifSel, 'Kies de kaart die op hetzelfde netwerk zit als je Hog.'),
+        row('Netwerkkaart', ifSel, 'Automatisch volgt vanzelf de kaart waar je Mac en de tafel op zitten.'),
         row('Universe-telling', check(...ds('artnetZeroBased'), 'Art-Net universe 0 = universe 1 (zoals de Hog: poort 0/0 = universe 1)')),
         row('Focus nadoen', check(() => !!S().simFocus, (v) => setSetting('simFocus', v), 'Gobo wordt vaag als de focus niet bij de afstand past'), 'Benadering: focus 0 = dichtbij, vol = ver. Uit = gobo altijd scherp. Iris en frost werken altijd.'),
         row('Shutter-vangnet', check(() => S().shutterGuard !== false, (v) => setSetting('shutterGuard', v), 'Dimmer open maar shutter volgens profiel dicht → toch licht geven'), 'Voorkomt donkere lampen als het profiel net anders is dan op je tafel. Live DMX laat zien wanneer dit gebeurt.'),

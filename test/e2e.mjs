@@ -271,6 +271,36 @@ try {
   await page.screenshot({ path: path.join(out, 'patch.png') });
   await page.keyboard.press('Escape');
 
+  // ---------- moving heads: startpositie en vloeiend bewegen ----------
+  const mh = await page.evaluate(async () => {
+    const S = await import('/src/core/store.js'), D = await import('/src/core/dmx.js'), M = await import('/src/core/motion.js');
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    S.setSetting('viewMode', 'stage');
+    const t = [...S.state.types.values()].find((x) => x.kind === 'moving-spot');
+    const [a, b] = S.addObjects([0, 1].map((i) => ({ type: 'fixture', typeId: t.id, fid: 951 + i, position: [i * 2 - 1, 4, 0], hang: true, universe: 20, address: 1 + i * 100 })));
+    S.select([a.id, b.id]);
+    await (await import('/src/ui/docks.js')).showPanel('props');
+    await wait(600);
+    const box = document.querySelector('[data-sec=motion]');
+    const inp = box.querySelectorAll('.num input');
+    const type = async (i, v) => { const el = document.querySelectorAll('[data-sec=motion] .num input')[i]; el.focus(); el.value = v; el.dispatchEvent(new Event('change')); el.blur(); await wait(300); };
+    await type(0, '90'); await type(1, '-30');
+    await wait(2500);
+    const home = [a, b].map((o) => M.headAt(o.id));
+    const yoke = window.__rv.viewport.views.get(a.id).yoke.rotation;
+    const ch = (x) => t.channels.findIndex((c) => c.attr === x);
+    const d = new Uint8Array(512); d[ch('pan')] = 255; d[ch('tilt')] = 128;
+    const send = setInterval(() => D.ingestFrames([{ proto: 'sacn', universe: 20, data: d }]), 100);
+    const path = []; for (let i = 0; i < 40; i++) { await wait(100); path.push(M.headAt(a.id).pan); }
+    clearInterval(send);
+    const goal = D.fixtureOutput(S.getObj(a.id), 0).pan;
+    const yokeDeg = Math.max(Math.abs(yoke.y), Math.abs(yoke.z)) * 180 / Math.PI;
+    return { n: inp.length, home, path: path.map(Math.round), goal, yokeDeg };
+  });
+  check('Startpositie voor meerdere moving heads tegelijk', mh.n === 4 && mh.home.every((x) => x.pan === 90 && x.tilt === -30), JSON.stringify(mh.home));
+  check('Moving head draait vloeiend naar de nieuwe stand', mh.path.some((p) => p > 95 && p < mh.goal - 5) && Math.abs(mh.path.at(-1) - mh.goal) < 1 && Math.abs(mh.yokeDeg - mh.goal) < 1 && mh.path.every((p, i) => !i || p >= mh.path[i - 1]), `${mh.path.slice(0, 25).join(' ')} → ${Math.round(mh.goal)}`);
+  await page.screenshot({ path: path.join(out, 'movinghead.png') });
+
   // ---------- vensters bekijken ----------
   await page.evaluate(() => import('/src/ui/docks.js').then((m) => m.showPanel('tour')));
   await page.waitForTimeout(400);

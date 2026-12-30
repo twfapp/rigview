@@ -114,3 +114,50 @@ test('Mappen: oude losse bestanden verhuizen naar rigview, zonder iets te oversc
   assert.equal(f.suggest(f.plots, 'x/y.pdf'), path.join(f.plots, 'x-y.pdf'));
   fs.rmSync(home, { recursive: true, force: true });
 });
+
+test('Moving heads: vloeiend naar de nieuwe stand, zonder doorschieten', async () => {
+  const { stepAxis, motorSpec } = await import('../src/core/motion.js');
+  const spec = motorSpec(540, 2.5);
+  const run = (to, dt) => { const ax = { p: 0, v: 0 }; let t = 0, max = 0; while ((ax.p !== to) && t < 10) { stepAxis(ax, to, dt, spec); t += dt; max = Math.max(max, ax.p); } return { t, max }; };
+  for (const dt of [1 / 60, 1 / 15, 0.1]) {
+    const full = run(540, dt), small = run(10, dt);
+    assert.ok(full.t > 2.3 && full.t < 2.9, `hele slag ${full.t}`);
+    assert.ok(small.t > 0.1 && small.t < 0.45, `10 graden ${small.t}`);
+    assert.ok(full.max <= 540 && small.max <= 10);
+  }
+  const back = { p: 0, v: 200 }; // omkeren tijdens het draaien: eerst afremmen
+  stepAxis(back, -90, 1 / 60, spec); assert.ok(back.p > 0 && back.v < 200);
+  for (let i = 0; i < 200; i++) stepAxis(back, -90, 1 / 60, spec);
+  assert.equal(back.p, -90);
+});
+
+test('Startpositie, verschuiving en omkeren', async () => {
+  const D = await import('../src/core/dmx.js'); const S = await import('../src/core/store.js');
+  S.loadDoc(S.emptyDoc());
+  const t = [...S.state.types.values()].find((x) => x.kind.startsWith('moving') && x.channels.some((c) => c.attr === 'pan'));
+  const o = { id: 'mh', type: 'fixture', typeId: t.id, universe: 1, address: 1, homePan: 90, homeTilt: -40, tiltInvert: true, panOffset: 10 };
+  const at = () => { const f = D.fixtureOutput(o, 0); return [Math.round(f.pan), Math.round(f.tilt)]; };
+  D.universes.clear();
+  assert.deepEqual(at(), [100, 40], 'zonder DMX op de startpositie');
+  const d = new Uint8Array(512);
+  D.ingestFrames([{ proto: 'sacn', universe: 1, data: d }]);
+  assert.deepEqual(at(), [100, 40], 'tafel stuurt alleen nullen: niet tegen de eindstand');
+  const ch = (a) => t.channels.findIndex((c) => c.attr === a);
+  d[ch('pan')] = 255; if (ch('panFine') >= 0) d[ch('panFine')] = 255;
+  D.ingestFrames([{ proto: 'sacn', universe: 1, data: d }]);
+  assert.deepEqual(at(), [Math.round(t.pan / 2 + 10), Math.round(t.tilt / 2)], 'met DMX: tafel is de baas, verschuiving telt mee');
+  assert.deepEqual(D.stageToDesk(o, 100, 40), { pan: 90, tilt: -40 });
+  D.universes.clear();
+});
+
+test('Netwerkkaart automatisch kiezen', async () => {
+  const { pickCard, usableCards } = (await import('../electron/dmx.cjs')).default;
+  const v4 = (address, netmask) => [{ family: 'IPv4', address, netmask, internal: address.startsWith('127') }];
+  const cards = usableCards({ lo0: v4('127.0.0.1', '255.0.0.0'), utun3: v4('10.8.0.2', '255.255.255.0'), en0: v4('192.168.1.20', '255.255.255.0'), en7: v4('10.0.0.2', '255.0.0.0') });
+  assert.deepEqual(cards.map((c) => c.name), ['en0', 'en7']);
+  assert.equal(pickCard(cards, { source: '10.0.0.1' }).name, 'en7', 'waar de DMX vandaan komt');
+  assert.equal(pickCard(cards, { source: '192.168.1.5', prefer: '10.0.0.2' }).name, 'en0', 'echte DMX gaat voor');
+  assert.equal(pickCard(cards, { prefer: '10.0.0.2' }).name, 'en7', 'de kabel van RigView');
+  assert.equal(pickCard(cards).name, 'en0');
+  assert.equal(pickCard([]), null);
+});

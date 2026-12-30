@@ -1,6 +1,7 @@
 import { h, icon, clear, numInput, toast } from './dom.js';
 import { state, on, getObj, getType, fixtures, updateObject, updateMany, select, selectedObjs, patchConflicts, footprint, setSetting, commit, emit } from '../core/store.js';
-import { universes, isUniverseLive, liveUniverses, dmxStatus } from '../core/dmx.js';
+import { universes, isUniverseLive, liveUniverses, dmxStatus, homeOf } from '../core/dmx.js';
+import { ifaceOptions } from '../core/network.js';
 import { isMoving, ATTRS } from '../core/library.js';
 import { testPattern } from '../core/testpattern.js';
 import { registerPanel, renderPanel, isPanelShown, showPanel } from './docks.js';
@@ -133,6 +134,10 @@ export function initBottom(actions) {
       return h('div', { class: 'fader' }, h('label', {}, label), r, outp);
     };
     const moving = fx.some((f) => isMoving(getType(f.typeId)));
+    // schuiven lopen over het echte bereik van de lamp en beginnen op de startpositie
+    const mv0 = fx.find((f) => isMoving(getType(f.typeId))), mt = mv0 && getType(mv0.typeId);
+    const home0 = mv0 ? homeOf(mv0) : { pan: 0, tilt: 0 };
+    const panMax = Math.max((mt?.pan || 540) / 2, Math.abs(home0.pan)), tiltMax = Math.max((mt?.tilt || 270) / 2, Math.abs(home0.tilt));
     const col = h('input', { type: 'color', value: p0.color || '#ffffff' });
     col.addEventListener('input', () => setPrev({ color: col.value }, false));
     col.addEventListener('change', () => setPrev({ color: col.value }, true));
@@ -142,8 +147,8 @@ export function initBottom(actions) {
         fader('Intensiteit', 'intensity', 0, 1, state.doc.settings.designLight ? 1 : 0, (v) => `${Math.round(v * 100)}%`),
         fader('Zoom', 'zoom', 0, 1, 0.5, (v) => { const t = getType(fx[0].typeId); return `${Math.round(t.beam.min + (t.beam.max - t.beam.min) * v)}°`; })),
       h('div', {},
-        moving ? fader('Pan', 'pan', -270, 270, 0, (v) => `${Math.round(v)}°`) : h('div', { class: 'hint' }, 'Conventionele fixtures richt je met het richtpunt (rechts).'),
-        moving ? fader('Tilt', 'tilt', -135, 135, 0, (v) => `${Math.round(v)}°`) : null),
+        moving ? fader('Pan', 'pan', -panMax, panMax, home0.pan, (v) => `${Math.round(v)}°`) : h('div', { class: 'hint' }, 'Conventionele fixtures richt je met het richtpunt (rechts).'),
+        moving ? fader('Tilt', 'tilt', -tiltMax, tiltMax, home0.tilt, (v) => `${Math.round(v)}°`) : null),
       h('div', {},
         h('div', { class: 'fader' }, h('label', {}, 'Kleur'), h('div', { class: 'color' }, col, h('button', { class: 'btn sm', onclick: () => setPrev({ color: null }, true) }, 'Geen'))),
         h('div', { class: 'swatches', style: { marginTop: '6px', marginLeft: '90px' } }, ...SW.map((c) => h('div', { class: 'sw', style: { background: c }, onclick: () => { col.value = c; setPrev({ color: c }, true); } }))),
@@ -227,8 +232,7 @@ export function initBottom(actions) {
     }
     const ifs = await window.rigview.interfaces();
     const apply = () => window.rigview.configureDmx({ artnet: s.artnetEnabled, sacn: s.sacnEnabled, iface: s.iface, sacnUniverses: sacnList() });
-    const ifSel = h('select', { class: 'inp', onchange: (e) => { setSetting('iface', e.target.value); apply(); } },
-      ...ifs.map((i) => h('option', { value: i.address, selected: i.address === s.iface }, `${i.name} — ${i.address}`)));
+    const ifSel = h('select', { class: 'inp', onchange: (e) => { setSetting('iface', e.target.value); apply(); } }, ...ifaceOptions(ifs, s.iface));
     const netBox = h('div', { style: { display: 'grid', gap: '6px' } });
     if (window.rigview.netStatus) netCard(netBox);
     el.append(
@@ -259,6 +263,7 @@ export function initBottom(actions) {
       if (!box) return;
       const lu = liveUniverses();
       clear(box).append(
+        h('div', {}, `Netwerkkaart: ${dmxStatus.card ? `${dmxStatus.card.name} · ${dmxStatus.card.address}${dmxStatus.card.auto ? ' (automatisch)' : ''}` : 'geen verbinding'}`),
         h('div', {}, `Art-Net: ${dmxStatus.artnet ? `aan · ${dmxStatus.artnetRate} pakketten/s` : 'uit'}`),
         h('div', {}, `sACN: ${dmxStatus.sacn ? `aan · ${dmxStatus.sacnRate} pakketten/s` : 'uit'}`),
         h('div', { style: { marginTop: '6px', color: lu.length ? 'var(--ok)' : 'var(--text-3)' } }, lu.length ? `Live universes: ${lu.join(', ')}` : 'Nog geen live universes'),

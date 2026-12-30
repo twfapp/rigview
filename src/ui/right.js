@@ -2,7 +2,7 @@ import { h, icon, clear, numInput, row, toast } from './dom.js';
 import { state, on, getObj, getType, updateObject, updateMany, selectedObjs, footprint, findFreeAddress, autoPatch, patchConflicts, select, children } from '../core/store.js';
 import { KINDS, isMoving, aimsTiltOnly } from '../core/library.js';
 import { registerPanel, isPanelShown } from './docks.js';
-import { universes, isUniverseLive, fixtureOutput } from '../core/dmx.js';
+import { universes, isUniverseLive, fixtureOutput, stageToDesk } from '../core/dmx.js';
 import { wheelColor, wheelGobo } from '../core/wheels.js';
 import { canFix, fixGobo, fixColor } from './wheelFix.js';
 import { realModelStatus, fetchRealModel } from '../app/actions/realModels.js';
@@ -170,12 +170,8 @@ export function initRight(actions) {
             updateObject(o.id, { universe: u, address: a }, { label: 'Vrij adres' });
           } }, 'Vrij'))),
         h('div', { class: 'hint', style: { marginTop: '6px' } }, o.address ? `Bezet ${o.universe}.${o.address} t/m ${o.universe}.${o.address + n - 1}` : 'Nog niet gepatcht'));
-      if (isMoving(t)) {
-        p.append(h('div', { class: 'btns', style: { marginTop: '8px' } },
-          h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!o.panInvert, onchange: (e) => updateObject(o.id, { panInvert: e.target.checked }, { label: 'Pan invert' }) }), 'Pan omkeren'),
-          h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!o.tiltInvert, onchange: (e) => updateObject(o.id, { tiltInvert: e.target.checked }, { label: 'Tilt invert' }) }), 'Tilt omkeren')));
-      }
       out.push(p);
+      if (isMoving(t)) out.push(motionBox([o]));
       if (o.address) out.push(liveBox(o, t));
     }
 
@@ -313,6 +309,34 @@ export function initRight(actions) {
     return out;
   }
 
+  // Pan/tilt van moving heads: startpositie (Default op de Hog), verschuiving (Offset) en omkeren, voor één of meer lampen
+  function motionBox(list) {
+    const ids = list.map((o) => o.id), o0 = list[0];
+    const half = (o, ax) => (getType(o.typeId)[ax] || (ax === 'pan' ? 540 : 270)) / 2;
+    const lim = (o, ax, v) => +Math.max(-half(o, ax), Math.min(half(o, ax), v)).toFixed(1);
+    const mixed = (k) => list.some((o) => (o[k] || 0) !== (o0[k] || 0));
+    // de previewstand van pan/tilt loslaten, anders zie je de startpositie niet
+    const free = (o) => { const p = { ...(o.preview || {}) }; delete p.pan; delete p.tilt; return p; };
+    const setHome = (ax, key) => (v) => updateMany(ids, (o) => ({ [key]: lim(o, ax, v), preview: free(o) }), { label: 'Startpositie' });
+    const deg = (key, max, onChange) => numInput({ value: o0[key] || 0, unit: mixed(key) ? '° (verschilt)' : '°', step: 1, decimals: 1, min: -max, max, onChange });
+    const inv = (key, txt) => { const c = h('input', { type: 'checkbox', checked: list.every((o) => o[key]), onchange: (e) => updateMany(ids, { [key]: e.target.checked }, { label: txt }) }); c.indeterminate = mixed(key); return h('label', { class: 'check' }, c, txt); };
+    const maxHalf = (ax) => Math.max(...list.map((o) => half(o, ax)));
+    return h('div', { class: 'sec', 'data-sec': 'motion' }, h('h4', {}, 'Pan / tilt'),
+      row('Start pan', deg('homePan', maxHalf('pan'), setHome('pan', 'homePan'))),
+      row('Start tilt', deg('homeTilt', maxHalf('tilt'), setHome('tilt', 'homeTilt'))),
+      h('div', { class: 'btns', style: { margin: '6px 0' } },
+        h('button', { class: 'btn sm', title: 'De stand van nu (van de tafel, de Programmer of Richten) bewaren als startpositie', onclick: () => {
+          updateMany(ids, (o) => { const f = fixtureOutput(o, performance.now() / 1000), d = stageToDesk(o, f.pan, f.tilt); return { homePan: lim(o, 'pan', d.pan), homeTilt: lim(o, 'tilt', d.tilt), preview: free(o) }; }, { label: 'Startpositie' });
+          toast(list.length > 1 ? `Startpositie bewaard voor ${list.length} lampen` : 'Startpositie bewaard');
+        } }, 'Stand van nu = start'),
+        h('button', { class: 'btn sm', title: 'Pan en tilt uit de Programmer loslaten', onclick: () => updateMany(ids, (o) => ({ preview: free(o) }), { label: 'Naar startpositie' }) }, 'Naar start')),
+      h('div', { class: 'hint', style: { marginBottom: '8px' } }, 'Hier staat de lamp zolang de tafel hem niet aanstuurt. Zelfde graden als op de Hog (0 = midden).'),
+      row('Verschuif pan', deg('panOffset', 360, (v) => updateMany(ids, { panOffset: v }, { label: 'Verschuiving pan' }))),
+      row('Verschuif tilt', deg('tiltOffset', 180, (v) => updateMany(ids, { tiltOffset: v }, { label: 'Verschuiving tilt' }))),
+      h('div', { class: 'btns', style: { marginTop: '6px' } }, inv('panInvert', 'Pan omkeren'), inv('tiltInvert', 'Tilt omkeren')),
+      h('div', { class: 'hint', style: { marginTop: '6px' } }, 'Verschuiven en omkeren gelden ook met DMX. Alleen nodig als de lamp in RigView een andere kant op wijst dan in het echt, bv. pan 90° als hij een kwartslag gedraaid hangt.'));
+  }
+
   function multi(sel) {
     const fx = sel.filter((o) => o.type === 'fixture');
     const out = [h('div', { class: 'ph' }, h('div', { class: 'kind' }, 'Meerdere objecten'), h('div', { class: 'title' }, `${sel.length} geselecteerd${fx.length ? ` · ${fx.length} fixtures` : ''}`))];
@@ -344,6 +368,8 @@ export function initRight(actions) {
         h('div', { class: 'btns', style: { marginTop: '10px' } },
           h('button', { class: 'btn sm primary', onclick: () => actions.aimSelected() }, icon('target'), 'Richt allemaal op klik'))));
     }
+    const heads = fx.filter((f) => isMoving(getType(f.typeId)));
+    if (heads.length) out.push(motionBox(heads));
     out.push(h('div', { class: 'sec' }, h('h4', {}, 'Uitlijnen'),
       h('div', { class: 'btns' },
         h('button', { class: 'btn sm', onclick: () => actions.distribute(0) }, 'Verdeel gelijk (X)'),

@@ -236,6 +236,7 @@ app.whenReady().then(() => {
     (frame) => pending.set(`${frame.proto}:${frame.universe}`, frame),
     (status) => send('dmx:status', status),
   );
+  receiver.prefer = () => { const n = netp.status(); return n.ok && n.profile.mode === 'manual' ? n.profile.ip : ''; };
   receiver.configure({ artnet: true, sacn: false });
   startNet();
 
